@@ -1,0 +1,35 @@
+appId: vn.qevent.mobile
+# Offline queue → sync. Run after staff-scan.yaml has cached tickets for one event.
+# Needs a seeded backend (bun run seed && bun run demo:seed) and a staff session.
+---
+- launchApp
+- tapOn: "Đồng bộ"
+
+- assertVisible: "Đồng bộ offline"
+- assertVisible: "Hàng đợi trên máy"
+
+# With a connection and an empty queue the manual sync must stay disabled; the
+# screen must explain why instead of silently doing nothing.
+- assertVisible:
+    id: "staff-sync-run"
+
+- runFlow:
+    when:
+      visible: "Không có lượt quét nào cần đồng bộ."
+    commands:
+      - assertVisible: "Hàng đợi trống"
+
+# Queue present (offline scans made before this flow): sync clears what the
+# server accepts and keeps conflicts/duplicates visible in the summary.
+- runFlow:
+    when:
+      notVisible: "Không có lượt quét nào cần đồng bộ."
+    commands:
+      - assertVisible:
+          id: "staff-sync-item"
+      - tapOn:
+          id: "staff-sync-run"
+      - assertVisible: "Kết quả lần đồng bộ gần nhất"
+
+- tapOn: "Tài khoản"
+- assertVisible: "Tài khoản"
