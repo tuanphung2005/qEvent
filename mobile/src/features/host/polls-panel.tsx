@@ -1,4 +1,11 @@
-import { BarChart3Icon, PlusIcon, PowerIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react-native';
+import {
+  BarChart3Icon,
+  PencilIcon,
+  PlusIcon,
+  PowerIcon,
+  RotateCcwIcon,
+  Trash2Icon,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
@@ -33,6 +40,7 @@ export function PollsPanel({ sessionId }: { sessionId: string }) {
   const [formOpen, setFormOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [options, setOptions] = useState<string[]>(['', '']);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const polls = pollsQuery.data?.polls ?? [];
   const deletedPolls = pollsQuery.data?.deletedPolls ?? [];
@@ -49,6 +57,7 @@ export function PollsPanel({ sessionId }: { sessionId: string }) {
   function resetForm() {
     setTitle('');
     setOptions(['', '']);
+    setEditingId(null);
   }
 
   function closeForm() {
@@ -66,15 +75,25 @@ export function PollsPanel({ sessionId }: { sessionId: string }) {
     );
   }
 
+  function startEdit(poll: HostPoll) {
+    setEditingId(poll.id);
+    setTitle(poll.title);
+    setOptions(poll.options.map((option) => option.content));
+    setFormOpen(true);
+  }
+
   function submit() {
-    if (!canSubmit || createPoll.isPending) return;
+    if (!canSubmit || createPoll.isPending || updatePoll.isPending) return;
+    if (editingId) {
+      updatePoll.mutate(
+        { pollId: editingId, title: title.trim(), options: cleanOptions },
+        { onSuccess: () => closeForm() }
+      );
+      return;
+    }
     createPoll.mutate(
       { title: title.trim(), options: cleanOptions },
-      {
-        onSuccess: () => {
-          closeForm();
-        },
-      }
+      { onSuccess: () => closeForm() }
     );
   }
 
@@ -122,7 +141,9 @@ export function PollsPanel({ sessionId }: { sessionId: string }) {
       ) : (
         <Card className="gap-3 py-4">
           <CardContent className="gap-3 px-4">
-            <Text className="text-section text-foreground">Tạo bình chọn mới</Text>
+            <Text className="text-section text-foreground">
+              {editingId ? 'Sửa bình chọn' : 'Tạo bình chọn mới'}
+            </Text>
             <View className="gap-1">
               <Text className="text-label text-muted-foreground">Nội dung bình chọn</Text>
               <Input
@@ -184,7 +205,13 @@ export function PollsPanel({ sessionId }: { sessionId: string }) {
                 className="min-h-11 flex-1"
                 disabled={!canSubmit || createPoll.isPending}
                 onPress={submit}>
-                <Text>{createPoll.isPending ? 'Đang tạo…' : 'Tạo bình chọn'}</Text>
+                <Text>
+                  {createPoll.isPending || updatePoll.isPending
+                    ? 'Đang lưu…'
+                    : editingId
+                      ? 'Lưu thay đổi'
+                      : 'Tạo bình chọn'}
+                </Text>
               </Button>
             </View>
           </CardContent>
@@ -262,6 +289,15 @@ export function PollsPanel({ sessionId }: { sessionId: string }) {
                     }>
                     <Icon as={PowerIcon} className="size-4" />
                     <Text>{poll.isActive ? 'Đóng bình chọn' : 'Mở lại'}</Text>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="min-h-11"
+                    disabled={pending}
+                    accessibilityLabel={`Sửa bình chọn ${poll.title}`}
+                    onPress={() => startEdit(poll)}>
+                    <Icon as={PencilIcon} className="size-4 text-primary" />
+                    <Text>Sửa</Text>
                   </Button>
                   <Button
                     variant="ghost"

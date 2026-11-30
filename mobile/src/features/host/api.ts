@@ -200,10 +200,13 @@ export function useCreateHostPoll(sessionId: string) {
 export function useUpdateHostPoll(sessionId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ pollId, isActive }: { pollId: string; isActive: boolean }) => {
+    mutationFn: async ({
+      pollId,
+      ...input
+    }: { pollId: string; isActive?: boolean; title?: string; options?: string[] }) => {
       const result = await api.PATCH('/api/polls/{pollId}', {
         params: { path: { pollId } },
-        body: { isActive },
+        body: input,
       });
       return unwrap(result, 'Không cập nhật được bình chọn.');
     },
