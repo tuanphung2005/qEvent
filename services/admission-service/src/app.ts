@@ -7,6 +7,7 @@ import { userRoutes } from "./modules/user.routes";
 import { orderRoutes } from "./modules/order.routes";
 import { ticketRoutes } from "./modules/ticket.routes";
 import { checkinRoutes } from "./modules/checkin.routes";
+import { inviteRoutes } from "./modules/invite.routes";
 import { internalRoutes } from "./modules/internal.routes";
 
 export function createApp(overrides: Partial<Deps> = {}) {
@@ -33,6 +34,7 @@ export function createApp(overrides: Partial<Deps> = {}) {
     .use(orderRoutes(deps, deps.jwtSecret))
     .use(ticketRoutes(deps, deps.jwtSecret))
     .use(checkinRoutes(deps, deps.jwtSecret))
+    .use(inviteRoutes(deps, deps.jwtSecret))
     .use(internalRoutes(deps));
 
   return { app, deps };

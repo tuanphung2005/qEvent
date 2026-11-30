@@ -165,6 +165,215 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/User"
+    UserResponse:
+      type: object
+      required:
+        - user
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+    ManagedUserRequest:
+      type: object
+      required:
+        - email
+        - password
+        - fullName
+        - role
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 3
+        password:
+          type: string
+          format: password
+          minLength: 8
+        fullName:
+          type: string
+          minLength: 1
+        role:
+          type: string
+          enum:
+            - HOST
+            - STAFF
+    InviteCreateRequest:
+      type: object
+      required:
+        - eventId
+        - ticketTypeId
+      properties:
+        eventId:
+          type: string
+          minLength: 1
+        ticketTypeId:
+          type: string
+          minLength: 1
+        label:
+          type: string
+          maxLength: 120
+        maxUses:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
+        expiresAt:
+          type: string
+          format: date-time
+    EventInvite:
+      type: object
+      required:
+        - id
+        - eventId
+        - ticketTypeId
+        - label
+        - maxUses
+        - usedCount
+        - remainingUses
+        - expiresAt
+        - revokedAt
+        - createdAt
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        eventId:
+          type: string
+          format: uuid
+        ticketTypeId:
+          type: string
+          format: uuid
+        label:
+          type: string
+          nullable: true
+          example: Khách của BTC
+        maxUses:
+          type: integer
+          minimum: 1
+          example: 10
+        usedCount:
+          type: integer
+          minimum: 0
+          example: 3
+        remainingUses:
+          type: integer
+          minimum: 0
+          example: 7
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - REVOKED
+            - EXPIRED
+            - EXHAUSTED
+    InviteCreateResponse:
+      type: object
+      required:
+        - invite
+        - code
+      properties:
+        invite:
+          $ref: "#/components/schemas/EventInvite"
+        code:
+          type: string
+          description: Raw invite code. Returned once; only its hash is stored.
+    InviteListResponse:
+      type: object
+      required:
+        - invites
+      properties:
+        invites:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventInvite"
+    InviteResponse:
+      type: object
+      required:
+        - invite
+      properties:
+        invite:
+          $ref: "#/components/schemas/EventInvite"
+    InvitePreviewResponse:
+      type: object
+      required:
+        - invite
+        - event
+      properties:
+        invite:
+          type: object
+          required:
+            - eventId
+            - label
+            - ticketTypeId
+            - ticketTypeName
+            - remainingUses
+            - expiresAt
+          properties:
+            eventId:
+              type: string
+              format: uuid
+            label:
+              type: string
+              nullable: true
+            ticketTypeId:
+              type: string
+              format: uuid
+            ticketTypeName:
+              type: string
+              example: Khách mời
+            remainingUses:
+              type: integer
+              minimum: 0
+              example: 7
+            expiresAt:
+              type: string
+              format: date-time
+              nullable: true
+        event:
+          type: object
+          required:
+            - id
+            - name
+            - venue
+            - startTime
+            - endTime
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+              example: Tech Summit Vietnam 2026
+            venue:
+              type: string
+              example: Saigon Exhibition and Convention Center
+            startTime:
+              type: string
+              format: date-time
+            endTime:
+              type: string
+              format: date-time
+    InviteRedeemResponse:
+      type: object
+      required:
+        - ticket
+        - alreadyRedeemed
+      properties:
+        ticket:
+          $ref: "#/components/schemas/TicketSummary"
+        alreadyRedeemed:
+          type: boolean
     AuthResponse:
       type: object
       required:
@@ -1127,6 +1336,60 @@ paths:
               example:
                 code: FORBIDDEN
                 message: Organizer role is required
+    post:
+      tags:
+        - users
+      summary: Create a HOST or STAFF account
+      description: Requires ORGANIZER. Public registration can only create ATTENDEE accounts; organizers create the staff and host accounts they later assign to events.
+      operationId: createManagedUser
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManagedUserRequest"
+            example:
+              email: attendee@qevent.dev
+              password: password123
+              fullName: Nguyen Van A
+              role: HOST
+      responses:
+        "201":
+          description: Account created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+              example:
+                user:
+                  id: 00000000-0000-4000-8000-000000000006
+                  email: attendee@qevent.dev
+                  fullName: Nguyen Van A
+                  role: ATTENDEE
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Organizer role is required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: FORBIDDEN
+                message: Organizer role is required
+        "409":
+          description: The email is already registered.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: EMAIL_TAKEN
+                message: Email is already registered
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/orders:
     get:
       tags:
@@ -1182,9 +1445,9 @@ paths:
                 $ref: "#/components/schemas/OrderListResponse"
               example:
                 orders:
-                  - id: 00000000-0000-4000-8000-000000000006
+                  - id: 00000000-0000-4000-8000-000000000014
                     attendee:
-                      id: 00000000-0000-4000-8000-000000000007
+                      id: 00000000-0000-4000-8000-000000000015
                       email: attendee@qevent.dev
                       fullName: Nguyen Van A
                     status: PENDING
@@ -1242,7 +1505,7 @@ paths:
                 $ref: "#/components/schemas/OrderResponse"
               example:
                 order:
-                  id: 00000000-0000-4000-8000-000000000008
+                  id: 00000000-0000-4000-8000-000000000016
                   userId: 5f3b6e2a-1c4d-4a8e-9b7f-2d6c8a1e4b90
                   eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
                   ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
@@ -1252,7 +1515,7 @@ paths:
                   failureCode: null
                   createdAt: 2026-11-09T08:00:00.000Z
                   tickets:
-                    - id: 00000000-0000-4000-8000-000000000009
+                    - id: 00000000-0000-4000-8000-000000000017
                       status: PAID
                       eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
                       ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
@@ -1266,7 +1529,7 @@ paths:
                 $ref: "#/components/schemas/OrderResponse"
               example:
                 order:
-                  id: 00000000-0000-4000-8000-000000000010
+                  id: 00000000-0000-4000-8000-000000000018
                   userId: 5f3b6e2a-1c4d-4a8e-9b7f-2d6c8a1e4b90
                   eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
                   ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
@@ -1344,7 +1607,7 @@ paths:
                 $ref: "#/components/schemas/OrderResponse"
               example:
                 order:
-                  id: 00000000-0000-4000-8000-000000000012
+                  id: 00000000-0000-4000-8000-000000000020
                   userId: 5f3b6e2a-1c4d-4a8e-9b7f-2d6c8a1e4b90
                   eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
                   ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
@@ -1354,7 +1617,7 @@ paths:
                   failureCode: null
                   createdAt: 2026-11-09T08:00:00.000Z
                   tickets:
-                    - id: 00000000-0000-4000-8000-000000000013
+                    - id: 00000000-0000-4000-8000-000000000021
                       status: PAID
                       eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
                       ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
@@ -1432,17 +1695,17 @@ paths:
                 $ref: "#/components/schemas/StaffTicketListResponse"
               example:
                 tickets:
-                  - id: 00000000-0000-4000-8000-000000000014
+                  - id: 00000000-0000-4000-8000-000000000022
                     eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
                     ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
-                    orderId: 00000000-0000-4000-8000-000000000015
+                    orderId: 00000000-0000-4000-8000-000000000023
                     status: PENDING_PAYMENT
                     orderStatus: CONFIRMED
                     checkedInAt: 2026-11-09T08:00:00.000Z
                     createdAt: 2026-11-09T08:00:00.000Z
                     updatedAt: 2026-11-09T08:00:00.000Z
                     attendee:
-                      id: 00000000-0000-4000-8000-000000000016
+                      id: 00000000-0000-4000-8000-000000000024
                       email: attendee@qevent.dev
                       fullName: Nguyen Van A
                 nextCursor: string
@@ -1510,28 +1773,28 @@ paths:
                 $ref: "#/components/schemas/TicketDetailResponse"
               example:
                 ticket:
-                  id: 00000000-0000-4000-8000-000000000018
+                  id: 00000000-0000-4000-8000-000000000026
                   eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
                   ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
-                  orderId: 00000000-0000-4000-8000-000000000019
+                  orderId: 00000000-0000-4000-8000-000000000027
                   status: PENDING_PAYMENT
                   orderStatus: CONFIRMED
                   checkedInAt: 2026-11-09T08:00:00.000Z
                   createdAt: 2026-11-09T08:00:00.000Z
                   updatedAt: 2026-11-09T08:00:00.000Z
                   attendee:
-                    id: 00000000-0000-4000-8000-000000000020
+                    id: 00000000-0000-4000-8000-000000000028
                     email: attendee@qevent.dev
                     fullName: Nguyen Van A
                 order:
-                  id: 00000000-0000-4000-8000-000000000021
+                  id: 00000000-0000-4000-8000-000000000029
                   status: PENDING
                   quantity: 1
                   totalAmount: 50
                   createdAt: 2026-11-09T08:00:00.000Z
                 checkinLogs:
-                  - id: 00000000-0000-4000-8000-000000000022
-                    scannedBy: 00000000-0000-4000-8000-000000000023
+                  - id: 00000000-0000-4000-8000-000000000030
+                    scannedBy: 00000000-0000-4000-8000-000000000031
                     scannedAt: 2026-11-09T08:00:00.000Z
                     isOffline: true
                     deviceId: gate-1
@@ -1695,14 +1958,14 @@ paths:
                 $ref: "#/components/schemas/CheckinFeedResponse"
               example:
                 checkins:
-                  - id: 00000000-0000-4000-8000-000000000024
+                  - id: 00000000-0000-4000-8000-000000000032
                     ticketId: 1b4d7f9a-3c6e-4a2b-8d5f-7e9c1a3b5d20
                     scannedAt: 2026-11-09T08:00:00.000Z
                     isOffline: true
                     syncStatus: SYNCED
                     deviceId: gate-1
                     attendee:
-                      id: 00000000-0000-4000-8000-000000000025
+                      id: 00000000-0000-4000-8000-000000000033
                       email: attendee@qevent.dev
                       fullName: Nguyen Van A
                     ticketStatus: PENDING_PAYMENT
@@ -1756,7 +2019,7 @@ paths:
                 status: CHECKIN_SUCCESS
                 code: CHECKIN_SUCCESS
                 ticket:
-                  id: 00000000-0000-4000-8000-000000000026
+                  id: 00000000-0000-4000-8000-000000000034
                   status: CHECKED_IN
                   checkedInAt: 2026-11-09T08:00:00.000Z
                   attendeeName: Nguyen Van A
@@ -1801,7 +2064,7 @@ paths:
                     code: ALREADY_CHECKED_IN
                     message: Ticket has already been checked in
                     ticket:
-                      id: 00000000-0000-4000-8000-000000000027
+                      id: 00000000-0000-4000-8000-000000000035
                       status: CHECKED_IN
                       checkedInAt: 2026-11-09T08:00:00.000Z
                       attendeeName: Nguyen Van A
@@ -1917,6 +2180,399 @@ paths:
                 message: Staff or organizer role is required
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/invites:
+    post:
+      tags:
+        - invites
+      summary: Create an invite code for an event
+      description: "Requires ORGANIZER, or a HOST/STAFF assigned to the event. The ticket type must be zero-price. The raw code is returned once; only a SHA-256 hash is stored."
+      operationId: createInvite
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteCreateRequest"
+            example:
+              eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
+              ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
+              label: string
+              maxUses: 1
+              expiresAt: 2026-11-09T08:00:00.000Z
+      responses:
+        "201":
+          description: Invite created. Store the returned code now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteCreateResponse"
+              example:
+                invite:
+                  id: 00000000-0000-4000-8000-000000000007
+                  eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
+                  ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
+                  label: Khách của BTC
+                  maxUses: 10
+                  usedCount: 3
+                  remainingUses: 7
+                  expiresAt: 2026-11-09T08:00:00.000Z
+                  revokedAt: 2026-11-09T08:00:00.000Z
+                  createdAt: 2026-11-09T08:00:00.000Z
+                  status: ACTIVE
+                code: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: The caller is not assigned to this event.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: EVENT_FORBIDDEN
+                message: You are not assigned to this event
+        "404":
+          description: The event or ticket type does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: TICKET_TYPE_NOT_FOUND
+                message: Ticket type was not found on this event
+        "422":
+          description: The invite cannot be created with these values.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              examples:
+                freeTicket:
+                  value:
+                    code: FREE_TICKET_TYPE_REQUIRED
+                    message: Invites require a zero-price ticket type
+                expiry:
+                  value:
+                    code: INVALID_EXPIRY
+                    message: expiresAt must be in the future
+        "503":
+          description: The event service could not verify the event.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: EVENT_SERVICE_UNAVAILABLE
+                message: Event service is unavailable
+    get:
+      tags:
+        - invites
+      summary: List invite metadata for an event
+      description: "Requires ORGANIZER, or a HOST/STAFF assigned to the event. Raw codes are never returned."
+      operationId: listInvites
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: eventId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: "Invite metadata, newest first."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteListResponse"
+              example:
+                invites:
+                  - id: 00000000-0000-4000-8000-000000000008
+                    eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
+                    ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
+                    label: Khách của BTC
+                    maxUses: 10
+                    usedCount: 3
+                    remainingUses: 7
+                    expiresAt: 2026-11-09T08:00:00.000Z
+                    revokedAt: 2026-11-09T08:00:00.000Z
+                    createdAt: 2026-11-09T08:00:00.000Z
+                    status: ACTIVE
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: The caller is not assigned to this event.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: EVENT_FORBIDDEN
+                message: You are not assigned to this event
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  "/api/invites/{id}":
+    delete:
+      tags:
+        - invites
+      summary: Revoke an invite
+      description: The creator or an organizer may revoke it. Tickets already issued stay valid.
+      operationId: revokeInvite
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Invite revoked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteResponse"
+              example:
+                invite:
+                  id: 00000000-0000-4000-8000-000000000009
+                  eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
+                  ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
+                  label: Khách của BTC
+                  maxUses: 10
+                  usedCount: 3
+                  remainingUses: 7
+                  expiresAt: 2026-11-09T08:00:00.000Z
+                  revokedAt: 2026-11-09T08:00:00.000Z
+                  createdAt: 2026-11-09T08:00:00.000Z
+                  status: ACTIVE
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Only the creator or an organizer can revoke this invite.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: FORBIDDEN
+                message: Only the creator or an organizer can revoke this invite
+        "404":
+          description: The invite does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: INVITE_NOT_FOUND
+                message: Invite was not found
+  "/api/invites/{code}":
+    get:
+      tags:
+        - invites
+      summary: Preview an invite without signing in
+      description: "Returns event name, venue, time and ticket type only. No attendee data. Expired, revoked and exhausted invites return 410."
+      operationId: previewInvite
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 8
+      responses:
+        "200":
+          description: Invite preview.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitePreviewResponse"
+              example:
+                invite:
+                  eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
+                  label: string
+                  ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
+                  ticketTypeName: Khách mời
+                  remainingUses: 7
+                  expiresAt: 2026-11-09T08:00:00.000Z
+                event:
+                  id: 00000000-0000-4000-8000-000000000010
+                  name: Tech Summit Vietnam 2026
+                  venue: Saigon Exhibition and Convention Center
+                  startTime: 2026-11-09T08:00:00.000Z
+                  endTime: 2026-11-09T08:00:00.000Z
+        "404":
+          description: The invite does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: INVITE_NOT_FOUND
+                message: Invite was not found
+        "410":
+          description: The invite can no longer be used.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              examples:
+                revoked:
+                  value:
+                    code: INVITE_REVOKED
+                    message: Invite was revoked
+                expired:
+                  value:
+                    code: INVITE_EXPIRED
+                    message: Invite has expired
+                exhausted:
+                  value:
+                    code: INVITE_EXHAUSTED
+                    message: Invite has no uses left
+        "503":
+          description: The event service could not load the event.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: EVENT_SERVICE_UNAVAILABLE
+                message: Event service is unavailable
+  "/api/invites/{code}/redeem":
+    post:
+      tags:
+        - invites
+      summary: Redeem an invite for one free ticket
+      description: Requires ATTENDEE. Idempotent per attendee and invite. Uses the normal order saga and claims one invite use inside the ticket transaction.
+      operationId: redeemInvite
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 8
+      responses:
+        "200":
+          description: This attendee already redeemed the invite.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteRedeemResponse"
+              example:
+                ticket:
+                  id: 00000000-0000-4000-8000-000000000012
+                  eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
+                  ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
+                  status: PAID
+                  orderStatus: CONFIRMED
+                  checkedInAt: null
+                  createdAt: 2026-11-09T08:00:00.000Z
+                alreadyRedeemed: true
+        "201":
+          description: Ticket issued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteRedeemResponse"
+              example:
+                ticket:
+                  id: 00000000-0000-4000-8000-000000000011
+                  eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
+                  ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
+                  status: PAID
+                  orderStatus: CONFIRMED
+                  checkedInAt: null
+                  createdAt: 2026-11-09T08:00:00.000Z
+                alreadyRedeemed: true
+        "202":
+          description: Reservation outcome is unknown; the order is pending reconciliation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteRedeemResponse"
+              example:
+                ticket:
+                  id: 00000000-0000-4000-8000-000000000013
+                  eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
+                  ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
+                  status: PAID
+                  orderStatus: CONFIRMED
+                  checkedInAt: null
+                  createdAt: 2026-11-09T08:00:00.000Z
+                alreadyRedeemed: false
+          headers:
+            Location:
+              description: Order status URL for polling.
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Only attendee accounts can redeem invites.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: ATTENDEE_REQUIRED
+                message: Only attendee accounts can redeem invites
+        "404":
+          description: The invite does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: INVITE_NOT_FOUND
+                message: Invite was not found
+        "409":
+          description: The invite race was lost or the order failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              examples:
+                exhausted:
+                  value:
+                    code: INVITE_EXHAUSTED
+                    message: Invite has no uses left
+        "410":
+          description: The invite can no longer be used.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              examples:
+                revoked:
+                  value:
+                    code: INVITE_REVOKED
+                    message: Invite was revoked
+                expired:
+                  value:
+                    code: INVITE_EXPIRED
+                    message: Invite has expired
+                exhausted:
+                  value:
+                    code: INVITE_EXHAUSTED
+                    message: Invite has no uses left
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "503":
+          description: The event service could not verify the event.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: EVENT_SERVICE_UNAVAILABLE
+                message: Event service is unavailable
   /internal/tickets/verify-access:
     get:
       tags:

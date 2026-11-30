@@ -278,6 +278,68 @@ components:
       properties:
         host:
           $ref: "#/components/schemas/EventHost"
+    EventStaff:
+      type: object
+      required:
+        - id
+        - eventId
+        - userId
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        eventId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+    EventStaffListResponse:
+      type: object
+      required:
+        - eventId
+        - staff
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        staff:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventStaff"
+    EventStaffResponse:
+      type: object
+      required:
+        - staff
+      properties:
+        staff:
+          $ref: "#/components/schemas/EventStaff"
+    EventAccessResponse:
+      type: object
+      required:
+        - eventId
+        - userId
+        - role
+        - allowed
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+            - HOST
+            - STAFF
+            - ORGANIZER
+        allowed:
+          type: boolean
     RoomRequest:
       type: object
       required:
@@ -992,7 +1054,7 @@ paths:
                 $ref: "#/components/schemas/RoomResponse"
               example:
                 room:
-                  id: 00000000-0000-4000-8000-000000000023
+                  id: 00000000-0000-4000-8000-000000000030
                   name: Main Hall
                   capacity: 500
         "401":
@@ -1060,7 +1122,7 @@ paths:
                 $ref: "#/components/schemas/SessionResponse"
               example:
                 session:
-                  id: 00000000-0000-4000-8000-000000000024
+                  id: 00000000-0000-4000-8000-000000000031
                   title: Opening Keynote
                   speaker: Alex Nguyen
                   startTime: 2026-11-09T08:00:00.000Z
@@ -1136,7 +1198,7 @@ paths:
                 $ref: "#/components/schemas/TicketTypeResponse"
               example:
                 ticketType:
-                  id: 00000000-0000-4000-8000-000000000025
+                  id: 00000000-0000-4000-8000-000000000032
                   name: Standard
                   price: 25
                   quota: 500
@@ -1207,7 +1269,7 @@ paths:
                 $ref: "#/components/schemas/RoomResponse"
               example:
                 room:
-                  id: 00000000-0000-4000-8000-000000000020
+                  id: 00000000-0000-4000-8000-000000000027
                   name: Main Hall
                   capacity: 500
         "401":
@@ -1269,7 +1331,7 @@ paths:
                 $ref: "#/components/schemas/SessionResponse"
               example:
                 session:
-                  id: 00000000-0000-4000-8000-000000000021
+                  id: 00000000-0000-4000-8000-000000000028
                   title: Opening Keynote
                   speaker: Alex Nguyen
                   startTime: 2026-11-09T08:00:00.000Z
@@ -1339,7 +1401,7 @@ paths:
                 $ref: "#/components/schemas/TicketTypeResponse"
               example:
                 ticketType:
-                  id: 00000000-0000-4000-8000-000000000022
+                  id: 00000000-0000-4000-8000-000000000029
                   name: Standard
                   price: 25
                   quota: 500
@@ -1509,6 +1571,155 @@ paths:
               example:
                 code: EVENT_NOT_FOUND
                 message: Event was not found
+  "/api/events/{id}/staff":
+    get:
+      tags:
+        - events
+      summary: List staff assigned to an event
+      operationId: listEventStaff
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: x-user-role
+          in: header
+          required: true
+          schema:
+            type: string
+            enum:
+              - ORGANIZER
+          description: Forwarded by the API Gateway after JWT verification. The service rejects other roles with 403.
+      responses:
+        "200":
+          description: Staff assigned to the event.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventStaffListResponse"
+              example:
+                eventId: 00000000-0000-4000-8000-000000000020
+                staff:
+                  - id: 00000000-0000-4000-8000-000000000021
+                    eventId: 00000000-0000-4000-8000-000000000022
+                    userId: 00000000-0000-4000-8000-000000000023
+                    createdAt: 2026-11-09T08:00:00.000Z
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The event does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: EVENT_NOT_FOUND
+                message: Event was not found
+  "/api/events/{id}/staff/{userId}":
+    put:
+      tags:
+        - events
+      summary: Assign a STAFF account to an event
+      operationId: assignEventStaff
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: x-user-role
+          in: header
+          required: true
+          schema:
+            type: string
+            enum:
+              - ORGANIZER
+          description: Forwarded by the API Gateway after JWT verification. The service rejects other roles with 403.
+      responses:
+        "201":
+          description: Staff assigned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventStaffResponse"
+              example:
+                staff:
+                  id: 00000000-0000-4000-8000-000000000024
+                  eventId: 00000000-0000-4000-8000-000000000025
+                  userId: 00000000-0000-4000-8000-000000000026
+                  createdAt: 2026-11-09T08:00:00.000Z
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The event does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: EVENT_NOT_FOUND
+                message: Event was not found
+    delete:
+      tags:
+        - events
+      summary: Remove a STAFF account from an event
+      operationId: unassignEventStaff
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: x-user-role
+          in: header
+          required: true
+          schema:
+            type: string
+            enum:
+              - ORGANIZER
+          description: Forwarded by the API Gateway after JWT verification. The service rejects other roles with 403.
+      responses:
+        "204":
+          description: Staff assignment removed.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The event does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: EVENT_NOT_FOUND
+                message: Event was not found
   /internal/reservations:
     post:
       tags:
@@ -1538,10 +1749,10 @@ paths:
                 $ref: "#/components/schemas/ReservationResponse"
               example:
                 reservation:
-                  id: 00000000-0000-4000-8000-000000000029
+                  id: 00000000-0000-4000-8000-000000000036
                   operationId: 3f6f2f0e-9b2a-4c6d-8e1a-2b3c4d5e6f70
-                  eventId: 00000000-0000-4000-8000-000000000030
-                  ticketTypeId: 00000000-0000-4000-8000-000000000031
+                  eventId: 00000000-0000-4000-8000-000000000037
+                  ticketTypeId: 00000000-0000-4000-8000-000000000038
                   quantity: 1
                   status: CONFIRMED
                   expiresAt: 2026-11-09T08:00:00.000Z
@@ -1555,10 +1766,10 @@ paths:
                 $ref: "#/components/schemas/ReservationResponse"
               example:
                 reservation:
-                  id: 00000000-0000-4000-8000-000000000026
+                  id: 00000000-0000-4000-8000-000000000033
                   operationId: 3f6f2f0e-9b2a-4c6d-8e1a-2b3c4d5e6f70
-                  eventId: 00000000-0000-4000-8000-000000000027
-                  ticketTypeId: 00000000-0000-4000-8000-000000000028
+                  eventId: 00000000-0000-4000-8000-000000000034
+                  ticketTypeId: 00000000-0000-4000-8000-000000000035
                   quantity: 1
                   status: CONFIRMED
                   expiresAt: 2026-11-09T08:00:00.000Z
@@ -1624,10 +1835,10 @@ paths:
                 $ref: "#/components/schemas/ReservationResponse"
               example:
                 reservation:
-                  id: 00000000-0000-4000-8000-000000000032
+                  id: 00000000-0000-4000-8000-000000000039
                   operationId: 3f6f2f0e-9b2a-4c6d-8e1a-2b3c4d5e6f70
-                  eventId: 00000000-0000-4000-8000-000000000033
-                  ticketTypeId: 00000000-0000-4000-8000-000000000034
+                  eventId: 00000000-0000-4000-8000-000000000040
+                  ticketTypeId: 00000000-0000-4000-8000-000000000041
                   quantity: 1
                   status: CONFIRMED
                   expiresAt: 2026-11-09T08:00:00.000Z
@@ -1668,7 +1879,7 @@ paths:
                 $ref: "#/components/schemas/EventResponse"
               example:
                 event:
-                  id: 00000000-0000-4000-8000-000000000035
+                  id: 00000000-0000-4000-8000-000000000042
                   name: Tech Summit Vietnam 2026
                   venue: Saigon Exhibition and Convention Center
                   startTime: 2026-11-09T08:00:00.000Z
@@ -1677,11 +1888,11 @@ paths:
                   reservedCount: 12
                   createdAt: 2026-11-09T08:00:00.000Z
                   rooms:
-                    - id: 00000000-0000-4000-8000-000000000036
+                    - id: 00000000-0000-4000-8000-000000000043
                       name: Main Hall
                       capacity: 500
                   sessions:
-                    - id: 00000000-0000-4000-8000-000000000037
+                    - id: 00000000-0000-4000-8000-000000000044
                       title: Opening Keynote
                       speaker: Alex Nguyen
                       startTime: 2026-11-09T08:00:00.000Z
@@ -1705,6 +1916,62 @@ paths:
               example:
                 code: EVENT_NOT_FOUND
                 message: Event was not found
+  "/internal/events/{id}/access":
+    get:
+      tags:
+        - internal
+      summary: Check whether a HOST or STAFF may operate an event
+      description: ORGANIZER always passes. HOST and STAFF are checked against their event assignments. Admission calls this before a gate mutation.
+      operationId: checkEventAccess
+      security:
+        - serviceToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: role
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - HOST
+              - STAFF
+              - ORGANIZER
+      responses:
+        "200":
+          description: Access decision.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventAccessResponse"
+              example:
+                eventId: 00000000-0000-4000-8000-000000000045
+                userId: 00000000-0000-4000-8000-000000000046
+                role: HOST
+                allowed: true
+        "401":
+          $ref: "#/components/responses/ServiceUnauthorized"
+        "404":
+          description: The event does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: EVENT_NOT_FOUND
+                message: Event was not found
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   "/internal/sessions/{id}":
     get:
       tags:
@@ -1736,7 +2003,7 @@ paths:
                 $ref: "#/components/schemas/InternalSessionResponse"
               example:
                 session:
-                  id: 00000000-0000-4000-8000-000000000038
+                  id: 00000000-0000-4000-8000-000000000047
                   title: Opening Keynote
                   speaker: Alex Nguyen
                   startTime: 2026-11-09T08:00:00.000Z
@@ -1744,7 +2011,7 @@ paths:
                   isLive: true
                   hostAssigned: true
                   event:
-                    id: 00000000-0000-4000-8000-000000000039
+                    id: 00000000-0000-4000-8000-000000000048
                     name: Tech Summit Vietnam 2026
                     startTime: 2026-11-09T08:00:00.000Z
                     endTime: 2026-11-09T08:00:00.000Z

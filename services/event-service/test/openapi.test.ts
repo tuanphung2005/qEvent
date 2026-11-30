@@ -10,6 +10,8 @@ const expectedOperations: Record<string, string[]> = {
   "/api/events/{id}": ["get", "patch"],
   "/api/events/{id}/hosts": ["get"],
   "/api/events/{id}/hosts/{userId}": ["put", "delete"],
+  "/api/events/{id}/staff": ["get"],
+  "/api/events/{id}/staff/{userId}": ["put", "delete"],
   "/api/events/{id}/rooms": ["post"],
   "/api/events/{id}/rooms/{roomId}": ["patch"],
   "/api/events/{id}/sessions": ["post"],
@@ -19,6 +21,7 @@ const expectedOperations: Record<string, string[]> = {
   "/internal/reservations": ["post"],
   "/internal/reservations/{operationId}": ["delete"],
   "/internal/events/{id}": ["get"],
+  "/internal/events/{id}/access": ["get"],
   "/internal/sessions/{id}": ["get"],
 };
 
@@ -28,6 +31,9 @@ const protectedOperations: Array<[string, string, "bearerAuth" | "serviceToken"]
   ["/api/events/{id}/hosts", "get", "bearerAuth"],
   ["/api/events/{id}/hosts/{userId}", "put", "bearerAuth"],
   ["/api/events/{id}/hosts/{userId}", "delete", "bearerAuth"],
+  ["/api/events/{id}/staff", "get", "bearerAuth"],
+  ["/api/events/{id}/staff/{userId}", "put", "bearerAuth"],
+  ["/api/events/{id}/staff/{userId}", "delete", "bearerAuth"],
   ["/api/events/{id}/rooms", "post", "bearerAuth"],
   ["/api/events/{id}/rooms/{roomId}", "patch", "bearerAuth"],
   ["/api/events/{id}/sessions", "post", "bearerAuth"],
@@ -37,6 +43,7 @@ const protectedOperations: Array<[string, string, "bearerAuth" | "serviceToken"]
   ["/internal/reservations", "post", "serviceToken"],
   ["/internal/reservations/{operationId}", "delete", "serviceToken"],
   ["/internal/events/{id}", "get", "serviceToken"],
+  ["/internal/events/{id}/access", "get", "serviceToken"],
   ["/internal/sessions/{id}", "get", "serviceToken"],
 ];
 

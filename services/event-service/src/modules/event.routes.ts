@@ -6,11 +6,14 @@ import {
   addSession,
   addTicketType,
   assignEventHost,
+  assignEventStaff,
   createEvent,
   getEvent,
   listEventHosts,
+  listEventStaff,
   listEvents,
   unassignEventHost,
+  unassignEventStaff,
   updateEvent,
   updateRoom,
   updateSession,
@@ -76,17 +79,22 @@ const ticketTypeUpdateBody = t.Object({
 });
 
 export function eventRoutes(deps: Deps) {
-  const hostUserId = (headers: Record<string, string | undefined>) =>
-    headers["x-user-role"] === "HOST" ? (headers["x-user-id"] ?? "__missing__") : undefined;
+  const viewer = (headers: Record<string, string | undefined>) => {
+    const role = headers["x-user-role"];
+    const userId = headers["x-user-id"];
+    return role === "HOST" || role === "STAFF"
+      ? { role, userId: userId ?? "__missing__" }
+      : {};
+  };
 
   return new Elysia({ tags: ["events"] })
     .get("/api/events", async ({ headers }) => ({
-      events: await listEvents(deps, hostUserId(headers)),
+      events: await listEvents(deps, viewer(headers)),
     }))
     .get(
       "/api/events/:id",
       async ({ params, headers, set }) => {
-        const result = await getEvent(deps, params.id, hostUserId(headers));
+        const result = await getEvent(deps, params.id, viewer(headers));
         set.status = result.status;
         return result.body;
       },
@@ -231,6 +239,49 @@ export function eventRoutes(deps: Deps) {
         const denied = requireOrganizer(headers, set);
         if (denied) return denied;
         const result = await unassignEventHost(deps, params.id, params.userId!);
+        set.status = result.status;
+        return result.body;
+      },
+      {
+        params: t.Object({
+          id: t.String({ minLength: 1 }),
+          userId: t.String({ minLength: 1 }),
+        }),
+      }
+    )
+    .get(
+      "/api/events/:id/staff",
+      async ({ headers, params, set }) => {
+        const denied = requireOrganizer(headers, set);
+        if (denied) return denied;
+        const result = await listEventStaff(deps, params.id);
+        set.status = result.status;
+        return result.body;
+      },
+      { params: idParams }
+    )
+    .put(
+      "/api/events/:id/staff/:userId",
+      async ({ headers, params, set }) => {
+        const denied = requireOrganizer(headers, set);
+        if (denied) return denied;
+        const result = await assignEventStaff(deps, params.id, params.userId!);
+        set.status = result.status;
+        return result.body;
+      },
+      {
+        params: t.Object({
+          id: t.String({ minLength: 1 }),
+          userId: t.String({ minLength: 1 }),
+        }),
+      }
+    )
+    .delete(
+      "/api/events/:id/staff/:userId",
+      async ({ headers, params, set }) => {
+        const denied = requireOrganizer(headers, set);
+        if (denied) return denied;
+        const result = await unassignEventStaff(deps, params.id, params.userId!);
         set.status = result.status;
         return result.body;
       },

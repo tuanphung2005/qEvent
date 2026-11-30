@@ -18,6 +18,10 @@ export function makeTestApp(overrides: Partial<Deps> = {}) {
 export class FakeEventClient implements EventClient {
   createCalls: ReservationRequest[] = [];
   releaseCalls: string[] = [];
+  accessCalls: Array<{ eventId: string; userId: string; role: string }> = [];
+  accessAllowed = true;
+  eventBody: unknown = { event: { id: "event-1", ticketTypes: [] } };
+  accessError: Error | null = null;
 
   constructor(
     private readonly create: (
@@ -39,6 +43,20 @@ export class FakeEventClient implements EventClient {
   async releaseReservation(operationId: string): Promise<DownstreamResponse> {
     this.releaseCalls.push(operationId);
     return this.release(operationId);
+  }
+
+  async getEvent(eventId: string): Promise<DownstreamResponse> {
+    return { status: 200, body: this.eventBody };
+  }
+
+  async checkEventAccess(input: {
+    eventId: string;
+    userId: string;
+    role: string;
+  }): Promise<DownstreamResponse> {
+    this.accessCalls.push(input);
+    if (this.accessError) throw this.accessError;
+    return { status: 200, body: { allowed: this.accessAllowed } };
   }
 }
 

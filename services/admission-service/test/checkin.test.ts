@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { describe, expect, it } from "bun:test";
+import { InfraError } from "../src/lib/resilient-fetch";
 import { generateTotp, signQrToken } from "../src/lib/qr";
 import {
   FakeEventClient,
@@ -532,5 +533,83 @@ describe("internal access verification", () => {
       headers: { "x-service-token": deps.internalToken },
     });
     expect(invalid.status).toBe(422);
+  });
+});
+
+describe("event-scoped staff access", () => {
+  async function issueFor(app: ReturnType<typeof makeTestApp>["app"], token: string) {
+    const order = await buyTicket(app, token);
+    const ticket = await prisma.ticket.findFirstOrThrow({ where: { orderId: order.id } });
+    return ticket;
+  }
+
+  it("rejects an unassigned staff account before touching the ticket", async () => {
+    const fake = new FakeEventClient();
+    fake.accessAllowed = false;
+    const { app: scoped } = makeTestApp({ eventClient: fake });
+    const buyer = await registerAttendee(scoped);
+    const staff = await registerStaff(scoped);
+    const ticket = await issueFor(scoped, buyer.token);
+    const qr = await call(scoped, `/api/tickets/${ticket.id}/qr-token`, { token: buyer.token });
+
+    const result = await call(scoped, "/api/checkins", {
+      method: "POST",
+      token: staff.token,
+      body: { qrToken: qr.data.qrToken, deviceId: "gate-1" },
+    });
+
+    expect(result.status).toBe(403);
+    expect(result.data.code).toBe("EVENT_FORBIDDEN");
+    const stored = await prisma.ticket.findUniqueOrThrow({ where: { id: ticket.id } });
+    expect(stored.status).toBe("PAID");
+    expect(fake.accessCalls).toHaveLength(1);
+  });
+
+  it("returns 503 instead of 403 when event access cannot be verified", async () => {
+    const fake = new FakeEventClient();
+    fake.accessError = new InfraError("event-service down");
+    const { app: scoped } = makeTestApp({ eventClient: fake });
+    const buyer = await registerAttendee(scoped);
+    const staff = await registerStaff(scoped);
+    const ticket = await issueFor(scoped, buyer.token);
+    const qr = await call(scoped, `/api/tickets/${ticket.id}/qr-token`, { token: buyer.token });
+
+    const result = await call(scoped, "/api/checkins", {
+      method: "POST",
+      token: staff.token,
+      body: { qrToken: qr.data.qrToken, deviceId: "gate-1" },
+    });
+
+    expect(result.status).toBe(503);
+    expect(result.data.code).toBe("EVENT_ACCESS_UNAVAILABLE");
+    const stored = await prisma.ticket.findUniqueOrThrow({ where: { id: ticket.id } });
+    expect(stored.status).toBe("PAID");
+  });
+
+  it("checks the batch scope once and mutates nothing when denied", async () => {
+    const fake = new FakeEventClient();
+    fake.accessAllowed = false;
+    const { app: scoped } = makeTestApp({ eventClient: fake });
+    const buyer = await registerAttendee(scoped);
+    const staff = await registerStaff(scoped);
+    const ticket = await issueFor(scoped, buyer.token);
+
+    const result = await call(scoped, "/api/checkins/sync-offline", {
+      method: "POST",
+      token: staff.token,
+      body: {
+        eventId: ticket.eventId,
+        logs: [
+          { ticketId: ticket.id, scannedAt: new Date(Date.now() - 60_000).toISOString() },
+          { ticketId: ticket.id, scannedAt: new Date(Date.now() - 30_000).toISOString() },
+        ],
+      },
+    });
+
+    expect(result.status).toBe(403);
+    expect(fake.accessCalls).toHaveLength(1);
+    const stored = await prisma.ticket.findUniqueOrThrow({ where: { id: ticket.id } });
+    expect(stored.status).toBe("PAID");
+    expect(await prisma.checkinLog.count({ where: { ticketId: ticket.id } })).toBe(0);
   });
 });

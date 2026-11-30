@@ -31,6 +31,7 @@ model User {
   tickets         Ticket[]
   orders          Order[]
   idempotencyLogs IdempotencyLog[]
+  inviteRedemptions InviteRedemption[]
 }
 
 model Order {
@@ -43,6 +44,8 @@ model Order {
   status         String           @default("PENDING")
   quantity       Int              @default(1)
   totalAmount    Float            @default(0)
+  source         String           @default("PURCHASE")
+  inviteId       String?
   failureCode    String?
   leaseUntil     DateTime?
   attempts       Int              @default(0)
@@ -85,9 +88,41 @@ model Ticket {
   order        Order        @relation(fields: [orderId], references: [id])
   user         User         @relation(fields: [userId], references: [id])
   checkinLogs  CheckinLog[]
+  redemption   InviteRedemption?
 
   @@index([userId, eventId])
   @@index([eventId, updatedAt])
+}
+
+model EventInvite {
+  id             String             @id @default(uuid())
+  eventId        String
+  ticketTypeId   String
+  createdBy      String
+  label          String?
+  codeHash       String             @unique
+  maxUses        Int                @default(1)
+  usedCount      Int                @default(0)
+  expiresAt      DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime           @default(now())
+  redemptions    InviteRedemption[]
+
+  @@index([eventId, createdAt])
+}
+
+model InviteRedemption {
+  id        String      @id @default(uuid())
+  inviteId  String
+  userId    String
+  ticketId  String      @unique
+  createdAt DateTime    @default(now())
+  invite    EventInvite @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id])
+  ticket    Ticket      @relation(fields: [ticketId], references: [id])
+
+  @@unique([inviteId, userId])
+  @@index([userId])
 }
 
 model CheckinLog {

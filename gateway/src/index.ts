@@ -49,6 +49,7 @@ export function createGatewayApp(customConfig?: Partial<GatewayConfig>) {
   // minute. In-memory only; enough while the gateway runs as one process.
   const loginLimiter = createFailureLimiter({ windowMs: 5 * 60_000, max: 10 });
   const registerLimiter = createFailureLimiter({ windowMs: 60_000, max: 20 });
+  const inviteLimiter = createFailureLimiter({ windowMs: 60_000, max: 60 });
 
   const getTargetService = (pathname: string): { service: ServiceName; baseUrl: string } | null => {
     if (pathname.startsWith("/api/events")) {
@@ -60,6 +61,7 @@ export function createGatewayApp(customConfig?: Partial<GatewayConfig>) {
       pathname.startsWith("/api/orders") ||
       pathname.startsWith("/api/tickets") ||
       pathname.startsWith("/api/checkins") ||
+      pathname.startsWith("/api/invites") ||
       pathname.startsWith("/api/qr")
     ) {
       return { service: "admission", baseUrl: config.admissionServiceUrl };
@@ -206,6 +208,17 @@ export function createGatewayApp(customConfig?: Partial<GatewayConfig>) {
         };
       }
       if (isRegister) registerLimiter.record(clientIp);
+
+      if (url.pathname.startsWith("/api/invites")) {
+        if (inviteLimiter.blocked(clientIp)) {
+          set.status = 429;
+          return {
+            code: "TOO_MANY_ATTEMPTS",
+            message: "Too many invite attempts. Try again in a minute.",
+          };
+        }
+        inviteLimiter.record(clientIp);
+      }
 
       if (!target) {
         set.status = 404;

@@ -357,3 +357,116 @@ describe("event endpoints", () => {
     expect(assign.status).toBe(403);
   });
 });
+
+describe("event staff assignment and scope", () => {
+  it("scopes STAFF and HOST event lists to assignments", async () => {
+    const { app } = makeTestApp();
+    const event = await createEventViaApi(app);
+    const other = await createEventViaApi(app);
+    const staffId = crypto.randomUUID();
+    const hostId = crypto.randomUUID();
+
+    await call(app, `/api/events/${event.id}/staff/${staffId}`, {
+      method: "PUT",
+      headers: organizerHeaders(),
+    });
+    await call(app, `/api/events/${event.id}/hosts/${hostId}`, {
+      method: "PUT",
+      headers: organizerHeaders(),
+    });
+
+    const staffList = await call(app, "/api/events", {
+      headers: { "x-user-role": "STAFF", "x-user-id": staffId },
+    });
+    const hostList = await call(app, "/api/events", {
+      headers: { "x-user-role": "HOST", "x-user-id": hostId },
+    });
+
+    expect(staffList.data.events.map((item: { id: string }) => item.id)).toEqual([event.id]);
+    expect(hostList.data.events.map((item: { id: string }) => item.id)).toEqual([event.id]);
+    expect(staffList.data.events.some((item: { id: string }) => item.id === other.id)).toBe(false);
+  });
+
+  it("forbids an unassigned STAFF from reading event detail", async () => {
+    const { app } = makeTestApp();
+    const event = await createEventViaApi(app);
+    const result = await call(app, `/api/events/${event.id}`, {
+      headers: { "x-user-role": "STAFF", "x-user-id": crypto.randomUUID() },
+    });
+    expect(result.status).toBe(403);
+    expect(result.data.code).toBe("EVENT_FORBIDDEN");
+  });
+
+  it("keeps staff assignment organizer-only and idempotent", async () => {
+    const { app } = makeTestApp();
+    const event = await createEventViaApi(app);
+    const userId = crypto.randomUUID();
+
+    const denied = await call(app, `/api/events/${event.id}/staff/${userId}`, {
+      method: "PUT",
+      headers: { "x-user-role": "STAFF" },
+    });
+    expect(denied.status).toBe(403);
+
+    const first = await call(app, `/api/events/${event.id}/staff/${userId}`, {
+      method: "PUT",
+      headers: organizerHeaders(),
+    });
+    const second = await call(app, `/api/events/${event.id}/staff/${userId}`, {
+      method: "PUT",
+      headers: organizerHeaders(),
+    });
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+
+    const list = await call(app, `/api/events/${event.id}/staff`, {
+      headers: organizerHeaders(),
+    });
+    expect(list.data.staff).toHaveLength(1);
+    expect(list.data.staff[0].userId).toBe(userId);
+
+    const removed = await call(app, `/api/events/${event.id}/staff/${userId}`, {
+      method: "DELETE",
+      headers: organizerHeaders(),
+    });
+    expect(removed.status).toBe(204);
+  });
+
+  it("answers internal event access for host, staff and organizer", async () => {
+    const { app } = makeTestApp();
+    const event = await createEventViaApi(app);
+    const staffId = crypto.randomUUID();
+
+    await call(app, `/api/events/${event.id}/staff/${staffId}`, {
+      method: "PUT",
+      headers: organizerHeaders(),
+    });
+
+    const allowed = await call(
+      app,
+      `/internal/events/${event.id}/access?userId=${staffId}&role=STAFF`,
+      { headers: serviceHeaders() }
+    );
+    const denied = await call(
+      app,
+      `/internal/events/${event.id}/access?userId=${crypto.randomUUID()}&role=STAFF`,
+      { headers: serviceHeaders() }
+    );
+    const organizer = await call(
+      app,
+      `/internal/events/${event.id}/access?userId=${crypto.randomUUID()}&role=ORGANIZER`,
+      { headers: serviceHeaders() }
+    );
+
+    expect(allowed.status).toBe(200);
+    expect(allowed.data.allowed).toBe(true);
+    expect(denied.data.allowed).toBe(false);
+    expect(organizer.data.allowed).toBe(true);
+
+    const unauthorized = await call(
+      app,
+      `/internal/events/${event.id}/access?userId=${staffId}&role=STAFF`
+    );
+    expect(unauthorized.status).toBe(401);
+  });
+});

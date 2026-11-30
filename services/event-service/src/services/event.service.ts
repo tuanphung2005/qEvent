@@ -23,6 +23,8 @@ export type EventInput = {
   ticketTypes?: TicketTypeInput[];
 };
 
+export type EventViewer = { role?: string; userId?: string };
+
 export type EventUpdateInput = Partial<Omit<EventInput, "rooms" | "sessions" | "ticketTypes">>;
 
 const eventInclude = { rooms: true, sessions: true, ticketTypes: true } as const;
@@ -107,9 +109,16 @@ function toSessionData(session: SessionInput) {
   };
 }
 
-export async function listEvents(deps: Deps, hostUserId?: string) {
+export async function listEvents(deps: Deps, viewer: EventViewer = {}) {
+  const scoped =
+    viewer.role === "HOST" && viewer.userId
+      ? { hosts: { some: { userId: viewer.userId } } }
+      : viewer.role === "STAFF" && viewer.userId
+        ? { staff: { some: { userId: viewer.userId } } }
+        : undefined;
+
   const events = await deps.prisma.event.findMany({
-    where: hostUserId ? { hosts: { some: { userId: hostUserId } } } : undefined,
+    where: scoped,
     include: eventInclude,
     orderBy: { startTime: "asc" },
   });
@@ -119,14 +128,21 @@ export async function listEvents(deps: Deps, hostUserId?: string) {
 export async function getEvent(
   deps: Deps,
   id: string,
-  hostUserId?: string
+  viewer: EventViewer = {}
 ): Promise<ServiceResult> {
   const event = await deps.prisma.event.findUnique({ where: { id }, include: eventInclude });
   if (!event) return eventNotFound();
-  if (hostUserId && !(await isEventHost(deps, id, hostUserId))) {
+
+  if (viewer.role === "HOST" && viewer.userId && !(await isEventHost(deps, id, viewer.userId))) {
     return {
       status: 403,
       body: { code: "EVENT_FORBIDDEN", message: "Host is not assigned to this event" },
+    };
+  }
+  if (viewer.role === "STAFF" && viewer.userId && !(await isEventStaff(deps, id, viewer.userId))) {
+    return {
+      status: 403,
+      body: { code: "EVENT_FORBIDDEN", message: "Staff is not assigned to this event" },
     };
   }
   return { status: 200, body: { event: serializeEvent(event) } };
@@ -396,6 +412,27 @@ export async function isEventHost(deps: Deps, eventId: string, userId: string): 
   return Boolean(row);
 }
 
+export async function isEventStaff(deps: Deps, eventId: string, userId: string): Promise<boolean> {
+  const row = await deps.prisma.eventStaff.findUnique({
+    where: { eventId_userId: { eventId, userId } },
+    select: { id: true },
+  });
+  return Boolean(row);
+}
+
+/** The gate asks this before every online scan and once per offline batch. */
+export async function canAccessEvent(
+  deps: Deps,
+  eventId: string,
+  userId: string,
+  role: string
+): Promise<boolean> {
+  if (role === "ORGANIZER") return true;
+  if (role === "HOST") return isEventHost(deps, eventId, userId);
+  if (role === "STAFF") return isEventStaff(deps, eventId, userId);
+  return false;
+}
+
 export async function listEventHosts(deps: Deps, eventId: string): Promise<ServiceResult> {
   const event = await deps.prisma.event.findUnique({ where: { id: eventId }, select: { id: true } });
   if (!event) return eventNotFound();
@@ -429,5 +466,41 @@ export async function unassignEventHost(
   const event = await deps.prisma.event.findUnique({ where: { id: eventId }, select: { id: true } });
   if (!event) return eventNotFound();
   await deps.prisma.eventHost.deleteMany({ where: { eventId, userId } });
+  return { status: 204, body: null };
+}
+
+export async function listEventStaff(deps: Deps, eventId: string): Promise<ServiceResult> {
+  const event = await deps.prisma.event.findUnique({ where: { id: eventId }, select: { id: true } });
+  if (!event) return eventNotFound();
+  const staff = await deps.prisma.eventStaff.findMany({
+    where: { eventId },
+    orderBy: { createdAt: "asc" },
+  });
+  return { status: 200, body: { eventId, staff } };
+}
+
+export async function assignEventStaff(
+  deps: Deps,
+  eventId: string,
+  userId: string
+): Promise<ServiceResult> {
+  const event = await deps.prisma.event.findUnique({ where: { id: eventId }, select: { id: true } });
+  if (!event) return eventNotFound();
+  const staff = await deps.prisma.eventStaff.upsert({
+    where: { eventId_userId: { eventId, userId } },
+    update: {},
+    create: { eventId, userId },
+  });
+  return { status: 201, body: { staff } };
+}
+
+export async function unassignEventStaff(
+  deps: Deps,
+  eventId: string,
+  userId: string
+): Promise<ServiceResult> {
+  const event = await deps.prisma.event.findUnique({ where: { id: eventId }, select: { id: true } });
+  if (!event) return eventNotFound();
+  await deps.prisma.eventStaff.deleteMany({ where: { eventId, userId } });
   return { status: 204, body: null };
 }

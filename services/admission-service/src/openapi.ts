@@ -73,6 +73,66 @@ const schemas: Record<string, JsonSchema> = {
     role: en("ORGANIZER", "HOST", "STAFF", "ATTENDEE"),
   }),
   UserListResponse: obj({ users: arr(ref("User")) }),
+  UserResponse: obj({ user: ref("User") }),
+  ManagedUserRequest: obj(
+    {
+      email: str({ format: "email", minLength: 3 }),
+      password: str({ format: "password", minLength: 8 }),
+      fullName: str({ minLength: 1 }),
+      role: en("HOST", "STAFF"),
+    },
+    ["email", "password", "fullName", "role"]
+  ),
+  InviteCreateRequest: obj(
+    {
+      eventId: str({ minLength: 1 }),
+      ticketTypeId: str({ minLength: 1 }),
+      label: str({ maxLength: 120 }),
+      maxUses: int({ minimum: 1, maximum: 1000, default: 1 }),
+      expiresAt: dateTime,
+    },
+    ["eventId", "ticketTypeId"]
+  ),
+  EventInvite: obj({
+    id: uuid,
+    eventId: uuid,
+    ticketTypeId: uuid,
+    label: str({ nullable: true, example: "Khách của BTC" }),
+    maxUses: int({ minimum: 1, example: 10 }),
+    usedCount: int({ minimum: 0, example: 3 }),
+    remainingUses: int({ minimum: 0, example: 7 }),
+    expiresAt: nullableDateTime,
+    revokedAt: nullableDateTime,
+    createdAt: dateTime,
+    status: en("ACTIVE", "REVOKED", "EXPIRED", "EXHAUSTED"),
+  }),
+  InviteCreateResponse: obj({
+    invite: ref("EventInvite"),
+    code: str({ description: "Raw invite code. Returned once; only its hash is stored." }),
+  }),
+  InviteListResponse: obj({ invites: arr(ref("EventInvite")) }),
+  InviteResponse: obj({ invite: ref("EventInvite") }),
+  InvitePreviewResponse: obj({
+    invite: obj({
+      eventId: uuid,
+      label: str({ nullable: true }),
+      ticketTypeId: uuid,
+      ticketTypeName: str({ example: "Khách mời" }),
+      remainingUses: int({ minimum: 0, example: 7 }),
+      expiresAt: nullableDateTime,
+    }),
+    event: obj({
+      id: uuid,
+      name: str({ example: "Tech Summit Vietnam 2026" }),
+      venue: str({ example: "Saigon Exhibition and Convention Center" }),
+      startTime: dateTime,
+      endTime: dateTime,
+    }),
+  }),
+  InviteRedeemResponse: obj({
+    ticket: ref("TicketSummary"),
+    alreadyRedeemed: bool(),
+  }),
   AuthResponse: obj({
     token: str({ description: "JWT valid for 12 hours." }),
     user: ref("User"),
@@ -597,6 +657,202 @@ const paths = {
         "200": ok("Accounts visible to the organizer.", "UserListResponse"),
         "401": unauthorized,
         "403": fail("Organizer role is required.", "FORBIDDEN", "Organizer role is required"),
+      },
+    },
+    post: {
+      tags: ["users"],
+      summary: "Create a HOST or STAFF account",
+      description:
+        "Requires ORGANIZER. Public registration can only create ATTENDEE accounts; organizers create the staff and host accounts they later assign to events.",
+      operationId: "createManagedUser",
+      security: bearer,
+      requestBody: body("ManagedUserRequest"),
+      responses: {
+        "201": ok("Account created.", "UserResponse"),
+        "401": unauthorized,
+        "403": fail("Organizer role is required.", "FORBIDDEN", "Organizer role is required"),
+        "409": fail("The email is already registered.", "EMAIL_TAKEN", "Email is already registered"),
+        "422": validationFailed,
+      },
+    },
+  },
+  "/api/invites": {
+    post: {
+      tags: ["invites"],
+      summary: "Create an invite code for an event",
+      description:
+        "Requires ORGANIZER, or a HOST/STAFF assigned to the event. The ticket type must be zero-price. The raw code is returned once; only a SHA-256 hash is stored.",
+      operationId: "createInvite",
+      security: bearer,
+      requestBody: body("InviteCreateRequest"),
+      responses: {
+        "201": ok("Invite created. Store the returned code now.", "InviteCreateResponse"),
+        "401": unauthorized,
+        "403": fail(
+          "The caller is not assigned to this event.",
+          "EVENT_FORBIDDEN",
+          "You are not assigned to this event"
+        ),
+        "404": fail(
+          "The event or ticket type does not exist.",
+          "TICKET_TYPE_NOT_FOUND",
+          "Ticket type was not found on this event"
+        ),
+        "422": examples(
+          "The invite cannot be created with these values.",
+          ref("ErrorBody"),
+          {
+            freeTicket: {
+              code: "FREE_TICKET_TYPE_REQUIRED",
+              message: "Invites require a zero-price ticket type",
+            },
+            expiry: {
+              code: "INVALID_EXPIRY",
+              message: "expiresAt must be in the future",
+            },
+          }
+        ),
+        "503": fail(
+          "The event service could not verify the event.",
+          "EVENT_SERVICE_UNAVAILABLE",
+          "Event service is unavailable"
+        ),
+      },
+    },
+    get: {
+      tags: ["invites"],
+      summary: "List invite metadata for an event",
+      description: "Requires ORGANIZER, or a HOST/STAFF assigned to the event. Raw codes are never returned.",
+      operationId: "listInvites",
+      security: bearer,
+      parameters: [
+        {
+          name: "eventId",
+          in: "query",
+          required: true,
+          schema: { type: "string", format: "uuid" },
+        },
+      ],
+      responses: {
+        "200": ok("Invite metadata, newest first.", "InviteListResponse"),
+        "401": unauthorized,
+        "403": fail(
+          "The caller is not assigned to this event.",
+          "EVENT_FORBIDDEN",
+          "You are not assigned to this event"
+        ),
+        "422": validationFailed,
+      },
+    },
+  },
+  "/api/invites/{id}": {
+    delete: {
+      tags: ["invites"],
+      summary: "Revoke an invite",
+      description: "The creator or an organizer may revoke it. Tickets already issued stay valid.",
+      operationId: "revokeInvite",
+      security: bearer,
+      parameters: [idParameter],
+      responses: {
+        "200": ok("Invite revoked.", "InviteResponse"),
+        "401": unauthorized,
+        "403": fail(
+          "Only the creator or an organizer can revoke this invite.",
+          "FORBIDDEN",
+          "Only the creator or an organizer can revoke this invite"
+        ),
+        "404": fail("The invite does not exist.", "INVITE_NOT_FOUND", "Invite was not found"),
+      },
+    },
+  },
+  "/api/invites/{code}": {
+    get: {
+      tags: ["invites"],
+      summary: "Preview an invite without signing in",
+      description:
+        "Returns event name, venue, time and ticket type only. No attendee data. Expired, revoked and exhausted invites return 410.",
+      operationId: "previewInvite",
+      parameters: [
+        {
+          name: "code",
+          in: "path",
+          required: true,
+          schema: { type: "string", minLength: 8 },
+        },
+      ],
+      responses: {
+        "200": ok("Invite preview.", "InvitePreviewResponse"),
+        "404": fail("The invite does not exist.", "INVITE_NOT_FOUND", "Invite was not found"),
+        "410": examples("The invite can no longer be used.", ref("ErrorBody"), {
+          revoked: { code: "INVITE_REVOKED", message: "Invite was revoked" },
+          expired: { code: "INVITE_EXPIRED", message: "Invite has expired" },
+          exhausted: { code: "INVITE_EXHAUSTED", message: "Invite has no uses left" },
+        }),
+        "503": fail(
+          "The event service could not load the event.",
+          "EVENT_SERVICE_UNAVAILABLE",
+          "Event service is unavailable"
+        ),
+      },
+    },
+  },
+  "/api/invites/{code}/redeem": {
+    post: {
+      tags: ["invites"],
+      summary: "Redeem an invite for one free ticket",
+      description:
+        "Requires ATTENDEE. Idempotent per attendee and invite. Uses the normal order saga and claims one invite use inside the ticket transaction.",
+      operationId: "redeemInvite",
+      security: bearer,
+      parameters: [
+        {
+          name: "code",
+          in: "path",
+          required: true,
+          schema: { type: "string", minLength: 8 },
+        },
+      ],
+      responses: {
+        "201": ok("Ticket issued.", "InviteRedeemResponse"),
+        "200": ok("This attendee already redeemed the invite.", "InviteRedeemResponse", {
+          alreadyRedeemed: true,
+        }),
+        "202": {
+          ...ok(
+            "Reservation outcome is unknown; the order is pending reconciliation.",
+            "InviteRedeemResponse",
+            {
+              alreadyRedeemed: false,
+            }
+          ),
+          headers: {
+            Location: {
+              description: "Order status URL for polling.",
+              schema: { type: "string" },
+            },
+          },
+        },
+        "401": unauthorized,
+        "403": fail(
+          "Only attendee accounts can redeem invites.",
+          "ATTENDEE_REQUIRED",
+          "Only attendee accounts can redeem invites"
+        ),
+        "404": fail("The invite does not exist.", "INVITE_NOT_FOUND", "Invite was not found"),
+        "409": examples("The invite race was lost or the order failed.", ref("ErrorBody"), {
+          exhausted: { code: "INVITE_EXHAUSTED", message: "Invite has no uses left" },
+        }),
+        "410": examples("The invite can no longer be used.", ref("ErrorBody"), {
+          revoked: { code: "INVITE_REVOKED", message: "Invite was revoked" },
+          expired: { code: "INVITE_EXPIRED", message: "Invite has expired" },
+          exhausted: { code: "INVITE_EXHAUSTED", message: "Invite has no uses left" },
+        }),
+        "422": validationFailed,
+        "503": fail(
+          "The event service could not verify the event.",
+          "EVENT_SERVICE_UNAVAILABLE",
+          "Event service is unavailable"
+        ),
       },
     },
   },
