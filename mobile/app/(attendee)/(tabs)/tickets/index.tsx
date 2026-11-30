@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { ChevronRightIcon, TicketIcon } from 'lucide-react-native';
+import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
@@ -7,6 +8,7 @@ import { ErrorState } from '@/components/error-state';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { formatDateTime } from '@/lib/format';
@@ -79,6 +81,7 @@ function TicketSkeleton() {
 
 export default function AttendeeTicketsScreen() {
   const { user } = useAuth();
+  const [inviteCode, setInviteCode] = useState('');
   const tickets = useMyTickets();
   const events = useEvents(tickets.data?.map((ticket) => ticket.eventId) ?? []);
   const loading = tickets.isLoading || (events.isLoading && tickets.data?.length !== 0);
@@ -134,8 +137,31 @@ export default function AttendeeTicketsScreen() {
                 </View>
                 <Text className="text-section text-foreground">Chưa có vé nào</Text>
                 <Text className="text-center text-body text-muted-foreground">
-                  Vé sẽ xuất hiện ở đây sau khi đơn hàng của bạn được xác nhận.
+                  Vé sẽ xuất hiện ở đây sau khi bạn nhận lời mời hoặc đơn vé được xác nhận.
                 </Text>
+                <View className="w-full gap-2 pt-2">
+                  <Text className="text-label text-muted-foreground">Có mã mời?</Text>
+                  <Input
+                    accessibilityLabel="Mã mời"
+                    className="min-h-12 border-0 bg-secondary text-body"
+                    placeholder="Dán mã mời từ ban tổ chức"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    value={inviteCode}
+                    onChangeText={setInviteCode}
+                  />
+                  <Button
+                    className="min-h-12"
+                    disabled={!inviteCode.trim()}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/join/[code]',
+                        params: { code: inviteCode.trim() },
+                      })
+                    }>
+                    <Text>Mở lời mời</Text>
+                  </Button>
+                </View>
                 <Button variant="outline" className="mt-1 min-h-12" onPress={() => tickets.refetch()}>
                   <Text>Tải lại</Text>
                 </Button>

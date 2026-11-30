@@ -1,0 +1,301 @@
+import { useRouter } from 'expo-router';
+import {
+  CalendarDaysIcon,
+  CalendarPlusIcon,
+  QrCodeIcon,
+  ReceiptTextIcon,
+  RefreshCwIcon,
+  ScanLineIcon,
+  TicketIcon,
+} from 'lucide-react-native';
+import { View } from 'react-native';
+
+import { useAuth } from '@/auth/auth-context';
+import { Screen } from '@/components/screen';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { useCheckinStats, useOrganizerEventScope } from '@/features/organizer/api';
+import {
+  ActionRow,
+  BadgeTone,
+  EmptyNotice,
+  ErrorNotice,
+  EventPicker,
+  ScreenHeader,
+  SkeletonList,
+  StatTile,
+} from '@/features/organizer/components';
+import {
+  EVENT_PHASE,
+  eventPhase,
+  formatDate,
+  formatDateTime,
+  formatNumber,
+  formatPercent,
+  formatRange,
+  formatTime,
+} from '@/features/organizer/format';
+import { org, rememberStaffEvent } from '@/features/organizer/navigation';
+
+export default function OrganizerDashboardScreen() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const { events, eventsQuery, eventId, select, selectedEvent, ready } = useOrganizerEventScope();
+  const statsQuery = useCheckinStats(eventId);
+  const stats = statsQuery.data;
+  const canCreate = user?.role === 'ORGANIZER';
+
+  async function openStaffScreen(target: '/(staff)/scanner' | '/(staff)/sync') {
+    await rememberStaffEvent(selectedEvent);
+    router.push(target === '/(staff)/scanner' ? org.scanner : org.sync);
+  }
+
+  return (
+    <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
+      <ScreenHeader
+        title="Tổng quan"
+        subtitle="Số liệu bán vé và soát vé của sự kiện đang chọn."
+        right={
+          <Button
+            variant="secondary"
+            accessibilityLabel="Mở danh sách sự kiện"
+            onPress={() => router.push(org.events)}>
+            <Icon as={CalendarDaysIcon} className="size-4" />
+            <Text>Sự kiện</Text>
+          </Button>
+        }
+      />
+
+      {eventsQuery.isError ? (
+        <ErrorNotice
+          title="Không tải được danh sách sự kiện"
+          error={eventsQuery.error}
+          onRetry={() => void eventsQuery.refetch()}
+        />
+      ) : (
+        <EventPicker
+          events={events}
+          eventId={eventId}
+          onSelect={select}
+          loading={eventsQuery.isLoading || !ready}
+        />
+      )}
+
+      {!eventsQuery.isLoading && !eventsQuery.isError && events.length === 0 ? (
+        <EmptyNotice
+          icon={CalendarPlusIcon}
+          title="Chưa có sự kiện nào"
+          description={
+            canCreate
+              ? 'Tạo sự kiện đầu tiên để mở bán vé, phân công đội ngũ và theo dõi check-in.'
+              : 'Ban tổ chức chưa tạo sự kiện cho tài khoản này.'
+          }
+          actionLabel={canCreate ? 'Tạo sự kiện' : undefined}
+          onAction={canCreate ? () => router.push(org.newEvent) : undefined}
+        />
+      ) : null}
+
+      {eventId && !stats && statsQuery.isLoading ? (
+        <View className="gap-3">
+          <SkeletonList rows={2} />
+        </View>
+      ) : null}
+
+      {statsQuery.isError ? (
+        <ErrorNotice
+          title="Không tải được số liệu soát vé"
+          error={statsQuery.error}
+          onRetry={() => void statsQuery.refetch()}
+        />
+      ) : null}
+
+      {selectedEvent ? (
+        <Card className="shadow-none">
+          <CardContent className="gap-2 p-4">
+            <View className="flex-row flex-wrap items-center gap-2">
+              <Text className="flex-1 text-section text-foreground">{selectedEvent.name}</Text>
+              <BadgeTone
+                label={EVENT_PHASE[eventPhase(selectedEvent)].label}
+                tone={EVENT_PHASE[eventPhase(selectedEvent)].tone}
+              />
+            </View>
+            <Text className="text-label text-muted-foreground">{selectedEvent.venue}</Text>
+            <Text className="text-label text-muted-foreground">
+              {formatRange(selectedEvent.startTime, selectedEvent.endTime)}
+            </Text>
+            <Text className="text-label text-muted-foreground">
+              Sức chứa {formatNumber(selectedEvent.maxCapacity)} · đã giữ chỗ{' '}
+              {formatNumber(selectedEvent.reservedCount)}
+            </Text>
+            <Button
+              variant="secondary"
+              className="mt-1 self-start"
+              onPress={() => router.push(org.event(selectedEvent.id))}>
+              <Text>Chi tiết sự kiện</Text>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {stats ? (
+        <View className="gap-3">
+          <View className="flex-row gap-3">
+            <StatTile
+              label="Vé đã bán"
+              value={formatNumber(stats.tickets.total)}
+              hint={`${formatNumber(stats.orders.soldTickets)} vé đã phát hành`}
+            />
+            <StatTile
+              label="Đã soát"
+              value={formatNumber(stats.tickets.checkedIn)}
+              hint={`${formatPercent(stats.tickets.checkedIn, stats.tickets.total)} tổng vé`}
+              valueClassName="text-primary"
+            />
+          </View>
+          <View className="flex-row gap-3">
+            <StatTile
+              label="Còn lại"
+              value={formatNumber(stats.tickets.remaining)}
+              hint="Vé chưa qua cổng"
+            />
+            <StatTile
+              label="Lượt soát gần nhất"
+              value={stats.lastCheckinAt ? formatTime(stats.lastCheckinAt) : 'Chưa có'}
+              hint={
+                stats.lastCheckinAt ? formatDate(stats.lastCheckinAt) : 'Chưa ghi nhận lượt nào'
+              }
+            />
+          </View>
+          <View className="flex-row gap-3">
+            <StatTile label="Tổng đơn" value={formatNumber(stats.orders.total)} />
+            <StatTile
+              label="Đã xác nhận"
+              value={formatNumber(stats.orders.confirmed)}
+              valueClassName="text-success"
+            />
+          </View>
+          <View className="flex-row gap-3">
+            <StatTile
+              label="Đang xử lý"
+              value={formatNumber(stats.orders.pending)}
+              valueClassName="text-warning"
+            />
+            <StatTile
+              label="Thất bại"
+              value={formatNumber(stats.orders.failed)}
+              valueClassName="text-destructive-strong"
+            />
+          </View>
+
+          {stats.byGate.length > 0 ? (
+            <View className="flex-row flex-wrap items-center gap-2">
+              <Text className="text-label uppercase text-muted-foreground">Theo cổng</Text>
+              {stats.byGate.map((row) => (
+                <Badge key={row.gate} variant="secondary" className="bg-secondary">
+                  <Text>
+                    {row.gate} · {formatNumber(row.count)}
+                  </Text>
+                </Badge>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
+      {selectedEvent ? (
+        <Card className="shadow-none">
+          <CardHeader className="px-4">
+            <CardTitle className="text-section">Thao tác nhanh</CardTitle>
+          </CardHeader>
+          <CardContent className="gap-2 px-4">
+            <ActionRow
+              icon={TicketIcon}
+              title="Danh sách vé"
+              description="Tra cứu vé, mở mã QR và lịch sử soát"
+              onPress={() => router.push(org.tickets)}
+            />
+            <ActionRow
+              icon={ScanLineIcon}
+              title="Theo dõi check-in"
+              description="Lượt soát theo thời gian thực và theo cổng"
+              onPress={() => router.push(org.checkins)}
+            />
+            <ActionRow
+              icon={QrCodeIcon}
+              title="Mở máy quét"
+              description="Quét QR tại cổng cho sự kiện đang chọn"
+              onPress={() => void openStaffScreen('/(staff)/scanner')}
+            />
+            <ActionRow
+              icon={RefreshCwIcon}
+              title="Đồng bộ offline"
+              description="Đẩy lượt soát đã lưu trên thiết bị lên máy chủ"
+              onPress={() => void openStaffScreen('/(staff)/sync')}
+            />
+            <ActionRow
+              icon={ReceiptTextIcon}
+              title="Đơn hàng"
+              description="Trạng thái thanh toán và đối soát đơn"
+              onPress={() => router.push(org.orders)}
+            />
+            <ActionRow
+              icon={CalendarPlusIcon}
+              title="Quản lý sự kiện"
+              description="Phòng, phiên, loại vé, đội ngũ và lời mời"
+              onPress={() => router.push(org.events)}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {events.length > 0 ? (
+        <Card className="shadow-none">
+          <CardHeader className="px-4">
+            <CardTitle className="text-section">Sự kiện của bạn</CardTitle>
+          </CardHeader>
+          <CardContent className="gap-2 px-4">
+            {events.map((event) => {
+              const phase = eventPhase(event);
+              const isSelected = event.id === eventId;
+              return (
+                <View
+                  key={event.id}
+                  className={`gap-2 rounded-control px-3 py-2 ${isSelected ? 'bg-primary/10' : 'bg-secondary'}`}>
+                  <View className="flex-row items-start gap-2">
+                    <View className="flex-1 gap-0.5">
+                      <Text className="text-body font-medium text-foreground">{event.name}</Text>
+                      <Text className="text-label text-muted-foreground">
+                        {event.venue} · {formatDateTime(event.startTime)}
+                      </Text>
+                    </View>
+                    <BadgeTone label={EVENT_PHASE[phase].label} tone={EVENT_PHASE[phase].tone} />
+                  </View>
+                  <View className="flex-row gap-2">
+                    <Button
+                      variant={isSelected ? 'secondary' : 'outline'}
+                      className="min-h-11 flex-1"
+                      accessibilityLabel={`Chọn sự kiện ${event.name}`}
+                      disabled={isSelected}
+                      onPress={() => select(event.id)}>
+                      <Text>{isSelected ? 'Đang chọn' : 'Chọn'}</Text>
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      className="min-h-11 flex-1"
+                      accessibilityLabel={`Mở sự kiện ${event.name}`}
+                      onPress={() => router.push(org.event(event.id))}>
+                      <Text>Mở</Text>
+                    </Button>
+                  </View>
+                </View>
+              );
+            })}
+          </CardContent>
+        </Card>
+      ) : null}
+    </Screen>
+  );
+}

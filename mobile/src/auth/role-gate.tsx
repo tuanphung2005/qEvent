@@ -1,12 +1,12 @@
 import { router, useRootNavigationState, useSegments } from 'expo-router';
 import { useEffect } from 'react';
 
-import { isAttendeeRole, isStaffRole } from '@/api/types';
 import { useAuth } from './auth-context';
+import { homeForRole } from './home';
 
 /**
  * Deep-link guard. The index redirect handles the happy path; this stops an
- * attendee from opening a /(staff) URL (or vice versa) directly.
+ * attendee from opening a console URL (or vice versa) directly.
  */
 export function RoleGate() {
   const { status, user } = useAuth();
@@ -21,25 +21,30 @@ export function RoleGate() {
     const inAuth = segments[0] === '(auth)';
     const inStaff = segments[0] === '(staff)';
     const inAttendee = segments[0] === '(attendee)';
+    const inOrganizer = segments[0] === '(organizer)';
+    const inHost = segments[0] === '(host)';
+    const inJoin = segments[0] === 'join';
 
     if (status === 'signedOut' || !user) {
-      if (!inAuth) router.replace('/(auth)/login');
+      if (!inAuth && !inJoin) router.replace('/(auth)/login');
       return;
     }
 
     if (inAuth) {
-      const home = isStaffRole(user.role) ? '/(staff)/events' : '/(attendee)/(tabs)/tickets';
-      router.replace(home);
+      router.replace(homeForRole(user.role));
       return;
     }
 
-    if (isStaffRole(user.role) && inAttendee) {
-      router.replace('/(staff)/events');
-      return;
-    }
-    if (isAttendeeRole(user.role) && inStaff) {
-      router.replace('/(attendee)/(tabs)/tickets');
-    }
+    if (inJoin) return;
+
+    const role = user.role;
+    const wrongConsole =
+      (role === 'ORGANIZER' && (inAttendee || inHost)) ||
+      (role === 'HOST' && (inAttendee || inOrganizer || inStaff)) ||
+      (role === 'STAFF' && (inAttendee || inHost)) ||
+      (role === 'ATTENDEE' && (inStaff || inOrganizer || inHost));
+
+    if (wrongConsole) router.replace(homeForRole(role));
   }, [status, user, segments, rootState?.key]);
 
   return null;

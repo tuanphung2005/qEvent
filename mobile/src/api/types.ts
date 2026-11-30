@@ -19,9 +19,17 @@ export type User = {
 
 export type TicketStatus = 'PENDING_PAYMENT' | 'PAID' | 'CHECKED_IN' | 'CANCELLED';
 
-/** The mobile app is staff-gate + attendee only. Hosts stay on the web console. */
+/** STAFF and ORGANIZER keep access to the field gate screens. */
 export function isStaffRole(role: Role | null | undefined): boolean {
   return role === 'STAFF' || role === 'ORGANIZER';
+}
+
+export function isOrganizerRole(role: Role | null | undefined): boolean {
+  return role === 'ORGANIZER';
+}
+
+export function isHostRole(role: Role | null | undefined): boolean {
+  return role === 'HOST';
 }
 
 export function isAttendeeRole(role: Role | null | undefined): boolean {
@@ -29,5 +37,5 @@ export function isAttendeeRole(role: Role | null | undefined): boolean {
 }
 
 export function isSupportedMobileRole(role: Role | null | undefined): boolean {
-  return isStaffRole(role) || isAttendeeRole(role);
+  return isStaffRole(role) || isAttendeeRole(role) || isHostRole(role);
 }

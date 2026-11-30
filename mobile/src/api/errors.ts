@@ -32,7 +32,7 @@ const VI_MESSAGES: Record<string, string> = {
   QUESTION_CLOSED: 'Câu hỏi đã đóng.',
   EMAIL_TAKEN: 'Email này đã được đăng ký.',
   TOO_MANY_ATTEMPTS: 'Quá nhiều lần thử. Vui lòng đợi vài phút rồi thử lại.',
-  ROLE_NOT_SUPPORTED: 'Tài khoản host dùng web console, không dùng app di động.',
+  ROLE_NOT_SUPPORTED: 'Tài khoản này không dùng được ứng dụng di động.',
   NETWORK: 'Không có kết nối mạng. Kiểm tra Wi-Fi/4G rồi thử lại.',
   TIMEOUT: 'Máy chủ phản hồi quá lâu. Thử lại sau.',
   SERVER: 'Máy chủ đang gặp sự cố. Thử lại sau ít phút.',

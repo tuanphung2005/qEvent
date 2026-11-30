@@ -27,6 +27,7 @@ type AuthState = {
 
 type AuthContextValue = AuthState & {
   login: (email: string, password: string) => Promise<User>;
+  register: (fullName: string, email: string, password: string) => Promise<User>;
   logout: () => Promise<void>;
 };
 
@@ -103,10 +104,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new ApiError(
           403,
           'ROLE_NOT_SUPPORTED',
-          'Tài khoản host dùng web console, không dùng app di động.'
+          'Tài khoản này không dùng được ứng dụng di động.'
         );
       }
 
+      await saveToken(data.token);
+      await saveUser(user);
+      queryClient.clear();
+      setState({ status: 'signedIn', user });
+      return user;
+    } catch (error) {
+      throw toNetworkError(error);
+    }
+  }, []);
+
+  const register = useCallback(async (fullName: string, email: string, password: string) => {
+    try {
+      const result = await api.POST('/api/auth/register', {
+        body: { fullName: fullName.trim(), email: email.trim().toLowerCase(), password },
+      });
+      const data = unwrap(result);
+      const user = data.user as User;
       await saveToken(data.token);
       await saveUser(user);
       queryClient.clear();
@@ -131,8 +149,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [logout]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ ...state, login, logout }),
-    [state, login, logout]
+    () => ({ ...state, login, register, logout }),
+    [state, login, register, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

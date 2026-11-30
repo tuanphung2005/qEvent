@@ -175,7 +175,7 @@ export default function StaffEventsScreen() {
             </View>
           ) : eventsQuery.data.length === 0 ? (
             <Text className="py-4 text-body text-muted-foreground">
-              Chưa có sự kiện nào. Tạo sự kiện trên web console rồi tải lại.
+              Chưa được phân công sự kiện nào. Liên hệ ban tổ chức để được gán vào sự kiện.
             </Text>
           ) : (
             eventsQuery.data.map((event) => {

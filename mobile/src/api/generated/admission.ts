@@ -91,7 +91,11 @@ export interface paths {
          */
         get: operations["listUsers"];
         put?: never;
-        post?: never;
+        /**
+         * Create a HOST or STAFF account
+         * @description Requires ORGANIZER. Public registration can only create ATTENDEE accounts; organizers create the staff and host accounts they later assign to events.
+         */
+        post: operations["createManagedUser"];
         delete?: never;
         options?: never;
         head?: never;
@@ -303,6 +307,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List invite metadata for an event
+         * @description Requires ORGANIZER, or a HOST/STAFF assigned to the event. Raw codes are never returned.
+         */
+        get: operations["listInvites"];
+        put?: never;
+        /**
+         * Create an invite code for an event
+         * @description Requires ORGANIZER, or a HOST/STAFF assigned to the event. The ticket type must be zero-price. The raw code is returned once; only a SHA-256 hash is stored.
+         */
+        post: operations["createInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an invite
+         * @description The creator or an organizer may revoke it. Tickets already issued stay valid.
+         */
+        delete: operations["revokeInvite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview an invite without signing in
+         * @description Returns event name, venue, time and ticket type only. No attendee data. Expired, revoked and exhausted invites return 410.
+         */
+        get: operations["previewInvite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites/{code}/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Redeem an invite for one free ticket
+         * @description Requires ATTENDEE. Idempotent per attendee and invite. Uses the normal order saga and claims one invite use inside the ticket transaction.
+         */
+        post: operations["redeemInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/tickets/verify-access": {
         parameters: {
             query?: never;
@@ -386,6 +474,93 @@ export interface components {
         };
         UserListResponse: {
             users: components["schemas"]["User"][];
+        };
+        UserResponse: {
+            user: components["schemas"]["User"];
+        };
+        ManagedUserRequest: {
+            /** Format: email */
+            email: string;
+            /** Format: password */
+            password: string;
+            fullName: string;
+            /** @enum {string} */
+            role: "HOST" | "STAFF";
+        };
+        InviteCreateRequest: {
+            eventId: string;
+            ticketTypeId: string;
+            label?: string;
+            /** @default 1 */
+            maxUses: number;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        EventInvite: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            eventId: string;
+            /** Format: uuid */
+            ticketTypeId: string;
+            /** @example Khách của BTC */
+            label: string | null;
+            /** @example 10 */
+            maxUses: number;
+            /** @example 3 */
+            usedCount: number;
+            /** @example 7 */
+            remainingUses: number;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "REVOKED" | "EXPIRED" | "EXHAUSTED";
+        };
+        InviteCreateResponse: {
+            invite: components["schemas"]["EventInvite"];
+            /** @description Raw invite code. Returned once; only its hash is stored. */
+            code: string;
+        };
+        InviteListResponse: {
+            invites: components["schemas"]["EventInvite"][];
+        };
+        InviteResponse: {
+            invite: components["schemas"]["EventInvite"];
+        };
+        InvitePreviewResponse: {
+            invite: {
+                /** Format: uuid */
+                eventId: string;
+                label: string | null;
+                /** Format: uuid */
+                ticketTypeId: string;
+                /** @example Khách mời */
+                ticketTypeName: string;
+                /** @example 7 */
+                remainingUses: number;
+                /** Format: date-time */
+                expiresAt: string | null;
+            };
+            event: {
+                /** Format: uuid */
+                id: string;
+                /** @example Tech Summit Vietnam 2026 */
+                name: string;
+                /** @example Saigon Exhibition and Convention Center */
+                venue: string;
+                /** Format: date-time */
+                startTime: string;
+                /** Format: date-time */
+                endTime: string;
+            };
+        };
+        InviteRedeemResponse: {
+            ticket: components["schemas"]["TicketSummary"];
+            alreadyRedeemed: boolean;
         };
         AuthResponse: {
             /** @description JWT valid for 12 hours. */
@@ -994,6 +1169,80 @@ export interface operations {
             };
         };
     };
+    createManagedUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "email": "attendee@qevent.dev",
+                 *       "password": "password123",
+                 *       "fullName": "Nguyen Van A",
+                 *       "role": "HOST"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ManagedUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Account created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "user": {
+                     *         "id": "00000000-0000-4000-8000-000000000006",
+                     *         "email": "attendee@qevent.dev",
+                     *         "fullName": "Nguyen Van A",
+                     *         "role": "ATTENDEE"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Organizer role is required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "Organizer role is required"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The email is already registered. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "EMAIL_TAKEN",
+                     *       "message": "Email is already registered"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
     listOrders: {
         parameters: {
             query: {
@@ -1019,9 +1268,9 @@ export interface operations {
                      * @example {
                      *       "orders": [
                      *         {
-                     *           "id": "00000000-0000-4000-8000-000000000006",
+                     *           "id": "00000000-0000-4000-8000-000000000014",
                      *           "attendee": {
-                     *             "id": "00000000-0000-4000-8000-000000000007",
+                     *             "id": "00000000-0000-4000-8000-000000000015",
                      *             "email": "attendee@qevent.dev",
                      *             "fullName": "Nguyen Van A"
                      *           },
@@ -1091,7 +1340,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "order": {
-                     *         "id": "00000000-0000-4000-8000-000000000008",
+                     *         "id": "00000000-0000-4000-8000-000000000016",
                      *         "userId": "5f3b6e2a-1c4d-4a8e-9b7f-2d6c8a1e4b90",
                      *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
@@ -1102,7 +1351,7 @@ export interface operations {
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "tickets": [
                      *           {
-                     *             "id": "00000000-0000-4000-8000-000000000009",
+                     *             "id": "00000000-0000-4000-8000-000000000017",
                      *             "status": "PAID",
                      *             "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *             "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
@@ -1127,7 +1376,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "order": {
-                     *         "id": "00000000-0000-4000-8000-000000000010",
+                     *         "id": "00000000-0000-4000-8000-000000000018",
                      *         "userId": "5f3b6e2a-1c4d-4a8e-9b7f-2d6c8a1e4b90",
                      *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
@@ -1206,7 +1455,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "order": {
-                     *         "id": "00000000-0000-4000-8000-000000000012",
+                     *         "id": "00000000-0000-4000-8000-000000000020",
                      *         "userId": "5f3b6e2a-1c4d-4a8e-9b7f-2d6c8a1e4b90",
                      *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
@@ -1217,7 +1466,7 @@ export interface operations {
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "tickets": [
                      *           {
-                     *             "id": "00000000-0000-4000-8000-000000000013",
+                     *             "id": "00000000-0000-4000-8000-000000000021",
                      *             "status": "PAID",
                      *             "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *             "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
@@ -1276,17 +1525,17 @@ export interface operations {
                      * @example {
                      *       "tickets": [
                      *         {
-                     *           "id": "00000000-0000-4000-8000-000000000014",
+                     *           "id": "00000000-0000-4000-8000-000000000022",
                      *           "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *           "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
-                     *           "orderId": "00000000-0000-4000-8000-000000000015",
+                     *           "orderId": "00000000-0000-4000-8000-000000000023",
                      *           "status": "PENDING_PAYMENT",
                      *           "orderStatus": "CONFIRMED",
                      *           "checkedInAt": "2026-11-09T08:00:00.000Z",
                      *           "createdAt": "2026-11-09T08:00:00.000Z",
                      *           "updatedAt": "2026-11-09T08:00:00.000Z",
                      *           "attendee": {
-                     *             "id": "00000000-0000-4000-8000-000000000016",
+                     *             "id": "00000000-0000-4000-8000-000000000024",
                      *             "email": "attendee@qevent.dev",
                      *             "fullName": "Nguyen Van A"
                      *           }
@@ -1373,23 +1622,23 @@ export interface operations {
                     /**
                      * @example {
                      *       "ticket": {
-                     *         "id": "00000000-0000-4000-8000-000000000018",
+                     *         "id": "00000000-0000-4000-8000-000000000026",
                      *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
-                     *         "orderId": "00000000-0000-4000-8000-000000000019",
+                     *         "orderId": "00000000-0000-4000-8000-000000000027",
                      *         "status": "PENDING_PAYMENT",
                      *         "orderStatus": "CONFIRMED",
                      *         "checkedInAt": "2026-11-09T08:00:00.000Z",
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "updatedAt": "2026-11-09T08:00:00.000Z",
                      *         "attendee": {
-                     *           "id": "00000000-0000-4000-8000-000000000020",
+                     *           "id": "00000000-0000-4000-8000-000000000028",
                      *           "email": "attendee@qevent.dev",
                      *           "fullName": "Nguyen Van A"
                      *         }
                      *       },
                      *       "order": {
-                     *         "id": "00000000-0000-4000-8000-000000000021",
+                     *         "id": "00000000-0000-4000-8000-000000000029",
                      *         "status": "PENDING",
                      *         "quantity": 1,
                      *         "totalAmount": 50,
@@ -1397,8 +1646,8 @@ export interface operations {
                      *       },
                      *       "checkinLogs": [
                      *         {
-                     *           "id": "00000000-0000-4000-8000-000000000022",
-                     *           "scannedBy": "00000000-0000-4000-8000-000000000023",
+                     *           "id": "00000000-0000-4000-8000-000000000030",
+                     *           "scannedBy": "00000000-0000-4000-8000-000000000031",
                      *           "scannedAt": "2026-11-09T08:00:00.000Z",
                      *           "isOffline": true,
                      *           "deviceId": "gate-1",
@@ -1580,14 +1829,14 @@ export interface operations {
                      * @example {
                      *       "checkins": [
                      *         {
-                     *           "id": "00000000-0000-4000-8000-000000000024",
+                     *           "id": "00000000-0000-4000-8000-000000000032",
                      *           "ticketId": "1b4d7f9a-3c6e-4a2b-8d5f-7e9c1a3b5d20",
                      *           "scannedAt": "2026-11-09T08:00:00.000Z",
                      *           "isOffline": true,
                      *           "syncStatus": "SYNCED",
                      *           "deviceId": "gate-1",
                      *           "attendee": {
-                     *             "id": "00000000-0000-4000-8000-000000000025",
+                     *             "id": "00000000-0000-4000-8000-000000000033",
                      *             "email": "attendee@qevent.dev",
                      *             "fullName": "Nguyen Van A"
                      *           },
@@ -1664,7 +1913,7 @@ export interface operations {
                      *       "status": "CHECKIN_SUCCESS",
                      *       "code": "CHECKIN_SUCCESS",
                      *       "ticket": {
-                     *         "id": "00000000-0000-4000-8000-000000000026",
+                     *         "id": "00000000-0000-4000-8000-000000000034",
                      *         "status": "CHECKED_IN",
                      *         "checkedInAt": "2026-11-09T08:00:00.000Z",
                      *         "attendeeName": "Nguyen Van A"
@@ -1845,6 +2094,469 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listInvites: {
+        parameters: {
+            query: {
+                eventId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invite metadata, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "invites": [
+                     *         {
+                     *           "id": "00000000-0000-4000-8000-000000000008",
+                     *           "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
+                     *           "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *           "label": "Khách của BTC",
+                     *           "maxUses": 10,
+                     *           "usedCount": 3,
+                     *           "remainingUses": 7,
+                     *           "expiresAt": "2026-11-09T08:00:00.000Z",
+                     *           "revokedAt": "2026-11-09T08:00:00.000Z",
+                     *           "createdAt": "2026-11-09T08:00:00.000Z",
+                     *           "status": "ACTIVE"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["InviteListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The caller is not assigned to this event. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "EVENT_FORBIDDEN",
+                     *       "message": "You are not assigned to this event"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    createInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
+                 *       "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                 *       "label": "string",
+                 *       "maxUses": 1,
+                 *       "expiresAt": "2026-11-09T08:00:00.000Z"
+                 *     }
+                 */
+                "application/json": components["schemas"]["InviteCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Invite created. Store the returned code now. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "invite": {
+                     *         "id": "00000000-0000-4000-8000-000000000007",
+                     *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
+                     *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *         "label": "Khách của BTC",
+                     *         "maxUses": 10,
+                     *         "usedCount": 3,
+                     *         "remainingUses": 7,
+                     *         "expiresAt": "2026-11-09T08:00:00.000Z",
+                     *         "revokedAt": "2026-11-09T08:00:00.000Z",
+                     *         "createdAt": "2026-11-09T08:00:00.000Z",
+                     *         "status": "ACTIVE"
+                     *       },
+                     *       "code": "string"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["InviteCreateResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The caller is not assigned to this event. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "EVENT_FORBIDDEN",
+                     *       "message": "You are not assigned to this event"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The event or ticket type does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "TICKET_TYPE_NOT_FOUND",
+                     *       "message": "Ticket type was not found on this event"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The invite cannot be created with these values. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The event service could not verify the event. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "EVENT_SERVICE_UNAVAILABLE",
+                     *       "message": "Event service is unavailable"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    revokeInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invite revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "invite": {
+                     *         "id": "00000000-0000-4000-8000-000000000009",
+                     *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
+                     *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *         "label": "Khách của BTC",
+                     *         "maxUses": 10,
+                     *         "usedCount": 3,
+                     *         "remainingUses": 7,
+                     *         "expiresAt": "2026-11-09T08:00:00.000Z",
+                     *         "revokedAt": "2026-11-09T08:00:00.000Z",
+                     *         "createdAt": "2026-11-09T08:00:00.000Z",
+                     *         "status": "ACTIVE"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["InviteResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Only the creator or an organizer can revoke this invite. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "Only the creator or an organizer can revoke this invite"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The invite does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "INVITE_NOT_FOUND",
+                     *       "message": "Invite was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    previewInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invite preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "invite": {
+                     *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
+                     *         "label": "string",
+                     *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *         "ticketTypeName": "Khách mời",
+                     *         "remainingUses": 7,
+                     *         "expiresAt": "2026-11-09T08:00:00.000Z"
+                     *       },
+                     *       "event": {
+                     *         "id": "00000000-0000-4000-8000-000000000010",
+                     *         "name": "Tech Summit Vietnam 2026",
+                     *         "venue": "Saigon Exhibition and Convention Center",
+                     *         "startTime": "2026-11-09T08:00:00.000Z",
+                     *         "endTime": "2026-11-09T08:00:00.000Z"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["InvitePreviewResponse"];
+                };
+            };
+            /** @description The invite does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "INVITE_NOT_FOUND",
+                     *       "message": "Invite was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The invite can no longer be used. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The event service could not load the event. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "EVENT_SERVICE_UNAVAILABLE",
+                     *       "message": "Event service is unavailable"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    redeemInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description This attendee already redeemed the invite. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ticket": {
+                     *         "id": "00000000-0000-4000-8000-000000000012",
+                     *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
+                     *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *         "status": "PAID",
+                     *         "orderStatus": "CONFIRMED",
+                     *         "checkedInAt": null,
+                     *         "createdAt": "2026-11-09T08:00:00.000Z"
+                     *       },
+                     *       "alreadyRedeemed": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["InviteRedeemResponse"];
+                };
+            };
+            /** @description Ticket issued. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ticket": {
+                     *         "id": "00000000-0000-4000-8000-000000000011",
+                     *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
+                     *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *         "status": "PAID",
+                     *         "orderStatus": "CONFIRMED",
+                     *         "checkedInAt": null,
+                     *         "createdAt": "2026-11-09T08:00:00.000Z"
+                     *       },
+                     *       "alreadyRedeemed": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["InviteRedeemResponse"];
+                };
+            };
+            /** @description Reservation outcome is unknown; the order is pending reconciliation. */
+            202: {
+                headers: {
+                    /** @description Order status URL for polling. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ticket": {
+                     *         "id": "00000000-0000-4000-8000-000000000013",
+                     *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
+                     *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *         "status": "PAID",
+                     *         "orderStatus": "CONFIRMED",
+                     *         "checkedInAt": null,
+                     *         "createdAt": "2026-11-09T08:00:00.000Z"
+                     *       },
+                     *       "alreadyRedeemed": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["InviteRedeemResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Only attendee accounts can redeem invites. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "ATTENDEE_REQUIRED",
+                     *       "message": "Only attendee accounts can redeem invites"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The invite does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "INVITE_NOT_FOUND",
+                     *       "message": "Invite was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The invite race was lost or the order failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The invite can no longer be used. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+            /** @description The event service could not verify the event. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "EVENT_SERVICE_UNAVAILABLE",
+                     *       "message": "Event service is unavailable"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     verifyAccess: {
