@@ -41,7 +41,7 @@ export function RoleGate() {
     const wrongConsole =
       (role === 'ORGANIZER' && (inAttendee || inHost)) ||
       (role === 'HOST' && (inAttendee || inOrganizer || inStaff)) ||
-      (role === 'STAFF' && (inAttendee || inHost)) ||
+      (role === 'STAFF' && (inAttendee || inOrganizer || inHost)) ||
       (role === 'ATTENDEE' && (inStaff || inOrganizer || inHost));
 
     if (wrongConsole) router.replace(homeForRole(role));
