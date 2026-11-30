@@ -17,6 +17,8 @@
     "test:event": "bun --cwd services/event-service test",
     "test:admission": "bun --cwd services/admission-service test",
     "test:engagement": "bun --cwd services/engagement-service test",
+    "contracts": "bun --cwd web gen:api && cd mobile && bun run openapi:types",
+    "contracts:check": "bun run contracts && git diff --exit-code -- web/src/lib/api/generated.ts mobile/src/api/generated",
     "typecheck": "bun run typecheck:gateway && bun run typecheck:event && bun run typecheck:admission && bun run typecheck:engagement",
     "typecheck:gateway": "bun --cwd gateway typecheck",
     "typecheck:event": "bun --cwd services/event-service typecheck",
