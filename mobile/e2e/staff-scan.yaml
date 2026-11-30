@@ -1,0 +1,46 @@
+appId: vn.qevent.mobile
+# Requires a seeded backend and EXPO_PUBLIC_E2E_TOKEN (see e2e/fixtures/README.md).
+# The flow needs at least one event in GET /api/events.
+---
+- launchApp
+
+- assertVisible: "Cổng soát vé"
+- tapOn:
+    id: "staff-event-option"
+    index: 0
+- tapOn:
+    id: "staff-open-scanner"
+
+# Camera permission is requested on first open; manual entry works either way.
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
+- runFlow:
+    when:
+      visible: "While using the app"
+    commands:
+      - tapOn: "While using the app"
+- runFlow:
+    when:
+      visible: "Cho phép"
+    commands:
+      - tapOn: "Cho phép"
+
+- assertVisible: "Nhập mã thủ công"
+- tapOn:
+    id: "scanner-manual-input"
+- inputText: "not-a-valid-qr"
+- tapOn:
+    id: "scanner-submit-manual"
+- assertVisible: "Mã QR không hợp lệ"
+
+- tapOn: "Đổi"
+- tapOn: "Đồng bộ"
+- assertVisible: "Đồng bộ offline"
+- assertVisible: "Hàng đợi trên máy"
+
+- tapOn: "Tài khoản"
+- assertVisible: "Tài khoản"
+- assertVisible: "Nhân viên soát vé"
