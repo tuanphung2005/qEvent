@@ -276,6 +276,38 @@ export function useAddHostGameQuestion(sessionId: string, gameId: string | undef
   });
 }
 
+export function useUpdateHostGameQuestion(sessionId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      gameId,
+      questionId,
+      ...input
+    }: { gameId: string; questionId: string } & Partial<AddGameQuestionInput>) => {
+      const result = await api.PATCH('/api/game/{gameId}/question/{questionId}', {
+        params: { path: { gameId, questionId } },
+        body: input,
+      });
+      return unwrap(result, 'Không sửa được câu hỏi quiz.');
+    },
+    onSuccess: () => invalidateGame(queryClient, sessionId),
+  });
+}
+
+export function useUpdateHostGameSettings(sessionId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ gameId, displayMode }: { gameId: string; displayMode: 'FULL' | 'LETTERS' }) => {
+      const result = await api.PATCH('/api/game/{gameId}/settings', {
+        params: { path: { gameId } },
+        body: { displayMode },
+      });
+      return unwrap(result, 'Không đổi được kiểu hiển thị.');
+    },
+    onSuccess: () => invalidateGame(queryClient, sessionId),
+  });
+}
+
 export function useDeleteHostGameQuestion(sessionId: string) {
   const queryClient = useQueryClient();
   return useMutation({

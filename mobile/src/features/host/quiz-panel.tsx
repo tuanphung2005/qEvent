@@ -2,6 +2,7 @@ import {
   CheckIcon,
   ChevronRightIcon,
   EyeIcon,
+  PencilIcon,
   PlayIcon,
   PlusIcon,
   RadioIcon,
@@ -32,6 +33,8 @@ import {
   useRestoreHostGameQuestion,
   useRevealHostGameAnswer,
   useStartHostGame,
+  useUpdateHostGameQuestion,
+  useUpdateHostGameSettings,
   type HostGameQuestion,
 } from './api';
 import { EmptyBlock, InlineError, LoadingBlock, PanelHeader, StatusPill } from './components';
@@ -65,12 +68,15 @@ export function QuizPanel({ sessionId }: { sessionId: string }) {
   const nextQuestion = useNextHostGameQuestion(sessionId);
   const endGame = useEndHostGame(sessionId);
   const restartGame = useRestartHostGame(sessionId);
+  const updateQuestion = useUpdateHostGameQuestion(sessionId);
+  const updateSettings = useUpdateHostGameSettings(sessionId);
 
   const [formOpen, setFormOpen] = useState(false);
   const [content, setContent] = useState('');
   const [options, setOptions] = useState<string[]>(['', '']);
   const [correctIndex, setCorrectIndex] = useState(0);
   const [timeLimit, setTimeLimit] = useState('30');
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const questions = game?.questions ?? [];
   const currentQuestion =
@@ -83,6 +89,8 @@ export function QuizPanel({ sessionId }: { sessionId: string }) {
     nextQuestion.isPending ||
     endGame.isPending ||
     restartGame.isPending ||
+    updateQuestion.isPending ||
+    updateSettings.isPending ||
     deleteGameQuestion.isPending ||
     restoreGameQuestion.isPending;
   const actionError =
@@ -94,7 +102,9 @@ export function QuizPanel({ sessionId }: { sessionId: string }) {
     revealAnswer.error ??
     nextQuestion.error ??
     endGame.error ??
-    restartGame.error;
+    restartGame.error ??
+    updateQuestion.error ??
+    updateSettings.error;
 
   const cleanOptions = options.map((option) => option.trim());
   const parsedTimeLimit = Number.parseInt(timeLimit, 10);
@@ -112,6 +122,7 @@ export function QuizPanel({ sessionId }: { sessionId: string }) {
     setOptions(['', '']);
     setCorrectIndex(0);
     setTimeLimit('30');
+    setEditingId(null);
   }
 
   function closeForm() {
@@ -131,21 +142,35 @@ export function QuizPanel({ sessionId }: { sessionId: string }) {
     );
   }
 
-  function submitQuestion() {
-    if (!game || !canSubmit || addQuestion.isPending) return;
-    addQuestion.mutate(
-      {
-        content: content.trim(),
-        options: cleanOptions,
-        correctOption: correctIndex,
-        timeLimitSec: parsedTimeLimit,
-      },
-      {
-        onSuccess: () => {
-          closeForm();
-        },
-      }
+  function startEdit(question: HostGameQuestion) {
+    setEditingId(question.id);
+    setContent(question.content);
+    setOptions(question.options.length >= MIN_OPTIONS ? question.options : [...question.options, '']);
+    setCorrectIndex(
+      question.correctOption !== undefined && question.correctOption < question.options.length
+        ? question.correctOption
+        : 0
     );
+    setTimeLimit(String(question.timeLimitSec ?? 30));
+    setFormOpen(true);
+  }
+
+  function submitQuestion() {
+    if (!game || !canSubmit || addQuestion.isPending || updateQuestion.isPending) return;
+    const input = {
+      content: content.trim(),
+      options: cleanOptions,
+      correctOption: correctIndex,
+      timeLimitSec: parsedTimeLimit,
+    };
+    if (editingId) {
+      updateQuestion.mutate(
+        { gameId: game.id, questionId: editingId, ...input },
+        { onSuccess: () => closeForm() }
+      );
+      return;
+    }
+    addQuestion.mutate(input, { onSuccess: () => closeForm() });
   }
 
   function confirmNext() {
@@ -269,6 +294,32 @@ export function QuizPanel({ sessionId }: { sessionId: string }) {
                 />
               </View>
 
+              <View className="gap-1">
+                <Text className="text-label text-muted-foreground">Kiểu hiển thị trên màn hình</Text>
+                <View className="flex-row gap-2">
+                  <Button
+                    variant={game.displayMode === 'LETTERS' ? 'default' : 'outline'}
+                    className="min-h-11 flex-1"
+                    accessibilityState={{ selected: game.displayMode === 'LETTERS' }}
+                    disabled={updateSettings.isPending}
+                    onPress={() =>
+                      updateSettings.mutate({ gameId: game.id, displayMode: 'LETTERS' })
+                    }>
+                    <Text>Chỉ chữ cái</Text>
+                  </Button>
+                  <Button
+                    variant={game.displayMode !== 'LETTERS' ? 'default' : 'outline'}
+                    className="min-h-11 flex-1"
+                    accessibilityState={{ selected: game.displayMode !== 'LETTERS' }}
+                    disabled={updateSettings.isPending}
+                    onPress={() =>
+                      updateSettings.mutate({ gameId: game.id, displayMode: 'FULL' })
+                    }>
+                    <Text>Đầy đủ nội dung</Text>
+                  </Button>
+                </View>
+              </View>
+
               <View className="flex-row flex-wrap gap-2">
                 {game.status === 'WAITING' ? (
                   <Button
@@ -341,7 +392,9 @@ export function QuizPanel({ sessionId }: { sessionId: string }) {
           {game.status === 'WAITING' && formOpen ? (
             <Card className="gap-3 py-4">
               <CardContent className="gap-3 px-4">
-                <Text className="text-section text-foreground">Thêm câu hỏi quiz</Text>
+                <Text className="text-section text-foreground">
+                  {editingId ? 'Sửa câu hỏi quiz' : 'Thêm câu hỏi quiz'}
+                </Text>
 
                 <View className="gap-1">
                   <Text className="text-label text-muted-foreground">Nội dung câu hỏi</Text>
@@ -436,7 +489,15 @@ export function QuizPanel({ sessionId }: { sessionId: string }) {
                     className="min-h-11 flex-1"
                     disabled={!canSubmit || addQuestion.isPending}
                     onPress={submitQuestion}>
-                    <Text>{addQuestion.isPending ? 'Đang lưu…' : 'Lưu câu hỏi'}</Text>
+                    <Text>
+                      {updateQuestion.isPending
+                        ? 'Đang lưu…'
+                        : addQuestion.isPending
+                          ? 'Đang lưu…'
+                          : editingId
+                            ? 'Lưu thay đổi'
+                            : 'Lưu câu hỏi'}
+                    </Text>
                   </Button>
                 </View>
               </CardContent>
@@ -514,6 +575,15 @@ export function QuizPanel({ sessionId }: { sessionId: string }) {
                           {optionLetter(question.correctOption ?? 0)}
                         </Text>
                       </View>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-11"
+                        accessibilityLabel={`Sửa câu hỏi quiz: ${question.content}`}
+                        disabled={actionPending}
+                        onPress={() => startEdit(question)}>
+                        <Icon as={PencilIcon} className="size-5 text-primary" />
+                      </Button>
                       <Button
                         variant="ghost"
                         size="icon"
