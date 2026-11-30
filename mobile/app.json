@@ -21,7 +21,7 @@
       "package": "vn.qevent.mobile",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#F8FAFC"
+        "backgroundColor": "#2563EB"
       }
     },
     "web": {

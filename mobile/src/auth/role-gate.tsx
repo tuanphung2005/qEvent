@@ -1,4 +1,4 @@
-import { router, useRootNavigationState, useSegments, type Href } from 'expo-router';
+import { router, useRootNavigationState, useSegments } from 'expo-router';
 import { useEffect } from 'react';
 
 import { isAttendeeRole, isStaffRole } from '@/api/types';
@@ -23,22 +23,22 @@ export function RoleGate() {
     const inAttendee = segments[0] === '(attendee)';
 
     if (status === 'signedOut' || !user) {
-      if (!inAuth) router.replace('/(auth)/login' as Href);
+      if (!inAuth) router.replace('/(auth)/login');
       return;
     }
 
     if (inAuth) {
-      const home = isStaffRole(user.role) ? '/(staff)/events' : '/(attendee)/tickets';
-      router.replace(home as Href);
+      const home = isStaffRole(user.role) ? '/(staff)/events' : '/(attendee)/(tabs)/tickets';
+      router.replace(home);
       return;
     }
 
     if (isStaffRole(user.role) && inAttendee) {
-      router.replace('/(staff)/events' as Href);
+      router.replace('/(staff)/events');
       return;
     }
     if (isAttendeeRole(user.role) && inStaff) {
-      router.replace('/(attendee)/tickets' as Href);
+      router.replace('/(attendee)/(tabs)/tickets');
     }
   }, [status, user, segments, rootState?.key]);
 

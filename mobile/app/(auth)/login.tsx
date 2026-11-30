@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { EyeIcon, EyeOffIcon, LockIcon, MailIcon, QrCodeIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -12,7 +12,7 @@ import { useAuth } from '@/auth/auth-context';
 import { Screen } from '@/components/screen';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -43,8 +43,8 @@ export default function LoginScreen() {
     setFormError(null);
     try {
       const user = await login(values.email, values.password);
-      const target = isStaffRole(user.role) ? '/(staff)/events' : '/(attendee)/tickets';
-      router.replace(target as Href);
+      const target = isStaffRole(user.role) ? '/(staff)/events' : '/(attendee)/(tabs)/tickets';
+      router.replace(target);
     } catch (error) {
       setFormError(
         error instanceof ApiError
@@ -61,15 +61,11 @@ export default function LoginScreen() {
           <Icon as={QrCodeIcon} className="size-7 text-primary-foreground" />
         </View>
         <Text className="text-display text-foreground">qEvent</Text>
-        <Text className="text-center text-body text-muted-foreground">
-          Vé của bạn và cổng soát vé, trong một ứng dụng.
-        </Text>
       </View>
 
       <Card className="rounded-card border-0 shadow-none">
         <CardHeader>
           <CardTitle className="text-title">Đăng nhập</CardTitle>
-          <CardDescription>Dùng tài khoản attendee hoặc staff/organizer.</CardDescription>
         </CardHeader>
         <CardContent className="gap-4">
           {formError ? (
@@ -92,7 +88,7 @@ export default function LoginScreen() {
                   <Input
                     id="email"
                     accessibilityLabel="Email"
-                    className="h-12 border-0 bg-secondary pl-10 text-body"
+                    className="min-h-12 border-0 bg-secondary pl-10 text-body"
                     placeholder="ban@example.com"
                     autoCapitalize="none"
                     autoComplete="email"
@@ -121,7 +117,7 @@ export default function LoginScreen() {
                   <Input
                     id="password"
                     accessibilityLabel="Mật khẩu"
-                    className="h-12 border-0 bg-secondary pr-12 text-body"
+                    className="min-h-12 border-0 bg-secondary pr-12 text-body"
                     placeholder="Nhập mật khẩu"
                     secureTextEntry={!showPassword}
                     autoComplete="current-password"
@@ -137,7 +133,7 @@ export default function LoginScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                className="absolute right-0 h-12 w-12 items-center justify-center"
+                className="absolute inset-y-0 right-0 w-12 items-center justify-center"
                 onPress={() => setShowPassword((value) => !value)}>
                 <Icon
                   as={showPassword ? EyeOffIcon : EyeIcon}
@@ -152,17 +148,13 @@ export default function LoginScreen() {
 
           <Button
             size="lg"
-            className="mt-2 h-12 rounded-control"
+            className="mt-2 min-h-12 rounded-control"
             disabled={isSubmitting}
             onPress={onSubmit}>
             <Text>{isSubmitting ? 'Đang đăng nhập…' : 'Đăng nhập'}</Text>
           </Button>
         </CardContent>
       </Card>
-
-      <Text className="text-center text-label text-muted-foreground">
-        Host dùng web console. App mobile chỉ dành cho attendee và staff soát vé.
-      </Text>
     </Screen>
   );
 }

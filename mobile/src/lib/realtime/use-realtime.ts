@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { addNetworkStateListener } from 'expo-network';
 
 import { getToken } from '@/auth/token-store';
 import { WS_BASE_URL } from '@/api/env';
@@ -58,27 +59,40 @@ export function useRealtime({
     let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let pollFallbackTimer: ReturnType<typeof setTimeout> | null = null;
     let attempt = 0;
+    let connectionId = 0;
     let hasOpened = false;
+    let online = true;
 
-    const clearTimers = () => {
+    const clearConnectionTimers = () => {
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (heartbeatTimer) clearInterval(heartbeatTimer);
-      if (pollTimer) clearInterval(pollTimer);
       if (fallbackTimer) clearTimeout(fallbackTimer);
       reconnectTimer = null;
       heartbeatTimer = null;
-      pollTimer = null;
       fallbackTimer = null;
+    };
+
+    const clearTimers = () => {
+      clearConnectionTimers();
+      if (pollTimer) clearInterval(pollTimer);
+      if (pollFallbackTimer) clearTimeout(pollFallbackTimer);
+      pollTimer = null;
+      pollFallbackTimer = null;
     };
 
     const stopPolling = () => {
       if (pollTimer) clearInterval(pollTimer);
+      if (pollFallbackTimer) clearTimeout(pollFallbackTimer);
       pollTimer = null;
+      pollFallbackTimer = null;
     };
 
     const startPolling = () => {
-      if (pollTimer || disposed) return;
+      if (pollFallbackTimer) clearTimeout(pollFallbackTimer);
+      pollFallbackTimer = null;
+      if (pollTimer || disposed || !online) return;
       setStatus('polling');
       onPollRef.current?.();
       pollTimer = setInterval(() => onPollRef.current?.(), POLL_INTERVAL_MS);
@@ -86,6 +100,10 @@ export function useRealtime({
 
     const scheduleReconnect = () => {
       if (disposed) return;
+      if (!online) {
+        setStatus('idle');
+        return;
+      }
       const base = RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)];
       const jitter = Math.floor(Math.random() * 400);
       attempt += 1;
@@ -94,18 +112,32 @@ export function useRealtime({
     };
 
     async function connect() {
-      if (disposed) return;
-      clearTimers();
+      if (disposed || !online) return;
+      const connection = ++connectionId;
+      clearConnectionTimers();
       setStatus(hasOpened ? 'reconnecting' : 'connecting');
 
       const token = await getToken();
-      if (!token || disposed) return;
+      if (!token || disposed || connection !== connectionId) return;
 
       const separator = path.includes('?') ? '&' : '?';
       const url = `${WS_BASE_URL}${path}${separator}token=${encodeURIComponent(token)}`;
 
+      // A resumed app can find an older handshake still connecting. Drop it so
+      // its callbacks cannot race the socket we are about to open.
+      if (socket) {
+        socket.onopen = null;
+        socket.onmessage = null;
+        socket.onerror = null;
+        socket.onclose = null;
+        socket.close();
+        socket = null;
+      }
+
+      let ws: WebSocket;
       try {
-        socket = new WebSocket(url);
+        ws = new WebSocket(url);
+        socket = ws;
       } catch {
         startPolling();
         scheduleReconnect();
@@ -113,33 +145,35 @@ export function useRealtime({
       }
 
       fallbackTimer = setTimeout(() => {
-        if (socket?.readyState !== WebSocket.OPEN) {
+        if (ws.readyState !== WebSocket.OPEN) {
           startPolling();
         }
       }, FALLBACK_AFTER_MS);
 
-      socket.onopen = () => {
-        if (disposed) return;
+      ws.onopen = () => {
+        if (disposed || socket !== ws) return;
         attempt = 0;
         const isReconnect = hasOpened;
         hasOpened = true;
         stopPolling();
         if (fallbackTimer) clearTimeout(fallbackTimer);
+        fallbackTimer = null;
         setStatus('open');
 
         const joinMessage = joinRef.current?.();
-        if (joinMessage) socket?.send(JSON.stringify(joinMessage));
+        if (joinMessage) ws.send(JSON.stringify(joinMessage));
 
         heartbeatTimer = setInterval(() => {
-          if (socket?.readyState === WebSocket.OPEN) {
-            socket.send(JSON.stringify({ type: 'PING' }));
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'PING' }));
           }
         }, HEARTBEAT_MS);
 
         if (isReconnect) onReconnectRef.current?.();
       };
 
-      socket.onmessage = (event) => {
+      ws.onmessage = (event) => {
+        if (disposed || socket !== ws) return;
         try {
           onEventRef.current(JSON.parse(String(event.data)));
         } catch {
@@ -147,23 +181,45 @@ export function useRealtime({
         }
       };
 
-      socket.onerror = () => {
-        socket?.close();
+      ws.onerror = () => {
+        ws.close();
       };
 
-      socket.onclose = () => {
+      ws.onclose = () => {
         if (heartbeatTimer) clearInterval(heartbeatTimer);
         heartbeatTimer = null;
-        if (disposed) return;
-        startPolling();
+        if (disposed || socket !== ws) return;
+        socket = null;
+        // Polling starts only after 30s without a live socket. Retrying every
+        // 5s from the first drop would multiply load across the whole room.
+        if (online && !pollTimer && !pollFallbackTimer) {
+          pollFallbackTimer = setTimeout(startPolling, FALLBACK_AFTER_MS);
+        }
         scheduleReconnect();
       };
     }
 
     connect();
 
+    const networkSubscription = addNetworkStateListener((state) => {
+      if (disposed) return;
+      const nextOnline =
+        state.isConnected !== false && state.isInternetReachable !== false;
+      if (nextOnline === online) return;
+      online = nextOnline;
+
+      if (!online) {
+        stopPolling();
+        socket?.close();
+        return;
+      }
+
+      attempt = 0;
+      connect();
+    });
+
     const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active' && socket?.readyState !== WebSocket.OPEN && !disposed) {
+      if (next === 'active' && online && socket?.readyState !== WebSocket.OPEN && !disposed) {
         attempt = 0;
         connect();
       }
@@ -173,6 +229,7 @@ export function useRealtime({
       disposed = true;
       clearTimers();
       subscription.remove();
+      networkSubscription.remove();
       socket?.close();
       socket = null;
     };

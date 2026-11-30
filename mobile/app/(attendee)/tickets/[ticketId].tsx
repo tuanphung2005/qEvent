@@ -7,10 +7,13 @@ import {
   MapPinIcon,
   WifiOffIcon,
 } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { serverNow } from '@/api/client';
 import { ErrorState } from '@/components/error-state';
 import { Screen } from '@/components/screen';
+import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
@@ -58,8 +61,12 @@ export default function TicketDetailScreen() {
     ticketId,
     Boolean(ticketId) && !unusable && ticket?.status !== 'CHECKED_IN'
   );
+  const [expiredAt, setExpiredAt] = useState<number | null>(null);
   const qrStatus = qr.data?.status;
   const checkedIn = ticket?.status === 'CHECKED_IN' || qrStatus === 'CHECKED_IN';
+  const expired = qr.data
+    ? expiredAt === qr.data.expiresAt || serverNow() >= qr.data.expiresAt
+    : false;
 
   return (
     <Screen scroll contentClassName="gap-4 pb-8">
@@ -130,6 +137,27 @@ export default function TicketDetailScreen() {
           message={ticketErrorText(qr.error)}
           onRetry={() => qr.refetch()}
         />
+      ) : qr.data && expired ? (
+        <View className="items-center gap-3 rounded-card bg-card px-6 py-8 shadow-sm shadow-black/5">
+          <View className="size-14 items-center justify-center rounded-full bg-warning/15">
+            <Icon as={ClockIcon} className="size-7 text-warning-foreground" />
+          </View>
+          <Text className="text-section text-foreground">Mã QR đã hết hạn</Text>
+          <Text className="text-center text-body text-muted-foreground">
+            Mã cũ không còn dùng được. Cần mạng để lấy mã mới trước khi vào cổng.
+          </Text>
+          {qr.isError ? (
+            <Text className="text-center text-label text-destructive-strong">
+              {ticketErrorText(qr.error)}
+            </Text>
+          ) : null}
+          <Button
+            className="min-h-12"
+            disabled={qr.isFetching}
+            onPress={() => qr.refetch()}>
+            <Text>{qr.isFetching ? 'Đang lấy mã mới…' : 'Lấy mã mới'}</Text>
+          </Button>
+        </View>
       ) : qr.data ? (
         <View className="items-center gap-4 rounded-card bg-card p-6 shadow-sm shadow-black/5">
           <QrGuard />
@@ -137,7 +165,10 @@ export default function TicketDetailScreen() {
           <QrCountdown
             expiresAt={qr.data.expiresAt}
             totalSeconds={qr.data.expiresIn}
-            onExpire={() => qr.refetch()}
+            onExpire={() => {
+              setExpiredAt(qr.data?.expiresAt ?? null);
+              void qr.refetch();
+            }}
           />
           {qr.isError ? (
             <View className="flex-row items-start gap-2 rounded-control bg-warning/10 px-3 py-2">

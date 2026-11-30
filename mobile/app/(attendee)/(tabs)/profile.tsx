@@ -40,9 +40,6 @@ export default function ProfileScreen() {
     <Screen scroll contentClassName="gap-4 pb-8">
       <View className="gap-1">
         <Text className="text-display text-foreground">Tài khoản</Text>
-        <Text className="text-body text-muted-foreground">
-          Thông tin đăng nhập và phiên làm việc trên thiết bị này.
-        </Text>
       </View>
 
       <View className="items-center gap-3 rounded-card bg-card px-6 py-8 shadow-sm shadow-black/5">
@@ -69,7 +66,7 @@ export default function ProfileScreen() {
           <Text className="text-body text-foreground">Phiên đăng nhập</Text>
         </View>
         <Text className="text-body text-muted-foreground">
-          Mã QR vé được máy chủ ký và làm mới mỗi 30 giây. Không chia sẻ mã cho người khác.
+          Mã QR được làm mới mỗi 30 giây. Không chụp hoặc chia sẻ mã.
         </Text>
       </View>
 

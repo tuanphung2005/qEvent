@@ -54,7 +54,7 @@ Không dùng `hyperframes*`, `media-use`, `report` cho app mobile.
 9. **Không tự thêm dependency** nếu Expo/RN có sẵn (camera, sqlite, secure-store, haptics,
    audio, network, screen-capture).
 10. **Không tạo màn hình organizer/host/purchase** trên mobile — ngoài scope.
-11. **UI base đã chốt**: NativeWind v5 + **React Native Reusables**. Primitive nằm trong
+11. **UI base đã chốt**: NativeWind 4 + **React Native Reusables**. Primitive nằm trong
    `src/components/ui/**`; thêm bằng CLI của Reusables, không tự viết Button/Input/Dialog.
    Không cài gluestack/RN Paper/Tamagui; không mix hai UI kit.
 
@@ -86,7 +86,7 @@ docs/MOBILE_APP_TEAM_SPLIT_3.md §3.1, §7.1.
 
 Phạm vi:
 - Expo SDK stable, React Native, TypeScript strict, Expo Router; Bun để cài.
-- Styling: NativeWind v5 / Tailwind 4. UI base: React Native Reusables (copy-in,
+- Styling: NativeWind 4 / Tailwind 3 (bản Expo 56 / Reusables đang pin). UI base: React Native Reusables (copy-in,
   `@rn-primitives`). Không cài gluestack/RN Paper/Tamagui.
 - Theme mobile: light only, nền #F8FAFC, card #FFFFFF, text #0F172A/#475569,
   primary #2563EB; borderWidth 0; bottom shadow; không blur/gradient/dark mode.

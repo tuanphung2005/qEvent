@@ -73,7 +73,11 @@ describe('syncQueue', () => {
       },
     });
 
-    expect(sent.logs[0]).toMatchObject({ ticketId: 'ticket-1', qrToken: 'token-1' });
+    expect(sent.logs[0]).toMatchObject({
+      ticketId: 'ticket-1',
+      deviceId: 'gate-1',
+      qrToken: 'token-1',
+    });
     expect(summary.synced).toBe(1);
     expect(summary.conflicts).toBe(1);
     expect(summary.remaining).toBe(0);
@@ -137,7 +141,9 @@ describe('syncQueue', () => {
     };
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      await syncQueue({ db, eventId: 'event-1', call: offline });
+      const summary = await syncQueue({ db, eventId: 'event-1', call: offline });
+      expect(summary.transient).toBe(1);
+      expect(summary.errors).toBe(0);
     }
     expect((await listQueue(db))[0].attempts).toBe(0);
 
@@ -197,6 +203,49 @@ describe('syncQueue', () => {
     expect(sent).toEqual(['ticket-a']);
     expect(summary.remaining).toBe(1);
     expect((await listQueue(db, 'event-b')).map((scan) => scan.ticketId)).toEqual(['ticket-b']);
+    db.close();
+  });
+
+  it('does not send another staff account queued scans', async () => {
+    const db = createTestDb();
+    await enqueueScan(db, {
+      ticketId: 'ticket-a',
+      eventId: 'event-1',
+      userId: 'staff-a',
+      scannedAt: '2026-11-09T09:00:00.000Z',
+      deviceId: 'device-1',
+    });
+    await enqueueScan(db, {
+      ticketId: 'ticket-b',
+      eventId: 'event-1',
+      userId: 'staff-b',
+      scannedAt: '2026-11-09T09:00:01.000Z',
+      deviceId: 'device-1',
+    });
+
+    let sent: string[] = [];
+    const summary = await syncQueue({
+      db,
+      eventId: 'event-1',
+      userId: 'staff-a',
+      call: async ({ logs }) => {
+        sent = logs.map((log) => log.ticketId);
+        return {
+          data: {
+            processed: logs.length,
+            synced: logs.length,
+            conflicts: 0,
+            duplicates: 0,
+            results: logs.map((log) => ({ ticketId: log.ticketId, status: 'SYNCED' as const })),
+          },
+          response: new Response('{}'),
+        };
+      },
+    });
+
+    expect(sent).toEqual(['ticket-a']);
+    expect(summary.remaining).toBe(1);
+    expect((await listQueue(db)).map((scan) => scan.ticketId)).toEqual(['ticket-b']);
     db.close();
   });
 

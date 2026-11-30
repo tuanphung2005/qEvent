@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { cn } from '@/lib/utils';
@@ -23,12 +24,13 @@ export function Screen({
   return (
     <SafeAreaView edges={edges} className={cn('flex-1 bg-background', className)}>
       {scroll ? (
-        <ScrollView
-          className="flex-1"
-          contentContainerClassName={cn('flex-grow p-4', contentClassName)}
-          keyboardShouldPersistTaps="handled">
-          {children}
-        </ScrollView>
+        <KeyboardAwareScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
+          bottomOffset={16}>
+          <View className={cn('flex-grow p-4', contentClassName)}>{children}</View>
+        </KeyboardAwareScrollView>
       ) : (
         <View className={cn('flex-1 p-4', contentClassName)}>{children}</View>
       )}

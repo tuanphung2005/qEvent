@@ -1,4 +1,4 @@
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { ChevronRightIcon, TicketIcon } from 'lucide-react-native';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 
@@ -31,7 +31,7 @@ function TicketCard({ ticket, event }: { ticket: TicketSummary; event: Event | u
         router.push({
           pathname: '/(attendee)/tickets/[ticketId]',
           params: { ticketId: ticket.id, eventId: ticket.eventId },
-        } as Href)
+        })
       }
       className="rounded-card bg-card p-4 shadow-sm shadow-black/5 active:bg-secondary/60">
       <View className="flex-row items-start justify-between gap-3">
@@ -98,8 +98,11 @@ export default function AttendeeTicketsScreen() {
           contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}
           refreshControl={
             <RefreshControl
-              refreshing={tickets.isRefetching}
-              onRefresh={() => tickets.refetch()}
+              refreshing={tickets.isRefetching || events.isFetching}
+              onRefresh={() => {
+                void tickets.refetch();
+                void events.refetch();
+              }}
               tintColor={colors.primary}
               colors={[colors.primary]}
             />
@@ -110,6 +113,11 @@ export default function AttendeeTicketsScreen() {
               <Text className="text-body text-muted-foreground">
                 Xin chào, {user?.fullName ?? 'bạn'}.
               </Text>
+              {events.error ? (
+                <Text className="text-label text-destructive-strong">
+                  Không tải được thông tin sự kiện. Kéo xuống để thử lại.
+                </Text>
+              ) : null}
             </View>
           }
           ListEmptyComponent={

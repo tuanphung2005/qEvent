@@ -102,8 +102,21 @@ export function verifyOfflineToken(
   return { valid: true, payload };
 }
 
+export type OfflineQueueCode =
+  | 'NO_PUBLIC_KEY'
+  | 'MALFORMED'
+  | 'BAD_SIGNATURE'
+  | 'EXPIRED'
+  | 'FUTURE'
+  | 'NOT_CACHED'
+  | 'WRONG_EVENT'
+  | 'ORDER_UNCONFIRMED'
+  | 'TICKET_STATUS'
+  | 'ALREADY_QUEUED';
+
 export type OfflineDecision =
-  { kind: 'green'; payload: QrPayload; ticket: CachedTicket } | { kind: 'queued'; reason: string };
+  | { kind: 'green'; payload: QrPayload; ticket: CachedTicket }
+  | { kind: 'queued'; code: OfflineQueueCode; status?: string; reason: string };
 
 /**
  * Green means the signature is valid, the cached ticket matches, and the ticket
@@ -121,26 +134,44 @@ export function evaluateOfflineScan(input: {
   const verified = verifyOfflineToken(input.token, input.publicKeyPem, input.nowMs ?? serverNow());
 
   if (!verified.valid) {
-    if (verified.reason === 'NO_PUBLIC_KEY') {
-      return { kind: 'queued', reason: 'Chưa có public key để xác thực chữ ký' };
-    }
-    return { kind: 'queued', reason: `Mã QR không hợp lệ (${verified.reason})` };
+    return {
+      kind: 'queued',
+      code: verified.reason,
+      reason: `Mã QR không hợp lệ (${verified.reason})`,
+    };
   }
 
   if (!input.ticket) {
-    return { kind: 'queued', reason: 'Vé không có trong cache của thiết bị' };
+    return {
+      kind: 'queued',
+      code: 'NOT_CACHED',
+      reason: 'Vé không có trong cache của thiết bị',
+    };
   }
   if (input.ticket.eventId !== verified.payload.eid) {
-    return { kind: 'queued', reason: 'Vé thuộc sự kiện khác' };
+    return { kind: 'queued', code: 'WRONG_EVENT', reason: 'Vé thuộc sự kiện khác' };
   }
   if (input.ticket.orderStatus !== 'CONFIRMED') {
-    return { kind: 'queued', reason: 'Đơn hàng chưa được xác nhận' };
+    return {
+      kind: 'queued',
+      code: 'ORDER_UNCONFIRMED',
+      reason: 'Đơn hàng chưa được xác nhận',
+    };
   }
   if (input.ticket.status !== 'PAID') {
-    return { kind: 'queued', reason: `Trạng thái vé là ${input.ticket.status}` };
+    return {
+      kind: 'queued',
+      code: 'TICKET_STATUS',
+      status: input.ticket.status,
+      reason: `Trạng thái vé là ${input.ticket.status}`,
+    };
   }
   if (input.alreadyQueued) {
-    return { kind: 'queued', reason: 'Vé đã có trong hàng đợi trên thiết bị này' };
+    return {
+      kind: 'queued',
+      code: 'ALREADY_QUEUED',
+      reason: 'Vé đã có trong hàng đợi trên thiết bị này',
+    };
   }
 
   return { kind: 'green', payload: verified.payload, ticket: input.ticket };

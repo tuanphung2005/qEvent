@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
-import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useKeepAwake } from 'expo-keep-awake';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useNetworkState } from 'expo-network';
 import {
   CameraIcon,
@@ -13,12 +13,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  Keyboard,
   Linking,
   Pressable,
-  ScrollView,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { KeyboardAwareScrollView, useKeyboardState } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Badge } from '@/components/ui/badge';
@@ -27,6 +28,7 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { getDeviceId } from '@/auth/token-store';
+import { useAuth } from '@/auth/auth-context';
 import { cn } from '@/lib/utils';
 import type { OfflineDb } from '@/lib/offline/db';
 import { getOfflineDb } from '@/lib/offline/db';
@@ -83,14 +85,16 @@ function scanClock(iso: string): string {
 
 export default function StaffScannerScreen() {
   const router = useRouter();
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
   const params = useLocalSearchParams<{ qrToken?: string }>();
   const { height } = useWindowDimensions();
-  const cameraHeight = Math.max(260, Math.round(height * 0.5));
+  const keyboardVisible = useKeyboardState((state) => state.isVisible);
+  const cameraHeight = keyboardVisible ? 0 : Math.max(260, Math.round(height * 0.5));
   const [permission, requestPermission] = useCameraPermissions();
   const network = useNetworkState();
   const online = network.isConnected !== false && network.isInternetReachable !== false;
   const { flash, play } = useScanFeedback();
-  useKeepAwake();
 
   const [selection, setSelection] = useState<StaffSelection | null>(null);
   const [db, setDb] = useState<OfflineDb | null>(null);
@@ -106,6 +110,15 @@ export default function StaffScannerScreen() {
   const busy = useRef(false);
   const lastScan = useRef<{ code: string; at: number } | null>(null);
   const autoSubmitted = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!active) return;
+    const tag = 'staff-scanner';
+    void activateKeepAwakeAsync(tag).catch(() => undefined);
+    return () => {
+      void deactivateKeepAwake(tag).catch(() => undefined);
+    };
+  }, [active]);
 
   useEffect(() => {
     let mounted = true;
@@ -142,11 +155,23 @@ export default function StaffScannerScreen() {
   useFocusEffect(
     useCallback(() => {
       setActive(true);
-      if (db && selection?.eventId) {
-        void countQueue(db, selection.eventId).then(setQueueCount);
-      }
-      return () => setActive(false);
-    }, [db, selection])
+      let mounted = true;
+      void loadStaffSelection()
+        .then((loaded) => {
+          if (!mounted) return;
+          setSelection(loaded);
+          if (db && loaded.eventId) {
+            void countQueue(db, loaded.eventId).then((count) => {
+              if (mounted) setQueueCount(count);
+            });
+          }
+        })
+        .catch(() => undefined);
+      return () => {
+        mounted = false;
+        setActive(false);
+      };
+    }, [db])
   );
 
   useEffect(() => {
@@ -160,6 +185,7 @@ export default function StaffScannerScreen() {
       const token = raw.trim();
       if (!token || !db || !selection?.eventId || !deviceId || busy.current) return;
 
+      Keyboard.dismiss();
       const now = Date.now();
       if (lastScan.current?.code === token && now - lastScan.current.at < 3000) return;
       lastScan.current = { code: token, at: now };
@@ -170,6 +196,7 @@ export default function StaffScannerScreen() {
         const record = await performScan({
           db,
           eventId: selection.eventId,
+          userId,
           gate: selection.gate,
           deviceId,
           qrToken: token,
@@ -199,7 +226,7 @@ export default function StaffScannerScreen() {
         setSubmitting(false);
       }
     },
-    [db, selection, deviceId, publicKeyPem, online, play]
+    [db, selection, deviceId, publicKeyPem, online, play, userId]
   );
 
   function onBarcodeScanned(scan: BarcodeScanningResult) {
@@ -227,7 +254,7 @@ export default function StaffScannerScreen() {
           <Button
             size="lg"
             className="min-h-14"
-            onPress={() => router.navigate('/(staff)/events' as Href)}>
+            onPress={() => router.navigate('/(staff)/events')}>
             <Text>Quay lại cài đặt cổng</Text>
           </Button>
         </View>
@@ -258,7 +285,7 @@ export default function StaffScannerScreen() {
           <Button
             size="lg"
             className="min-h-14"
-            onPress={() => router.navigate('/(staff)/events' as Href)}>
+            onPress={() => router.navigate('/(staff)/events')}>
             <Text>Chọn sự kiện</Text>
           </Button>
         </View>
@@ -288,7 +315,7 @@ export default function StaffScannerScreen() {
             accessibilityLabel="Đổi sự kiện hoặc cổng"
             hitSlop={8}
             className="min-h-12 flex-row items-center gap-1 px-2"
-            onPress={() => router.navigate('/(staff)/events' as Href)}>
+            onPress={() => router.navigate('/(staff)/events')}>
             <Icon as={QrCodeIcon} className="size-4 text-primary" />
             <Text className="text-label text-primary">Đổi</Text>
           </Pressable>
@@ -336,11 +363,13 @@ export default function StaffScannerScreen() {
           </View>
         )}
 
-        <View className="pointer-events-none absolute inset-0 items-center justify-center">
-          <Text className="rounded-control bg-foreground/60 px-3 py-1 text-label text-primary-foreground">
-            Căn mã QR vào giữa khung hình
-          </Text>
-        </View>
+        {permission?.granted && active ? (
+          <View className="pointer-events-none absolute inset-0 items-center justify-center">
+            <Text className="rounded-control bg-foreground/60 px-3 py-1 text-label text-primary-foreground">
+              Căn mã QR vào giữa khung hình
+            </Text>
+          </View>
+        ) : null}
 
         {flash ? (
           <View
@@ -358,7 +387,11 @@ export default function StaffScannerScreen() {
         ) : null}
       </View>
 
-      <ScrollView className="flex-1" contentContainerClassName="gap-3 p-4 pb-8">
+      <KeyboardAwareScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ gap: 12, padding: 16, paddingBottom: 32 }}
+        keyboardShouldPersistTaps="handled"
+        bottomOffset={16}>
         {result ? (
           <View
             testID="scanner-result"
@@ -429,7 +462,7 @@ export default function StaffScannerScreen() {
             ))
           )}
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

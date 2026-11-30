@@ -1,7 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 
 import { api, recordServerDate, serverNow } from '@/api/client';
-import { unwrap } from '@/api/errors';
+import { ApiError, unwrap } from '@/api/errors';
 import type { components as AdmissionComponents } from '@/api/generated/admission';
 import type { components as EventComponents } from '@/api/generated/event';
 import type { Event, TicketSummary } from './lib';
@@ -75,7 +75,9 @@ export function useEvents(eventIds: string[]) {
   return {
     byId,
     isLoading: queries.some((query) => query.isLoading),
+    isFetching: queries.some((query) => query.isFetching),
     error: queries.find((query) => query.error)?.error ?? null,
+    refetch: () => Promise.all(queries.map((query) => query.refetch())),
   };
 }
 
@@ -88,7 +90,13 @@ export function useQrToken(ticketId: string, enabled = true) {
     refetchOnMount: 'always',
     refetchInterval: (query) => {
       const data = query.state.data;
-      return data ? Math.max(1_000, data.expiresAt - serverNow()) : false;
+      if (!data) return false;
+      const error = query.state.error;
+      // A closed/cancelled ticket will not become fetchable by polling again.
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) return false;
+      // Offline: keep trying, but not once per second for the whole event.
+      if (error) return Math.max(5_000, data.expiresAt - serverNow());
+      return Math.max(1_000, data.expiresAt - serverNow());
     },
   });
 }

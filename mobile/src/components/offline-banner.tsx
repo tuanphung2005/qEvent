@@ -25,7 +25,7 @@ export function OfflineBanner() {
       <View className="flex-row items-center justify-center gap-2">
         <Icon as={WifiOffIcon} className="size-4 text-warning-foreground" />
         <Text className="text-label text-warning-foreground">
-          Không có kết nối — thao tác sẽ được xếp hàng
+          Không có kết nối — lượt quét được xếp hàng, thao tác khác cần mạng
         </Text>
       </View>
     </View>

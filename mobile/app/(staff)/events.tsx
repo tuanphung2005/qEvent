@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import {
   AlertTriangleIcon,
   CalendarDaysIcon,
@@ -307,7 +307,7 @@ export default function StaffEventsScreen() {
         size="lg"
         className="min-h-14"
         disabled={!selection?.eventId}
-        onPress={() => router.navigate('/(staff)/scanner' as Href)}>
+        onPress={() => router.navigate('/(staff)/scanner')}>
         <Icon as={ScanLineIcon} className="size-5" />
         <Text>Mở máy quét</Text>
       </Button>

@@ -77,8 +77,7 @@ export default function StaffProfileScreen() {
         </CardHeader>
         <CardContent className="gap-3 px-4">
           <Text className="text-label text-muted-foreground">
-            JWT lưu trong SecureStore. Đăng xuất sẽ xoá phiên nhưng giữ hàng đợi quét offline trên
-            máy để không mất lượt đã soát.
+            Đăng xuất giữ hàng đợi offline; chỉ đồng bộ dưới đúng tài khoản đã quét.
           </Text>
           {!user ? (
             <ActivityIndicator color={colors.primary} />
@@ -95,10 +94,6 @@ export default function StaffProfileScreen() {
           )}
         </CardContent>
       </Card>
-
-      <Text className="text-center text-label text-muted-foreground">
-        Host dùng web console. App mobile chỉ dành cho staff/organizer soát vé.
-      </Text>
     </Screen>
   );
 }

@@ -1,4 +1,4 @@
-import { parseStaffSelection } from '@/features/sync/staff-selection';
+import { parseStaffSelection, loadStaffSelection, saveStaffSelection } from '@/features/sync/staff-selection';
 
 describe('parseStaffSelection', () => {
   it('returns the default gate when storage is empty or corrupt', () => {
@@ -16,5 +16,15 @@ describe('parseStaffSelection', () => {
     ).toEqual({ eventId: 'e1', eventName: 'Summit', gate: 'gate-3' });
 
     expect(parseStaffSelection(JSON.stringify({ gate: 'gate-99' })).gate).toBe('gate-1');
+  });
+
+  it('hands the latest selection to another tab before storage settles', async () => {
+    await saveStaffSelection({ eventId: 'e2', eventName: 'DevOps', gate: 'gate-2' });
+
+    await expect(loadStaffSelection()).resolves.toEqual({
+      eventId: 'e2',
+      eventName: 'DevOps',
+      gate: 'gate-2',
+    });
   });
 });

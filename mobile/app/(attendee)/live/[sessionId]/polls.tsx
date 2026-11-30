@@ -52,11 +52,11 @@ function PollCard({
     <View className="gap-3 rounded-card bg-card p-4 shadow-sm shadow-black/5">
       <View className="flex-row items-start justify-between gap-3">
         <Text className="flex-1 text-section text-foreground">{poll.title}</Text>
-        <View className="flex-row items-center gap-1.5 rounded-badge bg-secondary px-2 py-1">
+        <View className="shrink-0 flex-row items-center gap-1.5 rounded-badge bg-secondary px-2 py-1">
           <View
             className={cn('size-1.5 rounded-full', closed ? 'bg-muted-foreground' : 'bg-success')}
           />
-          <Text className="text-label text-foreground">
+          <Text className="text-label text-foreground" numberOfLines={1}>
             {closed ? 'Đã đóng' : 'Đang mở'}
           </Text>
         </View>

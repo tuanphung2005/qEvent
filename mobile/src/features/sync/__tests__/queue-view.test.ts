@@ -5,6 +5,7 @@ function row(ticketId: string, attempts: number): QueuedScan {
   return {
     ticketId,
     eventId: 'e1',
+    userId: 'staff-1',
     scannedAt: '2026-11-29T10:00:00.000Z',
     deviceId: 'd1',
     gate: 'gate-1',

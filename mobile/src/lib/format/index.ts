@@ -23,19 +23,3 @@ const TICKET_STATUS_LABEL: Record<string, string> = {
 export function ticketStatusLabel(status: string): string {
   return TICKET_STATUS_LABEL[status] ?? status;
 }
-
-/** Staff result labels — always paired with an icon per DESIGN.md. */
-export function scanStatusLabel(status: string): string {
-  switch (status) {
-    case 'SYNCED':
-      return 'Hợp lệ';
-    case 'CONFLICT':
-      return 'Đã check-in trước đó';
-    case 'DUPLICATE':
-      return 'Quét trùng';
-    case 'ERROR':
-      return 'Lỗi';
-    default:
-      return status;
-  }
-}

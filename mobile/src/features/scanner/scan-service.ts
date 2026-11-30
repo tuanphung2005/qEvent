@@ -3,7 +3,7 @@ import { messageFor, type ApiErrorBody } from '@/api/errors';
 import { getCachedTicket, markCachedTicketCheckedIn } from '@/lib/offline/cache';
 import type { OfflineDb } from '@/lib/offline/db';
 import { enqueueScan, listQueue } from '@/lib/offline/queue';
-import { evaluateOfflineScan } from '@/lib/offline/verify';
+import { evaluateOfflineScan, type OfflineQueueCode } from '@/lib/offline/verify';
 import { ticketStatusLabel } from '@/lib/format';
 
 export type ScanTone = 'success' | 'warning' | 'error' | 'neutral';
@@ -40,20 +40,21 @@ export type OnlineOutcome =
 export type CheckInOnline = (input: {
   qrToken: string;
   gate: string;
-  deviceId: string;
 }) => Promise<OnlineOutcome>;
 
 /** A gate cannot wait on a dead gateway; abort so the cache can answer. */
 export const CHECKIN_TIMEOUT_MS = 4000;
 
-export const checkInOnline: CheckInOnline = async ({ qrToken, gate, deviceId }) => {
+export const checkInOnline: CheckInOnline = async ({ qrToken, gate }) => {
   // A dead or black-holed gateway must not freeze the gate: abort after a few
   // seconds so performScan can fall back to the cached offline verification.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), CHECKIN_TIMEOUT_MS);
   try {
     const result = await api.POST('/api/checkins', {
-      body: { qrToken, gate, deviceId },
+      // The backend records `deviceId` as the gate in its check-in feed and
+      // stats; the stable install id stays local to the queue.
+      body: { qrToken, gate, deviceId: gate },
       signal: controller.signal,
     });
     recordServerDate(result.response);
@@ -233,17 +234,34 @@ function queuedFeedback(reason: string, ticketId: string, at: string, added: boo
   };
 }
 
-function offlineFeedback(reason: string, ticketId: string): ScanFeedback {
-  if (reason.includes('CHECKED_IN')) {
+type OfflineFailure = {
+  code: OfflineQueueCode;
+  status?: string;
+  reason: string;
+};
+
+function offlineFeedback(failure: OfflineFailure, ticketId: string): ScanFeedback {
+  if (failure.code === 'TICKET_STATUS') {
+    const status = failure.status ?? '';
+    const checkedIn = status === 'CHECKED_IN';
+    const title = checkedIn
+      ? 'Vé đã được soát'
+      : status === 'CANCELLED'
+        ? 'Vé đã huỷ'
+        : status === 'PENDING_PAYMENT'
+          ? 'Vé chưa thanh toán'
+          : 'Vé không dùng được';
     return {
-      tone: 'warning',
-      title: 'Vé đã được soát',
-      detail: 'Cache trên thiết bị cho thấy vé đã check-in.',
-      beeps: 2,
-      vibrate: [120, 80, 120],
+      tone: checkedIn ? 'warning' : 'error',
+      title,
+      detail: checkedIn
+        ? 'Cache trên thiết bị cho thấy vé đã check-in.'
+        : `Trạng thái vé: ${ticketStatusLabel(status)}.`,
+      beeps: checkedIn ? 2 : 1,
+      vibrate: checkedIn ? [120, 80, 120] : 300,
     };
   }
-  if (reason.includes('Đơn hàng chưa')) {
+  if (failure.code === 'ORDER_UNCONFIRMED') {
     return {
       tone: 'error',
       title: 'Đơn chưa xác nhận',
@@ -252,23 +270,7 @@ function offlineFeedback(reason: string, ticketId: string): ScanFeedback {
       vibrate: 300,
     };
   }
-  if (reason.includes('Trạng thái vé là')) {
-    const status = reason.slice(reason.lastIndexOf('là ') + 3).trim();
-    const title =
-      status === 'CANCELLED'
-        ? 'Vé đã huỷ'
-        : status === 'PENDING_PAYMENT'
-          ? 'Vé chưa thanh toán'
-          : 'Vé không dùng được';
-    return {
-      tone: 'error',
-      title,
-      detail: `Trạng thái vé: ${ticketStatusLabel(status)}.`,
-      beeps: 1,
-      vibrate: 300,
-    };
-  }
-  if (reason.includes('sự kiện khác')) {
+  if (failure.code === 'WRONG_EVENT') {
     return {
       tone: 'error',
       title: 'Sai sự kiện',
@@ -280,23 +282,20 @@ function offlineFeedback(reason: string, ticketId: string): ScanFeedback {
   return {
     tone: 'error',
     title: 'Mã QR không hợp lệ',
-    detail: reason,
+    detail: failure.reason,
     beeps: 1,
     vibrate: 400,
   };
 }
 
-function isQueueableReason(reason: string): boolean {
-  return (
-    reason.includes('Chưa có public key') ||
-    reason.includes('không có trong cache') ||
-    reason.includes('đã có trong hàng đợi')
-  );
+function isQueueableCode(code: OfflineQueueCode): boolean {
+  return code === 'NO_PUBLIC_KEY' || code === 'NOT_CACHED' || code === 'ALREADY_QUEUED';
 }
 
 async function runOffline(input: {
   db: OfflineDb;
   eventId: string;
+  userId: string | null;
   gate: string;
   deviceId: string;
   qrToken: string;
@@ -322,6 +321,7 @@ async function runOffline(input: {
     const added = await enqueueScan(input.db, {
       ticketId: input.ticketId,
       eventId: input.eventId,
+      userId: input.userId,
       scannedAt: input.at,
       deviceId: input.deviceId,
       gate: input.gate,
@@ -344,22 +344,27 @@ async function runOffline(input: {
     };
   }
 
-  if (isQueueableReason(decision.reason)) {
+  if (isQueueableCode(decision.code)) {
     const added = alreadyQueued
       ? false
       : await enqueueScan(input.db, {
           ticketId: input.ticketId,
           eventId: input.eventId,
+          userId: input.userId,
           scannedAt: input.at,
           deviceId: input.deviceId,
           gate: input.gate,
           qrToken: input.qrToken,
         });
-    return queuedFeedback(decision.reason, input.ticketId, input.at, added);
+    const reason =
+      decision.code === 'NO_PUBLIC_KEY'
+        ? 'Chưa có public key để xác thực chữ ký'
+        : decision.reason;
+    return queuedFeedback(reason, input.ticketId, input.at, added);
   }
 
   return {
-    ...offlineFeedback(decision.reason, input.ticketId),
+    ...offlineFeedback(decision, input.ticketId),
     ticketId: input.ticketId,
     at: input.at,
     queued: false,
@@ -374,6 +379,7 @@ async function runOffline(input: {
 export async function performScan(input: {
   db: OfflineDb;
   eventId: string;
+  userId: string | null;
   gate: string;
   deviceId: string;
   qrToken: string;
@@ -396,7 +402,10 @@ export async function performScan(input: {
   // so it is only ever used to reject, never to accept.
   if (input.eventId && parsed.eid !== input.eventId) {
     return {
-      ...offlineFeedback('Vé thuộc sự kiện khác', parsed.tid),
+      ...offlineFeedback(
+        { code: 'WRONG_EVENT', reason: 'Vé thuộc sự kiện khác' },
+        parsed.tid
+      ),
       ticketId: parsed.tid,
       at,
       queued: false,
@@ -407,7 +416,6 @@ export async function performScan(input: {
     const outcome = await (input.checkIn ?? checkInOnline)({
       qrToken: token,
       gate: input.gate,
-      deviceId: input.deviceId,
     });
 
     if (outcome.ok) {
@@ -442,6 +450,7 @@ export async function performScan(input: {
   return runOffline({
     db: input.db,
     eventId: input.eventId,
+    userId: input.userId,
     gate: input.gate,
     deviceId: input.deviceId,
     qrToken: token,

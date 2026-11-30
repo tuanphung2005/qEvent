@@ -1,5 +1,5 @@
 import { useNetworkState } from 'expo-network';
-import { router, type Href } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import {
   AlertTriangleIcon,
   CheckCircle2Icon,
@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { messageFor } from '@/api/errors';
+import { useAuth } from '@/auth/auth-context';
 import { Screen } from '@/components/screen';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -30,7 +31,8 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { partitionQueue } from '@/features/sync/queue-view';
 import { loadStaffSelection, type StaffSelection } from '@/features/sync/staff-selection';
-import { SYNC_TIMEOUT_MS, withTimeout } from '@/features/sync/sync-timeout';
+import { SYNC_TIMEOUT_MS } from '@/features/sync/sync-timeout';
+import { withTimeout } from '@/lib/with-timeout';
 import { formatDateTime } from '@/lib/format';
 import type { OfflineDb } from '@/lib/offline/db';
 import { getOfflineDb } from '@/lib/offline/db';
@@ -46,6 +48,7 @@ const RESULT_ROWS = [
   { key: 'conflicts', label: 'Xung đột', tone: 'warning' },
   { key: 'duplicates', label: 'Quét trùng', tone: 'neutral' },
   { key: 'errors', label: 'Lỗi', tone: 'error' },
+  { key: 'transient', label: 'Chưa gửi', tone: 'neutral' },
 ] as const;
 
 const TONE_TEXT: Record<string, string> = {
@@ -74,6 +77,7 @@ function scanClock(iso: string): string {
 export default function StaffSyncScreen() {
   const network = useNetworkState();
   const online = network.isConnected !== false && network.isInternetReachable !== false;
+  const { user } = useAuth();
 
   const [selection, setSelection] = useState<StaffSelection | null>(null);
   const [db, setDb] = useState<OfflineDb | null>(null);
@@ -124,6 +128,23 @@ export default function StaffSyncScreen() {
     };
   }, [refreshQueue]);
 
+  useFocusEffect(
+    useCallback(() => {
+      if (!db) return;
+      let mounted = true;
+      void loadStaffSelection()
+        .then((loaded) => {
+          if (!mounted) return;
+          setSelection(loaded);
+          void refreshQueue(db, loaded.eventId).catch(() => undefined);
+        })
+        .catch(() => undefined);
+      return () => {
+        mounted = false;
+      };
+    }, [db, refreshQueue])
+  );
+
   const runSync = useCallback(async () => {
     if (!db || !eventId || syncing) return;
     if (!online) {
@@ -135,7 +156,7 @@ export default function StaffSyncScreen() {
     setSyncError(null);
     try {
       const result = await withTimeout(
-        syncQueue({ db, eventId }),
+        syncQueue({ db, eventId, userId: user?.id }),
         SYNC_TIMEOUT_MS,
         'Đồng bộ quá lâu. Kiểm tra kết nối tới máy chủ rồi thử lại.'
       );
@@ -148,18 +169,26 @@ export default function StaffSyncScreen() {
       await refreshQueue(db, eventId);
       setSyncing(false);
     }
-  }, [db, eventId, online, refreshQueue, syncing]);
+  }, [db, eventId, online, refreshQueue, syncing, user?.id]);
 
   const buckets = partitionQueue(queue);
   const exhaustedIds = new Set(buckets.exhausted.map((item) => item.ticketId));
   const queuedCount = queue.length;
+  const foreignCount = queue.filter(
+    (item) => item.userId && item.userId !== user?.id
+  ).length;
 
   useEffect(() => {
     if (!online) {
       autoSyncedFor.current = null;
       return;
     }
-    if (!db || !eventId || queuedCount === 0 || syncing) return;
+    // A drained queue must re-arm the automatic attempt for the next scan.
+    if (queuedCount === 0) {
+      autoSyncedFor.current = null;
+      return;
+    }
+    if (!db || !eventId || syncing) return;
     if (buckets.retryable.length === 0) return;
     const key = `${eventId}:${queuedCount}`;
     if (autoSyncedFor.current === key) return;
@@ -168,7 +197,7 @@ export default function StaffSyncScreen() {
   }, [online, db, eventId, queuedCount, syncing, buckets.retryable.length, runSync]);
 
   function switchEvent() {
-    router.navigate('/(staff)/events' as Href);
+    router.navigate('/(staff)/events');
   }
 
   async function confirmDelete() {
@@ -262,6 +291,15 @@ export default function StaffSyncScreen() {
               : 'Không có mạng: lượt quét vẫn nằm trong máy, tự đồng bộ khi có kết nối trở lại.'}
           </Text>
 
+          {foreignCount > 0 ? (
+            <View className="flex-row items-start gap-2 rounded-control bg-warning/15 p-3">
+              <Icon as={AlertTriangleIcon} className="mt-0.5 size-4 text-warning-foreground" />
+              <Text className="flex-1 text-label text-foreground">
+                {`${foreignCount} lượt thuộc tài khoản khác. Chỉ đồng bộ được khi đăng nhập lại đúng tài khoản đã quét.`}
+              </Text>
+            </View>
+          ) : null}
+
           <Button
             testID="staff-sync-run"
             size="lg"
@@ -298,7 +336,8 @@ export default function StaffSyncScreen() {
                     row.key === 'synced' && 'bg-success/15',
                     row.key === 'conflicts' && 'bg-warning/15',
                     row.key === 'duplicates' && 'bg-secondary',
-                    row.key === 'errors' && 'bg-destructive/10'
+                    row.key === 'errors' && 'bg-destructive/10',
+                    row.key === 'transient' && 'bg-secondary'
                   )}>
                   <Text className={cn('text-label', TONE_TEXT[row.tone])}>{row.label}</Text>
                   <Text className={cn('text-title', TONE_TEXT[row.tone])}>
@@ -364,7 +403,7 @@ export default function StaffSyncScreen() {
                     </Text>
                   </View>
                   <Text className="text-label text-muted-foreground">
-                    {`${item.gate ?? 'chưa rõ cổng'} · thử ${item.attempts}/3`}
+                    {`${item.userId && item.userId !== user?.id ? 'Tài khoản khác · ' : ''}${item.gate ?? 'chưa rõ cổng'} · thử ${item.attempts}/3`}
                   </Text>
                   {rowError(item) ? (
                     <Text className={cn('text-label', exhausted && 'text-destructive-strong')}>

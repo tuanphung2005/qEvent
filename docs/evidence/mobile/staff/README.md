@@ -2,20 +2,21 @@
 
 Owner: Vũ (`app/(staff)/**`, `src/features/scanner/**`, `src/features/sync/**`).
 
-## Automated verification — 2026-11-29
+## Automated verification — 2026-11-30
 
 | Check | Result |
 |---|---|
 | `bun run typecheck` | ✅ pass |
 | `bun run lint` | ✅ pass |
-| `bun run test -- --runInBand` | ✅ 54/54 tests, 9 suites |
+| `bun run test -- --runInBand` | ✅ 92/92 tests, 16 suites |
 | Android Hermes bundle (Metro, Expo Go 56.0.4 / SDK 56) | ✅ app renders and runs all four staff screens |
 | Cross-event guard discriminating test | ✅ 2 tests fail when the guard is temporarily removed |
 
 Suites: scanner (online success/duplicate/network fallback/5xx fallback, offline
 verified/expired/malformed/no-key/uncached, unusable statuses, cross-event guard online+offline,
-seven-row mapping table, parser, queue shape), sync engine, verify engine, cache/queue,
-staff selection, `partitionQueue`, and `withTimeout`.
+seven-row mapping table, parser, queue shape), sync engine (including gate identity), verify
+engine, cache/queue, staff selection, `partitionQueue`, `withTimeout`, auth restore and attendee
+helpers.
 
 ## Backend + docker smoke — 2026-11-29
 
@@ -66,15 +67,36 @@ Additional checks done on the emulator:
 
 ## Findings for other owners
 
-1. **`src/auth/role-gate.tsx` (Tuấn)** — if `GET /api/auth/me` fails at cold start (gateway
-   down), the app stays on “Đang kiểm tra phiên đăng nhập…” forever: no timeout, no error
-   state, no retry. Reproduced by stopping `api-gateway` and relaunching.
-2. **`src/lib/offline/sync.ts` + API client (Tuấn)** — there is no request timeout, so a
-   half-open connection to a dead gateway makes sync hang. The sync screen now bounds the
-   wait with `withTimeout` (20s) and the scanner aborts `POST /api/checkins` after 4s, but a
-   shared client timeout would fix both for every caller.
+1. **`src/auth/role-gate.tsx` (Tuấn)** — fixed 2026-11-30. The cold-start
+   `/api/auth/me` call is now bounded at 8s and falls back to the cached user (or
+   the login screen), so stopping the gateway no longer leaves the app on
+   “Đang kiểm tra phiên đăng nhập…”. Regression test:
+   `src/auth/__tests__/auth-restore.test.tsx`.
+2. **`src/lib/offline/sync.ts` + API client (Tuấn)** — fixed 2026-11-30. The
+   shared client now aborts every request after 30s, while the sync screen keeps
+   its 20s bound, the scanner aborts `POST /api/checkins` after 4s, and auth
+   restore has an 8s bound. API timeouts surface as the Vietnamese `TIMEOUT`
+   message instead of an endless spinner.
 3. The Expo Go dev “gear” overlay sits on top of the scanner’s “Đổi” header button, so it is
    hard to press on a dev build; a normal build does not show it.
+
+## Post-merge integration — 2026-11-30
+
+Full emulator run, screenshots and the bugs it found:
+`docs/evidence/mobile/integration-2026-11-30/README.md`.
+
+- A 401 from any API call now signs the session out globally (except a wrong
+  password at `/api/auth/login`), so an expired JWT returns the user to login
+  instead of leaving every scan/action failing in place.
+- The mobile gate now sends the chosen gate as the backend `deviceId`, matching
+  the web console. Before this, staff scans were grouped under a random install id
+  and the web `byGate` filter/counts never showed `gate-1…4`.
+- Offline sync sends the queued gate as each log's `deviceId`; pre-gate rows fall
+  back to the install id.
+- The attendee tab targets use the canonical `(attendee)/(tabs)` routes and no
+  longer rely on `as Href` casts.
+- An expired attendee QR is hidden instead of shown as if still valid; refresh
+  retries back off to 5s while offline and stop polling on terminal 4xx errors.
 
 ## Still blocked: physical device
 

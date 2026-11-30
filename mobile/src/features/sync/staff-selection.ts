@@ -11,6 +11,9 @@ export type StaffSelection = {
 
 const STORAGE_KEY = 'qevent.staff.selection';
 
+/** Synchronous handoff between the events tab and scanner/sync on the same run. */
+let currentSelection: StaffSelection | null = null;
+
 const DEFAULT_SELECTION: StaffSelection = {
   eventId: null,
   eventName: null,
@@ -38,9 +41,14 @@ export function parseStaffSelection(raw: string | null): StaffSelection {
  * is already the device-identity seam, so no global store is introduced.
  */
 export async function loadStaffSelection(): Promise<StaffSelection> {
-  return parseStaffSelection(await getSecureItem(STORAGE_KEY));
+  if (currentSelection) return { ...currentSelection };
+  const parsed = parseStaffSelection(await getSecureItem(STORAGE_KEY));
+  currentSelection = parsed;
+  return { ...parsed };
 }
 
 export async function saveStaffSelection(selection: StaffSelection): Promise<void> {
+  // Update memory first: another tab reads this before SecureStore settles.
+  currentSelection = { ...selection };
   await setSecureItem(STORAGE_KEY, JSON.stringify(selection));
 }

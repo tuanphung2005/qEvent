@@ -28,6 +28,7 @@ CREATE INDEX IF NOT EXISTS idx_cached_tickets_event ON cached_tickets(event_id);
 CREATE TABLE IF NOT EXISTS scan_queue (
   ticket_id TEXT PRIMARY KEY NOT NULL,
   event_id TEXT NOT NULL,
+  user_id TEXT,
   scanned_at TEXT NOT NULL,
   device_id TEXT NOT NULL,
   gate TEXT,
@@ -53,6 +54,10 @@ async function migrate(db: OfflineDb): Promise<void> {
   const columns = await db.all<{ name: string }>('PRAGMA table_info(scan_queue)');
   if (!columns.some((column) => column.name === 'event_id')) {
     await db.exec("ALTER TABLE scan_queue ADD COLUMN event_id TEXT NOT NULL DEFAULT ''");
+  }
+  // Old rows have no owner and stay syncable as legacy device rows.
+  if (!columns.some((column) => column.name === 'user_id')) {
+    await db.exec('ALTER TABLE scan_queue ADD COLUMN user_id TEXT');
   }
 }
 
@@ -85,15 +90,4 @@ export async function getOfflineDb(): Promise<OfflineDb> {
     migrated = true;
   }
   return db;
-}
-
-/** Test-only hook. */
-export function setOfflineDb(db: OfflineDb | null): void {
-  if (db) {
-    dbPromise = Promise.resolve(db);
-    migrated = true;
-  } else {
-    dbPromise = null;
-    migrated = false;
-  }
 }

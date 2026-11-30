@@ -143,7 +143,7 @@ Không đặt secret/JWT trong `EXPO_PUBLIC_*`. EAS profile: `development`, `pre
 | Nhu cầu | Chọn | Ghi chú |
 |---|---|---|
 | Routing | `expo-router` | file-based, route group `(auth)/(attendee)/(staff)` |
-| Styling | `nativewind` v5 / Tailwind 4 | token qEvent trong `tailwind.config.js` + `global.css` |
+| Styling | `nativewind` 4 / Tailwind 3 | token qEvent trong `tailwind.config.js` + `global.css` |
 | UI base | **React Native Reusables** (shadcn-style, copy-in) + `@rn-primitives` | component nằm trong `src/components/ui/**`, không import nguyên bộ |
 | Icons | `lucide-react-native` | cùng bộ icon với web |
 | Motion | `react-native-reanimated` + `react-native-gesture-handler` | chỉ cho kết quả scan/countdown/chuyển tab |
