@@ -6,6 +6,7 @@ import { EventNewPage } from "./pages/EventNewPage";
 import { EventOverviewPage } from "./pages/EventOverviewPage";
 import { EventsPage } from "./pages/EventsPage";
 import { HostsTab } from "./pages/HostsTab";
+import { InvitesTab } from "./pages/InvitesTab";
 import { RoomsTab } from "./pages/RoomsTab";
 import { SessionsTab } from "./pages/SessionsTab";
 import { TicketTypesTab } from "./pages/TicketTypesTab";
@@ -22,6 +23,7 @@ export const routes: RouteObject[] = [
       { path: "sessions", element: <SessionsTab /> },
       { path: "ticket-types", element: <TicketTypesTab /> },
       { path: "hosts", element: <HostsTab /> },
+      { path: "invites", element: <InvitesTab /> },
     ],
   },
 ];

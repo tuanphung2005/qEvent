@@ -2,6 +2,8 @@ import "@fontsource-variable/geist";
 import { ForbiddenScreen } from "@/app/RequireRole";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -487,12 +489,13 @@ export function PresentPage() {
           {groups.map((group) => {
             const active = activeGroup === group.key;
             return (
-              <button
+              <Button
                 key={group.key}
-                type="button"
+                variant="ghost"
+                size="sm"
                 aria-current={active ? "page" : undefined}
                 onClick={() => setSlideKey(group.key)}
-                className={`relative rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`relative h-7 rounded-md px-2.5 text-xs font-medium ${
                   active
                     ? "text-foreground"
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -504,7 +507,7 @@ export function PresentPage() {
                   className="absolute inset-x-2 -bottom-0.5 h-0.5 rounded-full transition-opacity"
                   style={{ backgroundColor: active ? accent : "transparent" }}
                 />
-              </button>
+              </Button>
             );
           })}
         </nav>
@@ -638,15 +641,14 @@ export function PresentPage() {
               </div>
             </div>
 
-            <label className="flex items-center justify-between gap-3 rounded-lg bg-secondary px-3 py-2">
-              <span>Logo qEvent góc phải</span>
-              <input
-                type="checkbox"
-                className="size-4 accent-[var(--primary)]"
+            <div className="flex items-center justify-between gap-3 rounded-lg bg-secondary px-3 py-2">
+              <Label htmlFor="present-logo">Logo qEvent góc phải</Label>
+              <Checkbox
+                id="present-logo"
                 checked={settings.showLogo}
-                onChange={(event) => update({ showLogo: event.target.checked })}
+                onCheckedChange={(checked) => update({ showLogo: checked === true })}
               />
-            </label>
+            </div>
 
             <Button
               variant="secondary"
@@ -898,13 +900,13 @@ export function PresentPage() {
       <footer className="flex flex-wrap items-center gap-2 border-t border-card-border px-4 py-2 text-sm md:px-6">
         <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
           {slides.map((item, index) => (
-            <button
+            <Button
               key={item.key}
-              type="button"
+              variant="ghost"
               aria-label={`Slide ${index + 1}: ${item.label}`}
               aria-current={index === slideIndex ? "true" : undefined}
               onClick={() => setSlideKey(item.key)}
-              className={`h-2.5 shrink-0 rounded-full transition-all ${
+              className={`h-2.5 min-h-0 shrink-0 rounded-full p-0 ${
                 index === slideIndex ? "w-8" : "w-2.5 bg-border hover:bg-muted-foreground"
               }`}
               style={index === slideIndex ? { backgroundColor: accent } : undefined}

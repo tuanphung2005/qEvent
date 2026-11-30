@@ -8,7 +8,7 @@ import { routes } from "@/lib/routes";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Navigate, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { z } from "zod";
 import { useAuth } from "../auth-context";
 import { loginLanding } from "../landing";
@@ -22,7 +22,7 @@ type FormValues = z.infer<typeof schema>;
 type LocationState = { from?: string } | null;
 
 export function LoginPage() {
-  const { login, logout, status, user, sessionMessage } = useAuth();
+  const { login, status, user, sessionMessage } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as LocationState)?.from ?? routes.dashboard();
@@ -42,14 +42,6 @@ export function LoginPage() {
     setFormError(null);
     try {
       const user = await login(values.email, values.password);
-      // No console role: keep the session? No — the only screen left would be the
-      // 403 page, so drop the token and explain on the form instead.
-      if (user.role === "ATTENDEE") {
-        logout();
-        setFormError("Tài khoản khách tham dự không có quyền dùng giao diện nhân sự.");
-        return;
-      }
-      // A host lands on the presenter screen; organizers keep the console default.
       navigate(loginLanding(user.role, from), { replace: true });
     } catch (cause) {
       setFormError(
@@ -137,6 +129,17 @@ export function LoginPage() {
             </form>
           </CardContent>
         </Card>
+
+        <p className="mt-4 text-center text-sm text-muted-foreground">
+          Chưa có tài khoản khách tham dự?{" "}
+          <Link
+            to={routes.register()}
+            state={{ from }}
+            className="font-semibold text-primary hover:underline"
+          >
+            Đăng ký
+          </Link>
+        </p>
 
         {import.meta.env.DEV ? (
           <p className="mt-4 text-xs text-muted-foreground">

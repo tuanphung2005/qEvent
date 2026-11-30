@@ -1,3 +1,4 @@
+import { QrImage } from "@/components/qr-image";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -320,13 +321,12 @@ export function TicketDetailPage() {
               Mã tự ẩn sau {remaining} giây. Không chụp màn hình hoặc chia sẻ mã này.
             </DialogDescription>
           </DialogHeader>
-          {/*
-            shortcut: token is shown as text, not a QR image — PR1 ships no encoder
-            dependency; upgrade when package.json owner adds one.
-          */}
-          <p className="break-all rounded-lg bg-secondary p-3 font-mono text-xs text-foreground">
-            {qr.data?.qrToken}
-          </p>
+          <div className="flex flex-col items-center gap-3">
+            <QrImage value={qr.data?.qrToken ?? ""} size={240} />
+            <p className="break-all rounded-lg bg-secondary p-3 font-mono text-xs text-foreground">
+              {qr.data?.qrToken}
+            </p>
+          </div>
           <p className="text-sm text-muted-foreground">
             {formatTicketCode(ticket.id)} · {ticket.attendee.fullName}
           </p>

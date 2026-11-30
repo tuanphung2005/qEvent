@@ -1,13 +1,15 @@
 import { Navigate, Outlet, type RouteObject, createBrowserRouter } from "react-router";
 import { AppShell } from "./AppShell";
+import { AttendeeShell } from "./AttendeeShell";
 import { RouteError } from "./ErrorBoundary";
 import { NotFoundPage } from "./NotFound";
-import { RequireRole } from "./RequireRole";
+import { RequireAttendee, RequireRole } from "./RequireRole";
 
 type FeatureModule = {
   routes?: RouteObject[];
   publicRoutes?: RouteObject[];
   fullscreenRoutes?: RouteObject[];
+  attendeeRoutes?: RouteObject[];
 };
 
 /**
@@ -18,6 +20,7 @@ const modules = import.meta.glob<FeatureModule>("../features/*/routes.tsx", { ea
 const featureRoutes = Object.values(modules).flatMap((module) => module.routes ?? []);
 const publicRoutes = Object.values(modules).flatMap((module) => module.publicRoutes ?? []);
 const fullscreenRoutes = Object.values(modules).flatMap((module) => module.fullscreenRoutes ?? []);
+const attendeeRoutes = Object.values(modules).flatMap((module) => module.attendeeRoutes ?? []);
 
 export const router = createBrowserRouter([
   ...publicRoutes,
@@ -29,6 +32,15 @@ export const router = createBrowserRouter([
       </RequireRole>
     ),
     children: fullscreenRoutes,
+  },
+  {
+    errorElement: <RouteError />,
+    element: (
+      <RequireAttendee>
+        <AttendeeShell />
+      </RequireAttendee>
+    ),
+    children: attendeeRoutes,
   },
   {
     errorElement: <RouteError />,

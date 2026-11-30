@@ -20,6 +20,7 @@ type AuthValue = {
   user: User | null;
   status: AuthStatus;
   login: (email: string, password: string) => Promise<User>;
+  register: (fullName: string, email: string, password: string) => Promise<User>;
   logout: () => void;
   /** Set when the gateway ends the session; LoginPage shows it once. */
   sessionMessage: string | null;
@@ -78,6 +79,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
+  const register = useCallback(
+    async (fullName: string, email: string, password: string) => {
+      const result = unwrap(
+        await api.POST("/api/auth/register", {
+          body: { fullName, email, password },
+        }),
+      );
+      writeToken(result.token);
+      setToken(result.token);
+      setSessionMessage(null);
+      queryClient.setQueryData(qk.me(), { user: result.user });
+      return result.user;
+    },
+    [queryClient],
+  );
+
   const value = useMemo<AuthValue>(() => {
     const user = meQuery.data?.user ?? null;
     const status: AuthStatus = !token
@@ -87,8 +104,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         : user
           ? "authenticated"
           : "anonymous";
-    return { user, status, login, logout, sessionMessage };
-  }, [meQuery.data, meQuery.isLoading, token, login, logout, sessionMessage]);
+    return { user, status, login, register, logout, sessionMessage };
+  }, [meQuery.data, meQuery.isLoading, token, login, register, logout, sessionMessage]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
