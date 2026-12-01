@@ -21,6 +21,18 @@ model Event {
   sessions      Session[]
   ticketTypes   TicketType[]
   hosts         EventHost[]
+  staff         EventStaff[]
+}
+
+model EventStaff {
+  id        String   @id @default(uuid())
+  eventId   String
+  userId    String
+  createdAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+  @@index([userId])
 }
 
 model EventHost {

@@ -3,6 +3,7 @@ import { unwrap } from '@/api/errors';
 
 import { markCachedTicketCheckedIn } from './cache';
 import type { OfflineDb } from './db';
+import { decryptQrToken } from './token-cipher';
 import {
   MAX_ATTEMPTS,
   countQueue,
@@ -30,6 +31,8 @@ export type SyncSummary = {
   conflicts: number;
   duplicates: number;
   errors: number;
+  /** Rows a network/5xx failure stopped before the server saw them. */
+  transient: number;
   remaining: number;
   results: SyncResult[];
 };
@@ -62,12 +65,15 @@ const defaultCall: SyncCall = async ({ eventId, logs }) => {
   return { data: unwrap(result, 'Đồng bộ thất bại.'), response: result.response };
 };
 
-function toLog(scan: QueuedScan): OfflineLog {
+async function toLog(scan: QueuedScan): Promise<OfflineLog> {
+  const qrToken = scan.qrToken ? await decryptQrToken(scan.qrToken) : null;
   return {
     ticketId: scan.ticketId,
     scannedAt: scan.scannedAt,
-    deviceId: scan.deviceId,
-    ...(scan.qrToken ? { qrToken: scan.qrToken } : {}),
+    // The backend keys its check-in feed and `byGate` stats on `deviceId`.
+    // Send the chosen gate; fall back to the install id for pre-gate rows.
+    deviceId: scan.gate ?? scan.deviceId,
+    ...(qrToken ? { qrToken } : {}),
   };
 }
 
@@ -87,15 +93,20 @@ function chunk<T>(items: T[], size: number): T[][] {
 export async function syncQueue(options: {
   db: OfflineDb;
   eventId: string;
+  userId?: string;
   call?: SyncCall;
   batchSize?: number;
 }): Promise<SyncSummary> {
-  const { db, eventId } = options;
+  const { db, eventId, userId } = options;
   const call = options.call ?? defaultCall;
   const batchSize = Math.min(options.batchSize ?? BATCH_SIZE, BATCH_SIZE);
 
   const queue = await listQueue(db, eventId, BATCH_SIZE * 4);
-  const retryable = queue.filter((scan) => scan.attempts < MAX_ATTEMPTS);
+  const retryable = queue.filter(
+    (scan) =>
+      scan.attempts < MAX_ATTEMPTS &&
+      (!userId || !scan.userId || scan.userId === userId)
+  );
 
   const summary: SyncSummary = {
     processed: 0,
@@ -103,6 +114,7 @@ export async function syncQueue(options: {
     conflicts: 0,
     duplicates: 0,
     errors: 0,
+    transient: 0,
     remaining: 0,
     results: [],
   };
@@ -118,12 +130,13 @@ export async function syncQueue(options: {
   for (const batch of chunk(retryable, batchSize)) {
     let data: SyncResponse;
     try {
-      ({ data } = await call({ eventId, logs: batch.map(toLog) }));
+      const logs = await Promise.all(batch.map(toLog));
+      ({ data } = await call({ eventId, logs }));
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Đồng bộ thất bại';
       // Network / 5xx is transient: do NOT spend a retry, or three offline taps
       // would permanently remove every queued check-in from the next sync.
-      summary.errors += batch.length;
+      summary.transient += batch.length;
       summary.results.push(
         ...batch.map((scan) => ({ ticketId: scan.ticketId, status: 'ERROR' as const, message }))
       );

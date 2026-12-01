@@ -1,12 +1,14 @@
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { ChevronRightIcon, TicketIcon } from 'lucide-react-native';
-import { FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { useState } from 'react';
+import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
 import { ErrorState } from '@/components/error-state';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { formatDateTime } from '@/lib/format';
@@ -31,7 +33,7 @@ function TicketCard({ ticket, event }: { ticket: TicketSummary; event: Event | u
         router.push({
           pathname: '/(attendee)/tickets/[ticketId]',
           params: { ticketId: ticket.id, eventId: ticket.eventId },
-        } as Href)
+        })
       }
       className="rounded-card bg-card p-4 shadow-sm shadow-black/5 active:bg-secondary/60">
       <View className="flex-row items-start justify-between gap-3">
@@ -77,68 +79,124 @@ function TicketSkeleton() {
   );
 }
 
+function Header({ name }: { name: string | undefined }) {
+  return (
+    <View className="gap-1 pb-2">
+      <Text className="text-display text-foreground">Vé của tôi</Text>
+      <Text className="text-body text-muted-foreground">Xin chào, {name ?? 'bạn'}.</Text>
+    </View>
+  );
+}
+
 export default function AttendeeTicketsScreen() {
   const { user } = useAuth();
+  const [inviteCode, setInviteCode] = useState('');
   const tickets = useMyTickets();
   const events = useEvents(tickets.data?.map((ticket) => ticket.eventId) ?? []);
   const loading = tickets.isLoading || (events.isLoading && tickets.data?.length !== 0);
+  const rows = tickets.data ?? [];
 
-  return (
-    <Screen contentClassName="p-0" edges={['top', 'left', 'right']}>
-      {tickets.isError ? (
+  if (tickets.isError) {
+    return (
+      <Screen contentClassName="p-0" edges={['top', 'left', 'right']}>
         <ErrorState
           title="Không tải được vé"
           message={tickets.error instanceof Error ? tickets.error.message : undefined}
           onRetry={() => tickets.refetch()}
         />
-      ) : (
-        <FlatList
-          data={loading ? [] : (tickets.data ?? [])}
-          keyExtractor={(ticket) => ticket.id}
+      </Screen>
+    );
+  }
+
+  if (loading) {
+    return (
+      <Screen scroll contentClassName="gap-3 pb-8" edges={['top', 'left', 'right']}>
+        <Header name={user?.fullName} />
+        <TicketSkeleton />
+        <TicketSkeleton />
+        <TicketSkeleton />
+      </Screen>
+    );
+  }
+
+  if (rows.length === 0) {
+    return (
+      <Screen contentClassName="p-0" edges={['top', 'left', 'right']}>
+        <ScrollView
           contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}
-          refreshControl={
-            <RefreshControl
-              refreshing={tickets.isRefetching}
-              onRefresh={() => tickets.refetch()}
-              tintColor={colors.primary}
-              colors={[colors.primary]}
-            />
-          }
-          ListHeaderComponent={
-            <View className="gap-1 pb-2">
-              <Text className="text-display text-foreground">Vé của tôi</Text>
-              <Text className="text-body text-muted-foreground">
-                Xin chào, {user?.fullName ?? 'bạn'}.
-              </Text>
+          keyboardShouldPersistTaps="handled">
+          <Header name={user?.fullName} />
+          <View className="items-center gap-3 rounded-card bg-card px-6 py-10 shadow-sm shadow-black/5">
+            <View className="size-14 items-center justify-center rounded-full bg-secondary">
+              <Icon as={TicketIcon} className="size-7 text-muted-foreground" />
             </View>
-          }
-          ListEmptyComponent={
-            loading ? (
-              <View className="gap-3">
-                <TicketSkeleton />
-                <TicketSkeleton />
-                <TicketSkeleton />
-              </View>
-            ) : (
-              <View className="items-center gap-3 rounded-card bg-card px-6 py-10 shadow-sm shadow-black/5">
-                <View className="size-14 items-center justify-center rounded-full bg-secondary">
-                  <Icon as={TicketIcon} className="size-7 text-muted-foreground" />
-                </View>
-                <Text className="text-section text-foreground">Chưa có vé nào</Text>
-                <Text className="text-center text-body text-muted-foreground">
-                  Vé sẽ xuất hiện ở đây sau khi đơn hàng của bạn được xác nhận.
-                </Text>
-                <Button variant="outline" className="mt-1 min-h-12" onPress={() => tickets.refetch()}>
-                  <Text>Tải lại</Text>
-                </Button>
-              </View>
-            )
-          }
-          renderItem={({ item }) => (
-            <TicketCard ticket={item} event={events.byId.get(item.eventId)} />
-          )}
-        />
-      )}
+            <Text className="text-section text-foreground">Chưa có vé nào</Text>
+            <Text className="text-center text-body text-muted-foreground">
+              Vé sẽ xuất hiện ở đây sau khi bạn nhận lời mời hoặc đơn vé được xác nhận.
+            </Text>
+            <View className="w-full gap-2 pt-2">
+              <Text className="text-label text-muted-foreground">Có mã mời?</Text>
+              <Input
+                accessibilityLabel="Mã mời"
+                className="min-h-12 border-0 bg-secondary text-body"
+                placeholder="Dán mã mời từ ban tổ chức"
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={inviteCode}
+                onChangeText={setInviteCode}
+              />
+              <Button
+                className="min-h-12"
+                disabled={!inviteCode.trim()}
+                onPress={() =>
+                  router.push({
+                    pathname: '/join/[code]',
+                    params: { code: inviteCode.trim() },
+                  })
+                }>
+                <Text>Mở lời mời</Text>
+              </Button>
+            </View>
+            <Button variant="outline" className="mt-1 min-h-12" onPress={() => tickets.refetch()}>
+              <Text>Tải lại</Text>
+            </Button>
+          </View>
+        </ScrollView>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen contentClassName="p-0" edges={['top', 'left', 'right']}>
+      <FlatList
+        data={rows}
+        keyExtractor={(ticket) => ticket.id}
+        contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={tickets.isRefetching || events.isFetching}
+            onRefresh={() => {
+              void tickets.refetch();
+              void events.refetch();
+            }}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+        ListHeaderComponent={
+          <View className="gap-2">
+            <Header name={user?.fullName} />
+            {events.error ? (
+              <Text className="text-label text-destructive-strong">
+                Không tải được thông tin sự kiện. Kéo xuống để thử lại.
+              </Text>
+            ) : null}
+          </View>
+        }
+        renderItem={({ item }) => (
+          <TicketCard ticket={item} event={events.byId.get(item.eventId)} />
+        )}
+      />
     </Screen>
   );
 }

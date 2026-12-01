@@ -7,6 +7,7 @@ jest.mock('expo-secure-store', () => ({
 
 jest.mock('expo-crypto', () => ({
   randomUUID: jest.fn(() => '00000000-0000-4000-8000-000000000000'),
+  getRandomBytesAsync: jest.fn(async (size: number) => new Uint8Array(size).fill(7)),
 }));
 
 jest.mock('expo-sqlite', () => ({

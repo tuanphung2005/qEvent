@@ -1,6 +1,5 @@
 import { Redirect, type Href } from 'expo-router';
 
-import { isStaffRole } from '@/api/types';
 import { useAuth } from '@/auth/auth-context';
 import { FullScreenLoader } from '@/components/full-screen-loader';
 
@@ -16,9 +15,16 @@ export default function Index() {
   }
 
   if (status === 'signedOut' || !user) {
-    return <Redirect href={'/(auth)/login' as Href} />;
+    return <Redirect href="/(auth)/login" />;
   }
 
-  const target = isStaffRole(user.role) ? '/(staff)/events' : '/(attendee)/tickets';
-  return <Redirect href={target as Href} />;
+  const target: Href =
+    user.role === 'ORGANIZER'
+      ? '/(organizer)/dashboard'
+      : user.role === 'HOST'
+        ? '/(host)/events'
+        : user.role === 'STAFF'
+          ? '/(staff)/events'
+          : '/(attendee)/(tabs)/tickets';
+  return <Redirect href={target} />;
 }

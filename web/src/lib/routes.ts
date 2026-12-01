@@ -17,6 +17,14 @@ function withQuery(path: string, filter?: ListFilter): string {
  */
 export const routes = {
   login: () => "/login",
+  register: () => "/register",
+  join: (code: string) => `/join/${code}`,
+  myTickets: () => "/my/tickets",
+  myTicket: (ticketId: string) => `/my/tickets/${ticketId}`,
+  myLive: () => "/my/live",
+  myLiveSession: (sessionId: string, tab: "qa" | "polls" | "quiz" = "qa") =>
+    `/my/live/${sessionId}?tab=${tab}`,
+  myAccount: () => "/my/account",
   dashboard: () => "/dashboard",
   events: (f?: ListFilter) => withQuery("/events", f),
   event: (eventId: string) => `/events/${eventId}`,
@@ -24,6 +32,8 @@ export const routes = {
   eventSessions: (eventId: string) => `/events/${eventId}/sessions`,
   eventTicketTypes: (eventId: string) => `/events/${eventId}/ticket-types`,
   eventHosts: (eventId: string) => `/events/${eventId}/hosts`,
+  eventInvites: (eventId: string) => `/events/${eventId}/invites`,
+  team: () => "/team",
   orders: (f?: ListFilter) => withQuery("/orders", f),
   order: (orderId: string) => `/orders/${orderId}`,
   tickets: (f?: ListFilter) => withQuery("/tickets", f),

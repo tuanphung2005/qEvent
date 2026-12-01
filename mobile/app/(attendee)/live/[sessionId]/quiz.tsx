@@ -51,9 +51,11 @@ function StatusLine({ label, tone }: { label: string; tone: 'success' | 'warning
     neutral: 'bg-muted-foreground',
   }[tone];
   return (
-    <View className="flex-row items-center gap-1.5 rounded-badge bg-secondary px-2 py-1">
+    <View className="shrink-0 flex-row items-center gap-1.5 rounded-badge bg-secondary px-2 py-1">
       <View className={cn('size-1.5 rounded-full', dot)} />
-      <Text className="text-label text-foreground">{label}</Text>
+      <Text className="text-label text-foreground" numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 }

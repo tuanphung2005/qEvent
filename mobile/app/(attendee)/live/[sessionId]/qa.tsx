@@ -11,11 +11,10 @@ import {
 import { useState } from 'react';
 import {
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   View,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
 import { api } from '@/api/client';
 import { unwrap } from '@/api/errors';
@@ -175,8 +174,8 @@ export default function QaScreen() {
   return (
     <Screen contentClassName="p-0" edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        className="flex-1">
+        behavior="padding"
+        style={{ flex: 1 }}>
         <View className="flex-row items-center gap-3 px-4 pb-3 pt-4">
           <Pressable
             accessibilityRole="button"
@@ -270,6 +269,7 @@ export default function QaScreen() {
         {!readOnly ? (
           <View className="gap-2 bg-card px-4 pb-4 pt-3 shadow-sm shadow-black/5">
             <Input
+              testID="qa-input"
               accessibilityLabel="Nội dung câu hỏi"
               className="max-h-28 min-h-12 py-2 text-body"
               placeholder="Đặt câu hỏi cho diễn giả…"
@@ -282,6 +282,7 @@ export default function QaScreen() {
             <View className="flex-row items-center justify-between gap-3">
               <Text className="text-label text-muted-foreground">{draft.length}/500</Text>
               <Button
+                testID="qa-send"
                 size="icon"
                 disabled={!canSend}
                 accessibilityLabel="Gửi câu hỏi"

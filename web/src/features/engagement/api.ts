@@ -386,3 +386,57 @@ export function useGameLeaderboard(gameId: string | undefined, refetchInterval?:
     refetchInterval,
   });
 }
+
+/** Attendee-safe quiz detail: adds currentQuestion and the revealed answer when allowed. */
+export function useGameDetail(gameId: string | undefined, refetchInterval?: number | false) {
+  return useQuery({
+    queryKey: ["game", "detail", gameId ?? "none"],
+    queryFn: async () => {
+      if (!gameId) throw new Error("Chưa có game");
+      return unwrap(await api.GET("/api/game/{gameId}", { params: { path: { gameId } } }));
+    },
+    enabled: Boolean(gameId),
+    refetchInterval,
+  });
+}
+
+export function useVotePoll(sessionId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ pollId, optionId }: { pollId: string; optionId: string }) =>
+      unwrap(
+        await api.POST("/api/polls/{pollId}/vote", {
+          params: { path: { pollId } },
+          body: { optionId },
+        }),
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: qk.engagement.polls(sessionId) });
+    },
+  });
+}
+
+export function useAnswerGame(sessionId: string, gameId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      questionId,
+      selectedOption,
+    }: {
+      questionId: string;
+      selectedOption: number;
+    }) => {
+      if (!gameId) throw new Error("Chưa có game");
+      return unwrap(
+        await api.POST("/api/game/{gameId}/answer", {
+          params: { path: { gameId } },
+          body: { questionId, selectedOption },
+        }),
+      );
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["game", "detail", gameId] });
+      void queryClient.invalidateQueries({ queryKey: qk.engagement.game(sessionId) });
+    },
+  });
+}

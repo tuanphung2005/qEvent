@@ -4,6 +4,7 @@ import type { CurrentUser } from "../lib/auth";
 import { isStaffOrOrganizer } from "../lib/auth";
 import { verifyQrToken, verifyQrTokenSignature, verifyTotp } from "../lib/qr";
 import type { ServiceResult } from "../lib/result";
+import { InfraError } from "../services/event-client";
 
 export type OfflineScan = {
   ticketId: string;
@@ -24,6 +25,41 @@ const QR_ERRORS: Record<string, string> = {
   FUTURE: "Dynamic QR token timestamp is in the future",
 };
 
+/**
+ * One assignment check per request/batch. A downstream outage must return 503,
+ * never 403: a temporary event-service failure is not a revoked staff account.
+ */
+async function eventAccessFailure(
+  deps: Deps,
+  user: CurrentUser,
+  eventId: string
+): Promise<ServiceResult | null> {
+  try {
+    const result = await deps.eventClient.checkEventAccess({
+      eventId,
+      userId: user.id,
+      role: user.role,
+    });
+    const body = result.body as { allowed?: unknown } | null;
+    if (result.status >= 200 && result.status < 300 && body?.allowed === true) return null;
+    return {
+      status: 403,
+      body: { code: "EVENT_FORBIDDEN", message: "Staff is not assigned to this event" },
+    };
+  } catch (error) {
+    if (error instanceof InfraError) {
+      return {
+        status: 503,
+        body: {
+          code: "EVENT_ACCESS_UNAVAILABLE",
+          message: "Event access could not be verified; retry without discarding scans",
+        },
+      };
+    }
+    throw error;
+  }
+}
+
 export async function checkIn(
   deps: Deps,
   user: CurrentUser | null,
@@ -43,6 +79,9 @@ export async function checkIn(
   }
 
   const { tid, eid, code } = verification.payload;
+  const denied = await eventAccessFailure(deps, user!, eid);
+  if (denied) return denied;
+
   const ticket = await deps.prisma.ticket.findUnique({
     where: { id: tid },
     include: { user: true, order: true },
@@ -150,6 +189,9 @@ export async function syncOffline(
   if (!isStaffOrOrganizer(user)) {
     return { status: 403, body: { code: "FORBIDDEN", message: "Staff role is required" } };
   }
+
+  const denied = await eventAccessFailure(deps, user!, eventId);
+  if (denied) return denied;
 
   const now = deps.now();
   const time = (scan: OfflineScan) => {

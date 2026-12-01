@@ -209,6 +209,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events/{id}/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List staff assigned to an event */
+        get: operations["listEventStaff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/{id}/staff/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Assign a STAFF account to an event */
+        put: operations["assignEventStaff"];
+        post?: never;
+        /** Remove a STAFF account from an event */
+        delete: operations["unassignEventStaff"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/reservations": {
         parameters: {
             query?: never;
@@ -258,6 +293,26 @@ export interface paths {
         };
         /** Read event metadata for another service */
         get: operations["getInternalEvent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/events/{id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check whether a HOST or STAFF may operate an event
+         * @description ORGANIZER always passes. HOST and STAFF are checked against their event assignments. Admission calls this before a gate mutation.
+         */
+        get: operations["checkEventAccess"];
         put?: never;
         post?: never;
         delete?: never;
@@ -400,6 +455,33 @@ export interface components {
         };
         EventHostResponse: {
             host: components["schemas"]["EventHost"];
+        };
+        EventStaff: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            eventId: string;
+            /** Format: uuid */
+            userId: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        EventStaffListResponse: {
+            /** Format: uuid */
+            eventId: string;
+            staff: components["schemas"]["EventStaff"][];
+        };
+        EventStaffResponse: {
+            staff: components["schemas"]["EventStaff"];
+        };
+        EventAccessResponse: {
+            /** Format: uuid */
+            eventId: string;
+            /** Format: uuid */
+            userId: string;
+            /** @enum {string} */
+            role: "HOST" | "STAFF" | "ORGANIZER";
+            allowed: boolean;
         };
         RoomRequest: {
             name: string;
@@ -1055,7 +1137,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "room": {
-                     *         "id": "00000000-0000-4000-8000-000000000023",
+                     *         "id": "00000000-0000-4000-8000-000000000030",
                      *         "name": "Main Hall",
                      *         "capacity": 500
                      *       }
@@ -1121,7 +1203,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "session": {
-                     *         "id": "00000000-0000-4000-8000-000000000024",
+                     *         "id": "00000000-0000-4000-8000-000000000031",
                      *         "title": "Opening Keynote",
                      *         "speaker": "Alex Nguyen",
                      *         "startTime": "2026-11-09T08:00:00.000Z",
@@ -1202,7 +1284,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "ticketType": {
-                     *         "id": "00000000-0000-4000-8000-000000000025",
+                     *         "id": "00000000-0000-4000-8000-000000000032",
                      *         "name": "Standard",
                      *         "price": 25,
                      *         "quota": 500,
@@ -1282,7 +1364,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "room": {
-                     *         "id": "00000000-0000-4000-8000-000000000020",
+                     *         "id": "00000000-0000-4000-8000-000000000027",
                      *         "name": "Main Hall",
                      *         "capacity": 500
                      *       }
@@ -1347,7 +1429,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "session": {
-                     *         "id": "00000000-0000-4000-8000-000000000021",
+                     *         "id": "00000000-0000-4000-8000-000000000028",
                      *         "title": "Opening Keynote",
                      *         "speaker": "Alex Nguyen",
                      *         "startTime": "2026-11-09T08:00:00.000Z",
@@ -1427,7 +1509,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "ticketType": {
-                     *         "id": "00000000-0000-4000-8000-000000000022",
+                     *         "id": "00000000-0000-4000-8000-000000000029",
                      *         "name": "Standard",
                      *         "price": 25,
                      *         "quota": 500,
@@ -1608,6 +1690,155 @@ export interface operations {
             };
         };
     };
+    listEventStaff: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Forwarded by the API Gateway after JWT verification. The service rejects other roles with 403. */
+                "x-user-role": "ORGANIZER";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Staff assigned to the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "eventId": "00000000-0000-4000-8000-000000000020",
+                     *       "staff": [
+                     *         {
+                     *           "id": "00000000-0000-4000-8000-000000000021",
+                     *           "eventId": "00000000-0000-4000-8000-000000000022",
+                     *           "userId": "00000000-0000-4000-8000-000000000023",
+                     *           "createdAt": "2026-11-09T08:00:00.000Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["EventStaffListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The event does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "EVENT_NOT_FOUND",
+                     *       "message": "Event was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    assignEventStaff: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Forwarded by the API Gateway after JWT verification. The service rejects other roles with 403. */
+                "x-user-role": "ORGANIZER";
+            };
+            path: {
+                id: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Staff assigned. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "staff": {
+                     *         "id": "00000000-0000-4000-8000-000000000024",
+                     *         "eventId": "00000000-0000-4000-8000-000000000025",
+                     *         "userId": "00000000-0000-4000-8000-000000000026",
+                     *         "createdAt": "2026-11-09T08:00:00.000Z"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["EventStaffResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The event does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "EVENT_NOT_FOUND",
+                     *       "message": "Event was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    unassignEventStaff: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Forwarded by the API Gateway after JWT verification. The service rejects other roles with 403. */
+                "x-user-role": "ORGANIZER";
+            };
+            path: {
+                id: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Staff assignment removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The event does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "EVENT_NOT_FOUND",
+                     *       "message": "Event was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     createReservation: {
         parameters: {
             query?: never;
@@ -1638,10 +1869,10 @@ export interface operations {
                     /**
                      * @example {
                      *       "reservation": {
-                     *         "id": "00000000-0000-4000-8000-000000000029",
+                     *         "id": "00000000-0000-4000-8000-000000000036",
                      *         "operationId": "3f6f2f0e-9b2a-4c6d-8e1a-2b3c4d5e6f70",
-                     *         "eventId": "00000000-0000-4000-8000-000000000030",
-                     *         "ticketTypeId": "00000000-0000-4000-8000-000000000031",
+                     *         "eventId": "00000000-0000-4000-8000-000000000037",
+                     *         "ticketTypeId": "00000000-0000-4000-8000-000000000038",
                      *         "quantity": 1,
                      *         "status": "CONFIRMED",
                      *         "expiresAt": "2026-11-09T08:00:00.000Z",
@@ -1662,10 +1893,10 @@ export interface operations {
                     /**
                      * @example {
                      *       "reservation": {
-                     *         "id": "00000000-0000-4000-8000-000000000026",
+                     *         "id": "00000000-0000-4000-8000-000000000033",
                      *         "operationId": "3f6f2f0e-9b2a-4c6d-8e1a-2b3c4d5e6f70",
-                     *         "eventId": "00000000-0000-4000-8000-000000000027",
-                     *         "ticketTypeId": "00000000-0000-4000-8000-000000000028",
+                     *         "eventId": "00000000-0000-4000-8000-000000000034",
+                     *         "ticketTypeId": "00000000-0000-4000-8000-000000000035",
                      *         "quantity": 1,
                      *         "status": "CONFIRMED",
                      *         "expiresAt": "2026-11-09T08:00:00.000Z",
@@ -1725,10 +1956,10 @@ export interface operations {
                     /**
                      * @example {
                      *       "reservation": {
-                     *         "id": "00000000-0000-4000-8000-000000000032",
+                     *         "id": "00000000-0000-4000-8000-000000000039",
                      *         "operationId": "3f6f2f0e-9b2a-4c6d-8e1a-2b3c4d5e6f70",
-                     *         "eventId": "00000000-0000-4000-8000-000000000033",
-                     *         "ticketTypeId": "00000000-0000-4000-8000-000000000034",
+                     *         "eventId": "00000000-0000-4000-8000-000000000040",
+                     *         "ticketTypeId": "00000000-0000-4000-8000-000000000041",
                      *         "quantity": 1,
                      *         "status": "CONFIRMED",
                      *         "expiresAt": "2026-11-09T08:00:00.000Z",
@@ -1778,7 +2009,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "event": {
-                     *         "id": "00000000-0000-4000-8000-000000000035",
+                     *         "id": "00000000-0000-4000-8000-000000000042",
                      *         "name": "Tech Summit Vietnam 2026",
                      *         "venue": "Saigon Exhibition and Convention Center",
                      *         "startTime": "2026-11-09T08:00:00.000Z",
@@ -1788,14 +2019,14 @@ export interface operations {
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "rooms": [
                      *           {
-                     *             "id": "00000000-0000-4000-8000-000000000036",
+                     *             "id": "00000000-0000-4000-8000-000000000043",
                      *             "name": "Main Hall",
                      *             "capacity": 500
                      *           }
                      *         ],
                      *         "sessions": [
                      *           {
-                     *             "id": "00000000-0000-4000-8000-000000000037",
+                     *             "id": "00000000-0000-4000-8000-000000000044",
                      *             "title": "Opening Keynote",
                      *             "speaker": "Alex Nguyen",
                      *             "startTime": "2026-11-09T08:00:00.000Z",
@@ -1837,6 +2068,56 @@ export interface operations {
             };
         };
     };
+    checkEventAccess: {
+        parameters: {
+            query: {
+                userId: string;
+                role: "HOST" | "STAFF" | "ORGANIZER";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Access decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "eventId": "00000000-0000-4000-8000-000000000045",
+                     *       "userId": "00000000-0000-4000-8000-000000000046",
+                     *       "role": "HOST",
+                     *       "allowed": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["EventAccessResponse"];
+                };
+            };
+            401: components["responses"]["ServiceUnauthorized"];
+            /** @description The event does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "EVENT_NOT_FOUND",
+                     *       "message": "Event was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
     getInternalSession: {
         parameters: {
             query?: {
@@ -1860,7 +2141,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "session": {
-                     *         "id": "00000000-0000-4000-8000-000000000038",
+                     *         "id": "00000000-0000-4000-8000-000000000047",
                      *         "title": "Opening Keynote",
                      *         "speaker": "Alex Nguyen",
                      *         "startTime": "2026-11-09T08:00:00.000Z",
@@ -1868,7 +2149,7 @@ export interface operations {
                      *         "isLive": true,
                      *         "hostAssigned": true,
                      *         "event": {
-                     *           "id": "00000000-0000-4000-8000-000000000039",
+                     *           "id": "00000000-0000-4000-8000-000000000048",
                      *           "name": "Tech Summit Vietnam 2026",
                      *           "startTime": "2026-11-09T08:00:00.000Z",
                      *           "endTime": "2026-11-09T08:00:00.000Z"

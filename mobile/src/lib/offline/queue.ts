@@ -1,11 +1,14 @@
 import type { OfflineDb } from './db';
+import { encryptQrToken } from './token-cipher';
 
 export type QueuedScan = {
   ticketId: string;
   eventId: string;
+  userId: string | null;
   scannedAt: string;
   deviceId: string;
   gate: string | null;
+  /** `v1:iv:cipher`; decrypt only in the sync mapper. */
   qrToken: string | null;
   attempts: number;
   lastError: string | null;
@@ -15,6 +18,7 @@ export type QueuedScan = {
 export type NewScan = {
   ticketId: string;
   eventId: string;
+  userId?: string | null;
   scannedAt: string;
   deviceId: string;
   gate?: string | null;
@@ -24,6 +28,7 @@ export type NewScan = {
 type Row = {
   ticket_id: string;
   event_id: string;
+  user_id: string | null;
   scanned_at: string;
   device_id: string;
   gate: string | null;
@@ -37,6 +42,7 @@ function fromRow(row: Row): QueuedScan {
   return {
     ticketId: row.ticket_id,
     eventId: row.event_id,
+    userId: row.user_id,
     scannedAt: row.scanned_at,
     deviceId: row.device_id,
     gate: row.gate,
@@ -60,16 +66,23 @@ export async function enqueueScan(db: OfflineDb, scan: NewScan): Promise<boolean
   );
   if (existing) return false;
 
+  // A queue row can survive hours offline; never leave the signed token in
+  // plaintext. If encryption fails, keep the scan and sync its ticketId only.
+  const qrToken = scan.qrToken
+    ? await encryptQrToken(scan.qrToken).catch(() => null)
+    : null;
+
   await db.run(
-    `INSERT INTO scan_queue (ticket_id, event_id, scanned_at, device_id, gate, qr_token, attempts, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
+    `INSERT INTO scan_queue (ticket_id, event_id, user_id, scanned_at, device_id, gate, qr_token, attempts, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`,
     [
       scan.ticketId,
       scan.eventId,
+      scan.userId ?? null,
       scan.scannedAt,
       scan.deviceId,
       scan.gate ?? null,
-      scan.qrToken ?? null,
+      qrToken,
       new Date().toISOString(),
     ]
   );
@@ -101,9 +114,10 @@ export async function countQueue(db: OfflineDb, eventId?: string): Promise<numbe
 }
 
 export async function removeFromQueue(db: OfflineDb, ticketIds: string[]): Promise<void> {
-  for (const ticketId of ticketIds) {
-    await db.run('DELETE FROM scan_queue WHERE ticket_id = ?', [ticketId]);
-  }
+  if (ticketIds.length === 0) return;
+  // One statement for a 500-row sync instead of 500 sequential deletes.
+  const placeholders = ticketIds.map(() => '?').join(', ');
+  await db.run(`DELETE FROM scan_queue WHERE ticket_id IN (${placeholders})`, ticketIds);
 }
 
 export async function recordAttempt(

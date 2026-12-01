@@ -108,6 +108,13 @@ const events: EventSeed[] = [
         quota: 120,
         soldCount: 55,
       },
+      {
+        id: "44444444-4444-4444-8444-444444444447",
+        name: "Khách mời",
+        price: 0,
+        quota: 100,
+        soldCount: 0,
+      },
     ],
   },
   {
@@ -168,6 +175,13 @@ const events: EventSeed[] = [
         quota: 50,
         soldCount: 22,
       },
+      {
+        id: "44444444-4444-4444-8444-444444444454",
+        name: "Khách mời",
+        price: 0,
+        quota: 100,
+        soldCount: 0,
+      },
     ],
   },
   {
@@ -219,6 +233,13 @@ const events: EventSeed[] = [
         price: 600_000,
         quota: 50,
         soldCount: 31,
+      },
+      {
+        id: "44444444-4444-4444-8444-444444444463",
+        name: "Khách mời",
+        price: 0,
+        quota: 100,
+        soldCount: 0,
       },
     ],
   },
@@ -272,6 +293,13 @@ const events: EventSeed[] = [
         quota: 50,
         soldCount: 33,
       },
+      {
+        id: "44444444-4444-4444-8444-444444444473",
+        name: "Khách mời",
+        price: 0,
+        quota: 100,
+        soldCount: 0,
+      },
     ],
   },
 ];
@@ -284,6 +312,10 @@ const HOST_USER_ID = "0f7a1b2c-0000-4000-8000-000000000004";
 const HOST_EVENT_IDS = [
   "11111111-1111-4111-8111-111111111111", // Tech Summit
   "11111111-1111-4111-8111-111111111114", // AI & Vé thông minh
+];
+const STAFF_USER_IDS = [
+  "0f7a1b2c-0000-4000-8000-000000000005",
+  "0f7a1b2c-0000-4000-8000-000000000006",
 ];
 
 async function main() {
@@ -358,6 +390,19 @@ async function main() {
     });
   }
   console.log(`Assigned demo host to ${HOST_EVENT_IDS.length} events.`);
+
+  // Backfill: both demo staff accounts keep access to every demo event until an
+  // organizer narrows their assignments in the console.
+  for (const event of events) {
+    for (const userId of STAFF_USER_IDS) {
+      await prisma.eventStaff.upsert({
+        where: { eventId_userId: { eventId: event.id, userId } },
+        update: {},
+        create: { eventId: event.id, userId },
+      });
+    }
+  }
+  console.log(`Assigned ${STAFF_USER_IDS.length} demo staff to ${events.length} events.`);
   console.log({
     events: events.map((event) => event.id),
     sessions: events.flatMap((event) => event.sessions.map((session) => session.id)),

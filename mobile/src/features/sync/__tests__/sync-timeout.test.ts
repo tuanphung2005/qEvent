@@ -1,4 +1,5 @@
-import { SYNC_TIMEOUT_MS, withTimeout } from '@/features/sync/sync-timeout';
+import { SYNC_TIMEOUT_MS } from '@/features/sync/sync-timeout';
+import { withTimeout } from '@/lib/with-timeout';
 
 describe('withTimeout', () => {
   it('resolves with the value when the promise wins', async () => {

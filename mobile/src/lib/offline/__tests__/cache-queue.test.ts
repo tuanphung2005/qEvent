@@ -66,11 +66,13 @@ describe('scan queue', () => {
     expect(await enqueueScan(db, scan)).toBe(true);
     expect(await enqueueScan(db, scan)).toBe(false);
     expect(await countQueue(db)).toBe(1);
-    expect((await listQueue(db))[0]).toMatchObject({
+    const [queued] = await listQueue(db);
+    expect(queued).toMatchObject({
       gate: 'gate-1',
-      qrToken: 'token',
       eventId: 'event-1',
     });
+    expect(queued.qrToken).toMatch(/^v1:/);
+    expect(queued.qrToken).not.toBe('token');
 
     await recordAttempt(db, 'ticket-1', 'TICKET_NOT_FOUND');
     expect((await listQueue(db))[0].attempts).toBe(1);

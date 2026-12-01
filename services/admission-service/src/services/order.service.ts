@@ -6,7 +6,14 @@ import { InfraError } from "../lib/resilient-fetch";
 import type { CurrentUser } from "../lib/auth";
 import type { ServiceResult } from "../lib/result";
 
-export type OrderInput = { eventId: string; ticketTypeId: string; quantity: number };
+export type OrderInput = {
+  eventId: string;
+  ticketTypeId: string;
+  quantity: number;
+  /** Internal only: public order routes never accept these fields. */
+  source?: "PURCHASE" | "INVITE";
+  inviteId?: string;
+};
 
 export type OrderListQuery = {
   eventId: string;
@@ -15,6 +22,19 @@ export type OrderListQuery = {
   limit: number;
   cursor?: string;
 };
+
+export class InviteUnavailableError extends Error {
+  constructor(readonly code: "INVITE_EXHAUSTED" | "INVITE_REVOKED" | "INVITE_EXPIRED") {
+    super(code);
+    this.name = "InviteUnavailableError";
+  }
+}
+
+const INVITE_MESSAGES = {
+  INVITE_EXHAUSTED: "Invite has no uses left",
+  INVITE_REVOKED: "Invite was revoked",
+  INVITE_EXPIRED: "Invite has expired",
+} as const;
 
 type OrderWithTickets = {
   id: string;
@@ -49,6 +69,8 @@ function fingerprintOf(input: OrderInput): string {
       eventId: input.eventId,
       ticketTypeId: input.ticketTypeId,
       quantity: input.quantity,
+      source: input.source ?? "PURCHASE",
+      inviteId: input.inviteId ?? null,
     })
   );
 }
@@ -130,6 +152,8 @@ export async function placeOrder(
           operationId: crypto.randomUUID(),
           quantity: input.quantity,
           status: "PENDING",
+          source: input.source ?? "PURCHASE",
+          inviteId: input.inviteId ?? null,
         },
       });
       await tx.idempotencyLog.create({
@@ -266,7 +290,28 @@ async function continueOrder(
       const body = { order: serializeOrder(confirmed) };
       await complete(deps, ctx.userId, ctx.key, 201, body);
       return { status: 201, body };
-    } catch {
+    } catch (error) {
+      if (error instanceof InviteUnavailableError) {
+        await markFailed(deps, ctx.orderId, error.code);
+        try {
+          const released = await deps.eventClient.releaseReservation(ctx.operationId);
+          if (released.status < 300) {
+            const body = { code: error.code, message: INVITE_MESSAGES[error.code] };
+            await complete(deps, ctx.userId, ctx.key, 409, body);
+            return { status: 409, body };
+          }
+        } catch {
+          // Fall through to the reconciler, which retries compensation.
+        }
+        const compensating = await markPending(deps, ctx.orderId, "COMPENSATING");
+        await setPending(deps, ctx.userId, ctx.key);
+        return {
+          status: 202,
+          body: { order: serializeOrder(compensating) },
+          location: `/api/orders/${ctx.orderId}`,
+        };
+      }
+
       await deps.prisma.order.updateMany({
         where: { id: ctx.orderId, status: { in: ["PENDING", "PENDING_RECONCILIATION"] } },
         data: { status: "COMPENSATING", failureCode: "TICKET_ISSUE_FAILED" },
@@ -335,7 +380,7 @@ async function issueTickets(
         status: "CONFIRMED",
         failureCode: null,
         leaseUntil: null,
-        totalAmount: unitPrice * order.quantity,
+        totalAmount: order.source === "INVITE" ? 0 : unitPrice * order.quantity,
       },
     });
 
@@ -348,8 +393,32 @@ async function issueTickets(
       throw new Error("ORDER_NOT_CONFIRMABLE");
     }
 
+    if (order.source === "INVITE") {
+      if (!order.inviteId) throw new Error("INVITE_ID_MISSING");
+      // Claim one use atomically with ticket creation. A precheck alone would
+      // let two concurrent redemptions overrun maxUses.
+      const now = deps.now();
+      const used = await tx.$executeRaw`
+        UPDATE "EventInvite"
+        SET "usedCount" = "usedCount" + 1
+        WHERE "id" = ${order.inviteId}
+          AND "usedCount" < "maxUses"
+          AND "revokedAt" IS NULL
+          AND ("expiresAt" IS NULL OR "expiresAt" > ${now})
+      `;
+      if (used === 0) {
+        const invite = await tx.eventInvite.findUnique({ where: { id: order.inviteId } });
+        if (!invite || invite.revokedAt) throw new InviteUnavailableError("INVITE_REVOKED");
+        if (invite.expiresAt && invite.expiresAt <= now) {
+          throw new InviteUnavailableError("INVITE_EXPIRED");
+        }
+        throw new InviteUnavailableError("INVITE_EXHAUSTED");
+      }
+    }
+
+    let firstTicketId: string | null = null;
     for (let index = 0; index < order.quantity; index++) {
-      await tx.ticket.create({
+      const ticket = await tx.ticket.create({
         data: {
           orderId: order.id,
           userId: order.userId,
@@ -357,6 +426,17 @@ async function issueTickets(
           ticketTypeId: order.ticketTypeId,
           status: "PAID",
           qrSecret: crypto.randomBytes(20).toString("hex"),
+        },
+      });
+      firstTicketId ??= ticket.id;
+    }
+
+    if (order.source === "INVITE") {
+      await tx.inviteRedemption.create({
+        data: {
+          inviteId: order.inviteId!,
+          userId: order.userId,
+          ticketId: firstTicketId!,
         },
       });
     }

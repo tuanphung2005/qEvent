@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import {
   AlertTriangleIcon,
   CalendarDaysIcon,
@@ -175,7 +175,7 @@ export default function StaffEventsScreen() {
             </View>
           ) : eventsQuery.data.length === 0 ? (
             <Text className="py-4 text-body text-muted-foreground">
-              Chưa có sự kiện nào. Tạo sự kiện trên web console rồi tải lại.
+              Chưa được phân công sự kiện nào. Liên hệ ban tổ chức để được gán vào sự kiện.
             </Text>
           ) : (
             eventsQuery.data.map((event) => {
@@ -307,7 +307,7 @@ export default function StaffEventsScreen() {
         size="lg"
         className="min-h-14"
         disabled={!selection?.eventId}
-        onPress={() => router.navigate('/(staff)/scanner' as Href)}>
+        onPress={() => router.navigate('/(staff)/scanner')}>
         <Icon as={ScanLineIcon} className="size-5" />
         <Text>Mở máy quét</Text>
       </Button>

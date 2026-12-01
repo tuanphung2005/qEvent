@@ -77,3 +77,25 @@ export function RequireRole({ children }: { children: ReactNode }) {
 
   return <>{children}</>;
 }
+
+/** The attendee shell is separate: staff keep the console, attendees keep tickets. */
+export function RequireAttendee({ children }: { children: ReactNode }) {
+  const { user, status } = useAuth();
+  const location = useLocation();
+
+  if (status === "loading") return <ShellSkeleton />;
+
+  if (status === "anonymous") {
+    return (
+      <Navigate
+        to={routes.login()}
+        replace
+        state={{ from: `${location.pathname}${location.search}` }}
+      />
+    );
+  }
+
+  if (user?.role !== "ATTENDEE") return <Navigate to={routes.dashboard()} replace />;
+
+  return <>{children}</>;
+}

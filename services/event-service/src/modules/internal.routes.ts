@@ -1,7 +1,7 @@
 import { Elysia, t } from "elysia";
 import type { Deps } from "../deps";
 import { requireServiceToken } from "../lib/auth";
-import { getInternalEvent, getInternalSession } from "../services/event.service";
+import { getInternalEvent, getInternalSession, canAccessEvent } from "../services/event.service";
 import { createReservation, releaseReservation } from "../services/reservation.service";
 
 const reservationBody = t.Object({
@@ -48,6 +48,30 @@ export function internalRoutes(deps: Deps) {
         return result.body;
       },
       { params: idParams }
+    )
+    .get(
+      "/internal/events/:id/access",
+      async ({ headers, params, query, set }) => {
+        const denied = requireServiceToken(headers, set, deps.internalToken);
+        if (denied) return denied;
+        const event = await deps.prisma.event.findUnique({
+          where: { id: params.id },
+          select: { id: true },
+        });
+        if (!event) {
+          set.status = 404;
+          return { code: "EVENT_NOT_FOUND", message: "Event was not found" };
+        }
+        const allowed = await canAccessEvent(deps, params.id, query.userId, query.role);
+        return { eventId: params.id, userId: query.userId, role: query.role, allowed };
+      },
+      {
+        params: idParams,
+        query: t.Object({
+          userId: t.String({ minLength: 1 }),
+          role: t.String({ minLength: 1 }),
+        }),
+      }
     )
     .get(
       "/internal/sessions/:id",

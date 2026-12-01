@@ -14,8 +14,19 @@ const users: SeedUser[] = [
     fullName: "Alex Nguyen (Host)",
     role: "HOST",
   },
-  { email: "staff1@qevent.com", fullName: "Lê Thị Hồng", role: "STAFF" },
-  { email: "staff2@qevent.com", fullName: "Nguyễn Quốc Bảo", role: "STAFF" },
+  {
+    // Fixed ids: event-service seeds per-event assignments without a cross-db query.
+    id: "0f7a1b2c-0000-4000-8000-000000000005",
+    email: "staff1@qevent.com",
+    fullName: "Lê Thị Hồng",
+    role: "STAFF",
+  },
+  {
+    id: "0f7a1b2c-0000-4000-8000-000000000006",
+    email: "staff2@qevent.com",
+    fullName: "Nguyễn Quốc Bảo",
+    role: "STAFF",
+  },
   { email: "attendee@qevent.com", fullName: "Nguyễn Văn An", role: "ATTENDEE" },
   { email: "attendee2@qevent.com", fullName: "Trần Thị Bích", role: "ATTENDEE" },
   { email: "attendee3@qevent.com", fullName: "Lê Hoàng Nam", role: "ATTENDEE" },

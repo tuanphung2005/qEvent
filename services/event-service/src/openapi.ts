@@ -96,6 +96,23 @@ const schemas: Record<string, JsonSchema> = {
     hosts: arr(ref("EventHost")),
   }),
   EventHostResponse: obj({ host: ref("EventHost") }),
+  EventStaff: obj({
+    id: uuid,
+    eventId: uuid,
+    userId: uuid,
+    createdAt: dateTime,
+  }),
+  EventStaffListResponse: obj({
+    eventId: uuid,
+    staff: arr(ref("EventStaff")),
+  }),
+  EventStaffResponse: obj({ staff: ref("EventStaff") }),
+  EventAccessResponse: obj({
+    eventId: uuid,
+    userId: uuid,
+    role: en("HOST", "STAFF", "ORGANIZER"),
+    allowed: bool(),
+  }),
   RoomRequest: obj({
     name: str({ minLength: 1 }),
     capacity: int({ minimum: 1 }),
@@ -527,6 +544,67 @@ const paths = {
       },
     },
   },
+  "/api/events/{id}/staff": {
+    get: {
+      tags: ["events"],
+      summary: "List staff assigned to an event",
+      operationId: "listEventStaff",
+      security: bearer,
+      parameters: [idParameter, organizerHeader],
+      responses: {
+        "200": ok("Staff assigned to the event.", "EventStaffListResponse"),
+        "401": unauthorized,
+        "403": forbidden,
+        "404": fail("The event does not exist.", "EVENT_NOT_FOUND", "Event was not found"),
+      },
+    },
+  },
+  "/api/events/{id}/staff/{userId}": {
+    put: {
+      tags: ["events"],
+      summary: "Assign a STAFF account to an event",
+      operationId: "assignEventStaff",
+      security: bearer,
+      parameters: [
+        idParameter,
+        {
+          name: "userId",
+          in: "path",
+          required: true,
+          schema: { type: "string", format: "uuid" },
+        },
+        organizerHeader,
+      ],
+      responses: {
+        "201": ok("Staff assigned.", "EventStaffResponse"),
+        "401": unauthorized,
+        "403": forbidden,
+        "404": fail("The event does not exist.", "EVENT_NOT_FOUND", "Event was not found"),
+      },
+    },
+    delete: {
+      tags: ["events"],
+      summary: "Remove a STAFF account from an event",
+      operationId: "unassignEventStaff",
+      security: bearer,
+      parameters: [
+        idParameter,
+        {
+          name: "userId",
+          in: "path",
+          required: true,
+          schema: { type: "string", format: "uuid" },
+        },
+        organizerHeader,
+      ],
+      responses: {
+        "204": { description: "Staff assignment removed." },
+        "401": unauthorized,
+        "403": forbidden,
+        "404": fail("The event does not exist.", "EVENT_NOT_FOUND", "Event was not found"),
+      },
+    },
+  },
   "/api/events/{id}/rooms": {
     post: {
       tags: ["events"],
@@ -740,6 +818,37 @@ const paths = {
         "200": ok("Event found.", "EventResponse"),
         "401": serviceUnauthorized,
         "404": fail("The event does not exist.", "EVENT_NOT_FOUND", "Event was not found"),
+      },
+    },
+  },
+  "/internal/events/{id}/access": {
+    get: {
+      tags: ["internal"],
+      summary: "Check whether a HOST or STAFF may operate an event",
+      description:
+        "ORGANIZER always passes. HOST and STAFF are checked against their event assignments. Admission calls this before a gate mutation.",
+      operationId: "checkEventAccess",
+      security: serviceAuth,
+      parameters: [
+        idParameter,
+        {
+          name: "userId",
+          in: "query",
+          required: true,
+          schema: { type: "string", format: "uuid" },
+        },
+        {
+          name: "role",
+          in: "query",
+          required: true,
+          schema: en("HOST", "STAFF", "ORGANIZER"),
+        },
+      ],
+      responses: {
+        "200": ok("Access decision.", "EventAccessResponse"),
+        "401": serviceUnauthorized,
+        "404": fail("The event does not exist.", "EVENT_NOT_FOUND", "Event was not found"),
+        "422": validationFailed,
       },
     },
   },

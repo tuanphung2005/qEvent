@@ -56,6 +56,7 @@ function seedTicket(db: ReturnType<typeof createTestDb>, overrides: Partial<Cach
 function base(nowMs: number, qrToken: string, online: boolean) {
   return {
     eventId: EVENT_ID,
+    userId: 'staff-1',
     gate: 'gate-1',
     deviceId: 'device-1',
     qrToken,
@@ -199,6 +200,27 @@ describe('performScan online', () => {
     expect(record.tone).toBe('success');
     expect(record.queued).toBe(false);
     expect((await getCachedTicket(db, TICKET_ID))?.status).toBe('CHECKED_IN');
+    db.close();
+  });
+
+  it('sends the selected gate as the backend deviceId', async () => {
+    const nowMs = Date.now();
+    const db = createTestDb();
+    await seedTicket(db);
+    const token = tokenAt(nowMs);
+    const checkIn = jest.fn<ReturnType<CheckInOnline>, Parameters<CheckInOnline>>(async () => ({
+      ok: true,
+      ticket: {
+        id: TICKET_ID,
+        status: 'CHECKED_IN',
+        checkedInAt: new Date(nowMs).toISOString(),
+        attendeeName: 'Nguyen Van A',
+      },
+    }));
+
+    await performScan({ ...base(nowMs, token, true), db, checkIn });
+
+    expect(checkIn).toHaveBeenCalledWith({ qrToken: token, gate: 'gate-1' });
     db.close();
   });
 
@@ -387,10 +409,12 @@ describe('queue data shape', () => {
     expect(row).toMatchObject({
       ticketId: TICKET_ID,
       eventId: EVENT_ID,
+      userId: 'staff-1',
       gate: 'gate-1',
       deviceId: 'device-1',
-      qrToken: token,
     });
+    expect(row.qrToken).toMatch(/^v1:/);
+    expect(row.qrToken).not.toBe(token);
     db.close();
   });
 

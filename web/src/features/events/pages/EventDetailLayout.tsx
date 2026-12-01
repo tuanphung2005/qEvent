@@ -21,7 +21,8 @@ const TABS = [
   { value: "rooms", label: "Phòng", suffix: "/rooms" },
   { value: "sessions", label: "Phiên", suffix: "/sessions" },
   { value: "ticket-types", label: "Loại vé", suffix: "/ticket-types" },
-  { value: "hosts", label: "Người dẫn", suffix: "/hosts" },
+  { value: "hosts", label: "Đội ngũ", suffix: "/hosts" },
+  { value: "invites", label: "Lời mời", suffix: "/invites" },
 ] as const;
 
 type TabValue = (typeof TABS)[number]["value"];
@@ -31,6 +32,7 @@ function currentTab(pathname: string): TabValue {
   if (pathname.endsWith("/sessions")) return "sessions";
   if (pathname.endsWith("/ticket-types")) return "ticket-types";
   if (pathname.endsWith("/hosts")) return "hosts";
+  if (pathname.endsWith("/invites")) return "invites";
   return "overview";
 }
 

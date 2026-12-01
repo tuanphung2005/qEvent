@@ -68,16 +68,6 @@ export async function upsertCachedTickets(db: OfflineDb, tickets: CachedTicket[]
   }
 }
 
-export async function getCachedTickets(db: OfflineDb, eventId?: string): Promise<CachedTicket[]> {
-  const rows = eventId
-    ? await db.all<Row>(
-        'SELECT * FROM cached_tickets WHERE event_id = ? ORDER BY attendee_name ASC',
-        [eventId]
-      )
-    : await db.all<Row>('SELECT * FROM cached_tickets ORDER BY attendee_name ASC');
-  return rows.map(fromRow);
-}
-
 export async function getCachedTicket(
   db: OfflineDb,
   ticketId: string

@@ -15,7 +15,10 @@ name: attendee-qa
 - assertVisible: "Đang diễn ra"
 - tapOn: "Hỏi đáp"
 - assertVisible: "Đang cập nhật trực tiếp"
-- tapOn: "Đặt câu hỏi cho diễn giả…"
+- tapOn:
+    id: "qa-input"
 - inputText: "Câu hỏi từ Maestro"
-- tapOn: "Gửi câu hỏi"
+- hideKeyboard
+- tapOn:
+    id: "qa-send"
 - assertVisible: "Câu hỏi từ Maestro"

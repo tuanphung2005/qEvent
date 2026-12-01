@@ -207,3 +207,58 @@ export function useUnassignEventHost(eventId: string) {
     },
   });
 }
+
+export function useEventStaff(eventId: string) {
+  return useQuery({
+    queryKey: ["events", "staff", eventId],
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/events/{id}/staff", {
+          params: { path: { id: eventId }, header: ORGANIZER },
+        }),
+      ),
+    enabled: Boolean(eventId),
+  });
+}
+
+export function useStaffAccounts(enabled = true) {
+  return useQuery({
+    queryKey: ["users", "STAFF"],
+    queryFn: async () =>
+      unwrap(await api.GET("/api/users", { params: { query: { role: "STAFF" } } })),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useAssignEventStaff(eventId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (userId: string) =>
+      unwrap(
+        await api.PUT("/api/events/{id}/staff/{userId}", {
+          params: { path: { id: eventId, userId }, header: ORGANIZER },
+        }),
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["events", "staff", eventId] });
+      void queryClient.invalidateQueries({ queryKey: ["events"] });
+    },
+  });
+}
+
+export function useUnassignEventStaff(eventId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (userId: string) =>
+      unwrap(
+        await api.DELETE("/api/events/{id}/staff/{userId}", {
+          params: { path: { id: eventId, userId }, header: ORGANIZER },
+        }),
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["events", "staff", eventId] });
+      void queryClient.invalidateQueries({ queryKey: ["events"] });
+    },
+  });
+}

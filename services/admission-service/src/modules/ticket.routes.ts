@@ -105,9 +105,6 @@ export function ticketRoutes(deps: Deps, secret: string) {
         if (!currentUser) {
           return fail(set, 401, "UNAUTHORIZED", "Authentication is required");
         }
-        if (!isStaffOrOrganizer(currentUser)) {
-          return fail(set, 403, "FORBIDDEN", "Staff or organizer role is required");
-        }
 
         const ticket = await deps.prisma.ticket.findUnique({
           where: { id: params.id },
@@ -127,6 +124,9 @@ export function ticketRoutes(deps: Deps, secret: string) {
         });
         if (!ticket) {
           return fail(set, 404, "TICKET_NOT_FOUND", "Ticket was not found");
+        }
+        if (!isStaffOrOrganizer(currentUser) && ticket.userId !== currentUser.id) {
+          return fail(set, 403, "FORBIDDEN", "Ticket belongs to another attendee");
         }
 
         return {

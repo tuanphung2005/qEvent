@@ -1,4 +1,4 @@
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import {
   BarChart3Icon,
   MessageCircleIcon,
@@ -21,14 +21,16 @@ import { colors } from '@/theme/tokens';
 
 type LiveSession = { session: EventSession; event: Event };
 
-function sessionLink(
-  screen: 'qa' | 'polls' | 'quiz',
-  entry: LiveSession
-): Href {
-  return {
-    pathname: `/(attendee)/live/[sessionId]/${screen}`,
-    params: { sessionId: entry.session.id, title: entry.session.title },
-  } as Href;
+function sessionLink(screen: 'qa' | 'polls' | 'quiz', entry: LiveSession) {
+  const params = { sessionId: entry.session.id, title: entry.session.title };
+  switch (screen) {
+    case 'qa':
+      return { pathname: '/(attendee)/live/[sessionId]/qa' as const, params };
+    case 'polls':
+      return { pathname: '/(attendee)/live/[sessionId]/polls' as const, params };
+    case 'quiz':
+      return { pathname: '/(attendee)/live/[sessionId]/quiz' as const, params };
+  }
 }
 
 function SessionCard({ entry }: { entry: LiveSession }) {
@@ -38,9 +40,11 @@ function SessionCard({ entry }: { entry: LiveSession }) {
         <Text className="flex-1 text-label text-muted-foreground" numberOfLines={1}>
           {entry.event.name}
         </Text>
-        <View className="flex-row items-center gap-1.5 rounded-badge bg-success/15 px-2 py-1">
+        <View className="shrink-0 flex-row items-center gap-1.5 rounded-badge bg-success/15 px-2 py-1">
           <View className="size-1.5 rounded-full bg-success" />
-          <Text className="text-label text-foreground">Đang live</Text>
+          <Text className="text-label text-foreground" numberOfLines={1}>
+            Đang live
+          </Text>
         </View>
       </View>
 
@@ -118,14 +122,20 @@ export default function AttendeeLiveScreen() {
   const sessions = Array.from(bySession.values());
 
   const loading = tickets.isLoading || (events.isLoading && checkedIn.length > 0);
+  const sessionsFailed =
+    checkedIn.length > 0 && events.byId.size === 0 && Boolean(events.error);
+  const error = tickets.error ?? events.error;
 
   return (
     <Screen contentClassName="p-0" edges={['top', 'left', 'right']}>
-      {tickets.isError ? (
+      {tickets.isError || sessionsFailed ? (
         <ErrorState
           title="Không tải được phiên live"
-          message={tickets.error instanceof Error ? tickets.error.message : undefined}
-          onRetry={() => tickets.refetch()}
+          message={error instanceof Error ? error.message : undefined}
+          onRetry={() => {
+            void tickets.refetch();
+            void events.refetch();
+          }}
         />
       ) : (
         <FlatList
@@ -134,8 +144,11 @@ export default function AttendeeLiveScreen() {
           contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}
           refreshControl={
             <RefreshControl
-              refreshing={tickets.isRefetching}
-              onRefresh={() => tickets.refetch()}
+              refreshing={tickets.isRefetching || events.isFetching}
+              onRefresh={() => {
+                void tickets.refetch();
+                void events.refetch();
+              }}
               tintColor={colors.primary}
               colors={[colors.primary]}
             />
@@ -146,6 +159,11 @@ export default function AttendeeLiveScreen() {
               <Text className="text-body text-muted-foreground">
                 Hỏi đáp, bình chọn và quiz trong các phiên bạn đã check-in.
               </Text>
+              {events.error ? (
+                <Text className="text-label text-destructive-strong">
+                  Không tải được một số sự kiện. Kéo xuống để thử lại.
+                </Text>
+              ) : null}
             </View>
           }
           ListEmptyComponent={
@@ -166,7 +184,7 @@ export default function AttendeeLiveScreen() {
                 <Button
                   variant="outline"
                   className="mt-1 min-h-12"
-                  onPress={() => router.push('/(attendee)/tickets' as Href)}>
+                  onPress={() => router.push('/(attendee)/(tabs)/tickets')}>
                   <Text>Xem vé của tôi</Text>
                 </Button>
               </View>

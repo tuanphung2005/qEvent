@@ -12,5 +12,5 @@ export const WS_BASE_URL =
   process.env.EXPO_PUBLIC_WS_BASE_URL?.replace(/\/+$/, '') ?? API_BASE_URL.replace(/^http/, 'ws');
 
 /** Maestro builds may inject a fixture token instead of driving the login form. */
-export const E2E_MODE = process.env.EXPO_PUBLIC_E2E === '1';
+const E2E_MODE = process.env.EXPO_PUBLIC_E2E === '1';
 export const E2E_TOKEN = E2E_MODE ? (process.env.EXPO_PUBLIC_E2E_TOKEN ?? null) : null;

@@ -94,6 +94,10 @@ describe('evaluateOfflineScan', () => {
       alreadyQueued: false,
     });
     expect(checkedIn.kind).toBe('queued');
+    if (checkedIn.kind === 'queued') {
+      expect(checkedIn.code).toBe('TICKET_STATUS');
+      expect(checkedIn.status).toBe('CHECKED_IN');
+    }
 
     const wrongEvent = evaluateOfflineScan({
       token: sign(payloadAt(2)),
@@ -101,7 +105,7 @@ describe('evaluateOfflineScan', () => {
       ticket: { ...ticket, eventId: 'another-event' },
       alreadyQueued: false,
     });
-    expect(wrongEvent.kind).toBe('queued');
+    expect(wrongEvent).toMatchObject({ kind: 'queued', code: 'WRONG_EVENT' });
 
     const duplicate = evaluateOfflineScan({
       token: sign(payloadAt(2)),
@@ -109,7 +113,7 @@ describe('evaluateOfflineScan', () => {
       ticket,
       alreadyQueued: true,
     });
-    expect(duplicate.kind).toBe('queued');
+    expect(duplicate).toMatchObject({ kind: 'queued', code: 'ALREADY_QUEUED' });
 
     const noKey = evaluateOfflineScan({
       token: sign(payloadAt(2)),
@@ -117,6 +121,6 @@ describe('evaluateOfflineScan', () => {
       ticket,
       alreadyQueued: false,
     });
-    expect(noKey.kind).toBe('queued');
+    expect(noKey).toMatchObject({ kind: 'queued', code: 'NO_PUBLIC_KEY' });
   });
 });

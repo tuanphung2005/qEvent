@@ -22,13 +22,17 @@ const VI_MESSAGES: Record<string, string> = {
   ALREADY_CHECKED_IN: 'Vé đã được check-in trước đó.',
   ORDER_NOT_CONFIRMED: 'Đơn hàng chưa được xác nhận.',
   INVALID_QR_TOKEN: 'Mã QR không hợp lệ hoặc đã hết hạn.',
+  QR_TICKET_MISMATCH: 'Mã QR không khớp với vé. Quét lại vé đúng.',
+  INVALID_TIMESTAMP: 'Thời điểm quét không hợp lệ. Kiểm tra đồng hồ thiết bị.',
+  MISSING_RESULT: 'Máy chủ không trả kết quả cho lượt quét này.',
   INVALID_TICKET_STATUS: 'Trạng thái vé không cho phép check-in.',
   EVENT_MISMATCH: 'Vé thuộc sự kiện khác.',
   INVALID_OPTION: 'Lựa chọn không thuộc bình chọn này.',
   POLL_INACTIVE: 'Bình chọn đã đóng.',
   QUESTION_CLOSED: 'Câu hỏi đã đóng.',
   EMAIL_TAKEN: 'Email này đã được đăng ký.',
-  ROLE_NOT_SUPPORTED: 'Tài khoản host dùng web console, không dùng app di động.',
+  TOO_MANY_ATTEMPTS: 'Quá nhiều lần thử. Vui lòng đợi vài phút rồi thử lại.',
+  ROLE_NOT_SUPPORTED: 'Tài khoản này không dùng được ứng dụng di động.',
   NETWORK: 'Không có kết nối mạng. Kiểm tra Wi-Fi/4G rồi thử lại.',
   TIMEOUT: 'Máy chủ phản hồi quá lâu. Thử lại sau.',
   SERVER: 'Máy chủ đang gặp sự cố. Thử lại sau ít phút.',
@@ -74,5 +78,18 @@ export function unwrap<T>(
 export function toNetworkError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
   if (error instanceof TypeError) return new ApiError(0, 'NETWORK', VI_MESSAGES.NETWORK);
+  if (error instanceof Error) {
+    const message = error.message.toLowerCase();
+    if (
+      message.includes('network request failed') ||
+      message.includes('failed to fetch') ||
+      message.includes('network')
+    ) {
+      return new ApiError(0, 'NETWORK', VI_MESSAGES.NETWORK);
+    }
+    if (message.includes('aborted') || message.includes('timeout')) {
+      return new ApiError(0, 'TIMEOUT', VI_MESSAGES.TIMEOUT);
+    }
+  }
   return new ApiError(0, 'UNKNOWN', messageFor('UNKNOWN'));
 }

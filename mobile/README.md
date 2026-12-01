@@ -23,7 +23,7 @@ bun run start
 | `bun run ios` / `bun run android` | Mở simulator/emulator                                       |
 | `bun run typecheck`               | TypeScript strict                                           |
 | `bun run lint`                    | ESLint (Expo config)                                        |
-| `bun run test`                    | Jest + RNTL (hiện: offline core)                            |
+| `bun run test`                    | Jest + RNTL (offline core, auth restore, attendee/staff helpers) |
 | `bun run openapi:types`           | Sinh lại `src/api/generated/*` từ `services/*/openapi.json` |
 
 ## Stack
@@ -31,7 +31,7 @@ bun run start
 Expo SDK 56 + Expo Router + TypeScript strict; NativeWind 4 / Tailwind 3; React Native Reusables
 (copy-in) trong `src/components/ui`; TanStack Query; `openapi-fetch`; React Hook Form + Zod;
 `expo-secure-store`; `expo-sqlite`; `expo-network`; `expo-camera`; `expo-audio`; `expo-haptics`;
-`expo-screen-capture`; `jsrsasign` cho verify RSA offline.
+`expo-screen-capture`; `react-native-keyboard-controller`; `jsrsasign` cho verify RSA offline.
 
 > Expo SDK 56 là bản mà template Reusables đang pin. Nâng SDK là việc riêng, không trộn với
 > thay đổi feature. Lưu ý: SDK 56 dùng Hermes V1 có memory regression đã biết; SDK 57 sửa lỗi

@@ -49,6 +49,11 @@ export function createGatewayApp(customConfig?: Partial<GatewayConfig>) {
   // minute. In-memory only; enough while the gateway runs as one process.
   const loginLimiter = createFailureLimiter({ windowMs: 5 * 60_000, max: 10 });
   const registerLimiter = createFailureLimiter({ windowMs: 60_000, max: 20 });
+  const inviteLimiter = createFailureLimiter({ windowMs: 60_000, max: 60 });
+
+  // Invite codes are bearer secrets: never let them reach request logs.
+  const logPath = (pathname: string): string =>
+    pathname.replace(/^(\/api\/invites\/)[^/]+/, "$1:code");
 
   const getTargetService = (pathname: string): { service: ServiceName; baseUrl: string } | null => {
     if (pathname.startsWith("/api/events")) {
@@ -60,6 +65,7 @@ export function createGatewayApp(customConfig?: Partial<GatewayConfig>) {
       pathname.startsWith("/api/orders") ||
       pathname.startsWith("/api/tickets") ||
       pathname.startsWith("/api/checkins") ||
+      pathname.startsWith("/api/invites") ||
       pathname.startsWith("/api/qr")
     ) {
       return { service: "admission", baseUrl: config.admissionServiceUrl };
@@ -207,13 +213,24 @@ export function createGatewayApp(customConfig?: Partial<GatewayConfig>) {
       }
       if (isRegister) registerLimiter.record(clientIp);
 
+      if (url.pathname.startsWith("/api/invites")) {
+        if (inviteLimiter.blocked(clientIp)) {
+          set.status = 429;
+          return {
+            code: "TOO_MANY_ATTEMPTS",
+            message: "Too many invite attempts. Try again in a minute.",
+          };
+        }
+        inviteLimiter.record(clientIp);
+      }
+
       if (!target) {
         set.status = 404;
         console.warn(
           JSON.stringify({
             requestId,
             method: request.method,
-            path: url.pathname,
+            path: logPath(url.pathname),
             status: 404,
             error: "ROUTE_NOT_FOUND",
           })
@@ -244,7 +261,7 @@ export function createGatewayApp(customConfig?: Partial<GatewayConfig>) {
             JSON.stringify({
               requestId,
               method: request.method,
-              path: url.pathname,
+              path: logPath(url.pathname),
               service: target.service,
               status: 401,
               durationMs: Math.round(performance.now() - startedAt),
@@ -304,7 +321,7 @@ export function createGatewayApp(customConfig?: Partial<GatewayConfig>) {
           JSON.stringify({
             requestId,
             method,
-            path: url.pathname,
+            path: logPath(url.pathname),
             service: target.service,
             status: upstreamResponse.status,
             durationMs: Math.round(performance.now() - startedAt),
@@ -324,7 +341,7 @@ export function createGatewayApp(customConfig?: Partial<GatewayConfig>) {
           JSON.stringify({
             requestId,
             method,
-            path: url.pathname,
+            path: logPath(url.pathname),
             service: target.service,
             status,
             durationMs: Math.round(performance.now() - startedAt),
