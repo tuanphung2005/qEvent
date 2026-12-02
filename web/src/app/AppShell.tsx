@@ -41,7 +41,8 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { type CSSProperties, useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
+import { MobileBottomNav } from "./mobile-bottom-nav";
 import type { NavItem } from "./nav-item";
 import { navItems } from "./navigation";
 
@@ -196,32 +197,14 @@ export function AppShell() {
           </div>
         </div>
 
-        {items.length > 0 ? (
-          <nav
-            aria-label="Điều hướng dưới"
-            className="fixed inset-x-0 bottom-0 z-20 flex bg-card px-2 pb-[env(safe-area-inset-bottom)] shadow-float md:hidden"
-          >
-            {items.slice(0, 5).map((item) => {
-              const Icon = NAV_ICON[item.icon];
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.to === routes.dashboard()}
-                  className={({ isActive }) =>
-                    [
-                      "flex h-16 flex-1 flex-col items-center justify-center gap-1 text-label",
-                      isActive ? "text-primary" : "text-muted-foreground",
-                    ].join(" ")
-                  }
-                >
-                  <Icon className="size-5" aria-hidden="true" />
-                  {item.label}
-                </NavLink>
-              );
-            })}
-          </nav>
-        ) : null}
+        <MobileBottomNav
+          items={items.map((item) => ({
+            to: item.to,
+            label: item.label,
+            icon: NAV_ICON[item.icon],
+            end: item.to === routes.dashboard(),
+          }))}
+        />
       </SidebarInset>
     </SidebarProvider>
   );

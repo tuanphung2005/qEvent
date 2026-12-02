@@ -11,7 +11,7 @@ test("organizer assigns a HOST to an event and removes the assignment", async ({
 
   await page.getByLabel("Chọn tài khoản host").click();
   await page.getByRole("option", { name: /Alex Nguyen/ }).click();
-  await page.getByRole("button", { name: "Phân công" }).click();
+  await page.getByRole("button", { name: "Phân công" }).first().click();
 
   await expect(page.getByText("Alex Nguyen (Host)")).toBeVisible();
   await expect(page.getByText("Bỏ phân công")).toBeVisible();

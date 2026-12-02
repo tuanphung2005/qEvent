@@ -3,6 +3,7 @@ import { useAuth } from "@/features/auth/auth-context";
 import { routes } from "@/lib/routes";
 import { LogOut, Radio, Ticket, UserRound } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router";
+import { MobileBottomNav } from "./mobile-bottom-nav";
 
 const NAV = [
   { to: routes.myTickets(), label: "Vé", icon: Ticket, end: false },
@@ -22,7 +23,10 @@ export function AttendeeShell() {
             <img src="/icon-64.png" alt="" width={28} height={28} className="size-7 rounded-md" />
             <span className="text-sm font-semibold text-foreground">qEvent</span>
           </Link>
-          <nav aria-label="Điều hướng khách tham dự" className="ml-auto flex items-center gap-1">
+          <nav
+            aria-label="Điều hướng khách tham dự"
+            className="ml-auto hidden items-center gap-1 md:flex"
+          >
             {NAV.map((item) => {
               const Icon = item.icon;
               return (
@@ -40,7 +44,7 @@ export function AttendeeShell() {
                   }
                 >
                   <Icon className="size-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">{item.label}</span>
+                  {item.label}
                 </NavLink>
               );
             })}
@@ -57,9 +61,11 @@ export function AttendeeShell() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[760px] px-4 py-5">
+      <main className="mx-auto w-full max-w-[760px] px-4 pt-5 pb-20 md:pb-5">
         <Outlet />
       </main>
+
+      <MobileBottomNav items={NAV} />
     </div>
   );
 }

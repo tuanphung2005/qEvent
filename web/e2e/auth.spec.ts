@@ -39,6 +39,19 @@ test.describe("đăng nhập", () => {
     await expect(page.getByRole("link", { name: "Tổng quan" })).toHaveCount(0);
   });
 
+  test("khách tham dự dùng thanh điều hướng dưới trên mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, "attendee");
+    await page.goto("/my/tickets");
+    await expect(page.getByRole("heading", { name: "Vé của tôi" })).toBeVisible();
+
+    const nav = page.getByRole("navigation", { name: "Điều hướng dưới" });
+    await expect(nav).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Vé" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Live" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Tài khoản" })).toBeVisible();
+  });
+
   test("phiên hết hạn đưa về /login kèm thông báo", async ({ page }) => {
     await page.addInitScript(() => {
       window.sessionStorage.setItem("qevent.token", "token-khong-hop-le");
