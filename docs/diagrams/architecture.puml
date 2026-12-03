@@ -1,0 +1,57 @@
+@startuml qevent-architecture
+!theme plain
+skinparam defaultFontName "Noto Sans"
+skinparam dpi 200
+skinparam shadowing false
+skinparam roundCorner 6
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam ArrowColor #333333
+skinparam ArrowThickness 1.1
+skinparam nodesep 34
+skinparam ranksep 46
+skinparam ComponentBorderColor #777777
+skinparam ComponentBackgroundColor #FFFFFF
+skinparam PackageBorderColor #999999
+skinparam PackageBackgroundColor #F7F7F7
+skinparam PackageFontColor #595959
+
+title Kiến trúc tổng thể qEvent — ba lớp A/B/C
+
+package "A · Lớp trình bày" as A #F2F2F2 {
+  component "Web SPA — React 19 + Vite 6\nConsole vận hành · cổng khách tham dự\nNginx: SPA fallback · CSP · proxy /api · /ws" as web
+  component "Ứng dụng mobile — Expo\nSoát vé tại cổng · hàng đợi ngoại tuyến" as mobile
+}
+
+package "B · Lớp ứng dụng" as B #FAFAFA {
+  component "API Gateway :8000\nĐiểm vào duy nhất · JWT · CORS\nRate limit · circuit breaker 2 s\nProxy WebSocket" as gw #F2F2F2
+  component "Event Service :3001\nSự kiện · phòng · phiên\nLoại vé · giữ chỗ · phân công" as event
+  component "Admission Service :3002\nTài khoản · đơn · vé\nQR động RSA+TOTP · soát vé" as admission
+  component "Engagement Service :3003\nHỏi đáp · bình chọn\nQuiz · bảng xếp hạng · WebSocket" as engagement
+}
+
+package "C · Lớp dữ liệu" as C #F2F2F2 {
+  database "PostgreSQL\nqevent_event" as edb
+  database "PostgreSQL\nqevent_admission" as adb
+  database "PostgreSQL\nqevent_engagement" as gdb
+}
+
+web --> gw : HTTPS / WSS\nmột cổng công khai
+mobile --> gw : REST qua gateway
+gw --> event : /api/events*
+gw --> admission : /api/auth · orders\ntickets · checkins
+gw --> engagement : /api/sessions · polls\nquestions · game · /ws
+event --> edb : chỉ DB của mình
+admission --> adb : chỉ DB của mình
+engagement --> gdb : chỉ DB của mình
+
+legend bottom
+  Nét liền: gọi công khai qua gateway.
+  Gọi nội bộ (x-service-token, timeout ngắn, không lộ cổng ra host):
+  Admission -> Event: POST/DELETE /internal/reservations
+  Engagement -> Event: GET /internal/sessions/:id
+  Engagement -> Admission: GET /internal/tickets/verify-access
+  Khóa ký QR RSA nằm trong volume admission_keys, không commit vào Git.
+endlegend
+
+@enduml

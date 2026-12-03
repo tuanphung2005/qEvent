@@ -1,0 +1,65 @@
+@startuml qevent-state
+!theme plain
+skinparam defaultFontName "Noto Sans"
+skinparam dpi 200
+skinparam shadowing false
+skinparam roundCorner 6
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam ArrowColor #0958D9
+skinparam ArrowThickness 1.2
+skinparam PackageBorderColor #D9D9D9
+skinparam PackageFontColor #595959
+skinparam NoteBackgroundColor #FAFAFA
+skinparam NoteBorderColor #D9D9D9
+
+title Bốn nguồn trạng thái — không có store toàn cục cho dữ liệu nghiệp vụ
+
+package "URL — React Router 7\nNguồn sự thật chia sẻ được" as URL #F0F7FF {
+  component "?eventId=..." as q1
+  component "?status= · ?q= · ?cursor=" as q2
+  component "/engagement/:sessionId/quiz" as q3
+  component "Refresh / back / deep-link" as q4
+}
+
+package "Server state — TanStack Query\nDữ liệu đến từ API" as SERVER #F4FBF4 {
+  component "Query key theo qk.*" as s1
+  component "staleTime 30 s · me 5 phút" as s2
+  component "4xx: không retry · 5xx: 2 lần" as s3
+  component "invalidate theo bảng sự kiện" as s4
+}
+
+package "Phiên — AuthContext\nDanh tính và quyền" as AUTH #FFF9EC {
+  component "token: memory + sessionStorage" as a1
+  component "meQuery: GET /api/auth/me" as a2
+  component "401 -> xoá token, về /login" as a3
+  component "role -> RequireRole / RequireAttendee" as a4
+}
+
+package "Cục bộ — component & realtime\nTrạng thái ngắn hạn của màn hình" as LOCAL #F7F7F7 {
+  component "react-hook-form + Zod" as l1
+  component "useRealtime: backoff, heartbeat" as l2
+  component "fallback polling 5 s" as l3
+  component "history quét 10 lần · gate · deviceId" as l4
+}
+
+URL --> SERVER : query key
+AUTH --> SERVER : Bearer token
+SERVER --> LOCAL : dữ liệu đã chuẩn hoá
+LOCAL --> SERVER : invalidate sau mutation
+LOCAL ..> URL : đổi tab / filter
+
+note bottom of URL
+  Người dùng đổi sự kiện -> URL đổi ?eventId
+  -> query key đổi -> TanStack Query gọi API
+  -> UI render lại; không component nào giữ
+  bản sao eventId.
+end note
+
+note bottom of LOCAL
+  WebSocket chỉ báo “có thay đổi” -> invalidate
+  đúng key -> REST tải lại dữ liệu. Đáp án quiz
+  không bao giờ đi qua WebSocket.
+end note
+
+@enduml

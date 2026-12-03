@@ -1,0 +1,1066 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{fontspec}
+\IfFontExistsTF{Noto Serif}{
+  \setmainfont{Noto Serif}
+  \setsansfont{Noto Serif}
+}{
+  \setmainfont{TeX Gyre Termes}
+  \setsansfont{TeX Gyre Termes}
+}
+\IfFontExistsTF{DejaVu Sans Mono}{
+  \setmonofont[Scale=0.82]{DejaVu Sans Mono}
+}{
+  \setmonofont[Scale=0.82]{Latin Modern Mono}
+}
+
+\usepackage[a4paper,top=1.9cm,bottom=1.9cm,left=2.2cm,right=2.2cm,footskip=0.9cm]{geometry}
+\usepackage{setspace}
+\linespread{1.18}
+\setlength{\parindent}{1.2em}
+\setlength{\parskip}{2pt}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{pdflscape}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{calc}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usepackage{needspace}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{colorlinks=false,pdftitle={qEvent - Báo cáo Lập trình Web nâng cao},pdfauthor={Nhóm qEvent}}
+
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\contentsname}{MỤC LỤC}
+\renewcommand{\refname}{TÀI LIỆU THAM KHẢO}
+\renewcommand{\appendixname}{Phụ lục}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=4pt}
+\counterwithin{figure}{section}
+\counterwithin{table}{section}
+
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.6em}{\MakeUppercase}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{12pt plus 2pt minus 1pt}{5pt}
+\titlespacing*{\subsection}{0pt}{8pt plus 1pt minus 1pt}{3pt}
+
+\pagestyle{plain}
+\fancyhf{}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0pt}
+
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\providecommand{\LTcaptype}{table}
+\renewcommand{\arraystretch}{1.2}
+\setlist[itemize]{leftmargin=1.4em,itemsep=1pt,topsep=2pt}
+\setlist[enumerate]{leftmargin=1.5em,itemsep=1pt,topsep=2pt}
+\setlength{\emergencystretch}{2em}
+\graphicspath{{docs/}{./}}
+\setlength{\LTcapwidth}{\linewidth}
+
+\sloppy
+\begin{document}
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \draw[line width=0.8pt]
+    ([xshift=1.3cm,yshift=-1.3cm]current page.north west)
+    rectangle
+    ([xshift=-1.3cm,yshift=1.3cm]current page.south east);
+\end{tikzpicture}
+
+\begin{center}
+  \vspace*{0.9cm}
+  {\large\bfseries HỌC VIỆN CÔNG NGHỆ BƯU CHÍNH VIỄN THÔNG}\\[0.15cm]
+  {\normalsize Khoa Công nghệ Thông tin}\\[1.4cm]
+
+  {\LARGE\bfseries BÁO CÁO BÀI TẬP LỚN}\\[0.35cm]
+  {\large\bfseries MÔN: LẬP TRÌNH WEB NÂNG CAO}\\[1.2cm]
+
+  {\large\bfseries Đề tài:}\\[0.35cm]
+  {\Large\bfseries qEvent: HỆ THỐNG QUẢN TRỊ SỰ KIỆN\\[0.15cm] VÀ SOÁT VÉ TRÊN NỀN WEB}\\[1.5cm]
+
+  \begin{flushleft}
+    \hspace{1.2cm}
+    \begin{minipage}{0.72\textwidth}
+      \textbf{Giảng viên hướng dẫn:} \dotfill\\[0.25cm]
+      \textbf{Nhóm:} \dotfill\\[0.25cm]
+      \textbf{Mã nhóm:} \dotfill\\[0.25cm]
+      \textbf{Lớp:} \dotfill\\[0.35cm]
+      \textbf{Sinh viên thực hiện:}\\[0.15cm]
+      \begin{tabular}{@{}ll@{}}
+        Phùng Anh Tuấn & MSSV: \dotfill \\
+        Lê Chí Thành & MSSV: \dotfill \\
+        Nguyễn Tài Vũ & MSSV: \dotfill \\
+        Nguyễn Phương Trọng & MSSV: \dotfill \\
+      \end{tabular}
+    \end{minipage}
+  \end{flushleft}
+
+  \vfill
+  {\normalsize Hà Nội, tháng 12 năm 2026}
+\end{center}
+\end{titlepage}
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\clearpage
+\thispagestyle{empty}
+\begin{center}
+  {\large\bfseries BẢNG PHÂN CÔNG CÔNG VIỆC}
+\end{center}
+\vspace{0.35cm}
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{|c|p{0.16\linewidth}|p{0.115\linewidth}|p{0.45\linewidth}|c|}
+\hline
+\textbf{STT} & \textbf{Họ và tên} & \textbf{MSSV} & \textbf{Công việc cụ thể} & \textbf{Đóng góp} \\
+\hline
+\endhead
+1 & \textbf{Phùng Anh Tuấn} & \dotfill & Nền tảng web: khung Vite/React, router, gọi API, cache dữ liệu, giao diện chung, đăng nhập, dashboard, cấu hình, Docker, E2E, tích hợp & \textbf{25\%} \\
+\hline
+2 & \textbf{Lê Chí Thành} & \dotfill & Sự kiện: danh sách, tạo/sửa, phòng, phiên, loại vé, phân công host/staff, lời mời, form và kiểm tra dữ liệu & \textbf{25\%} \\
+\hline
+3 & \textbf{Nguyễn Tài Vũ} & \dotfill & Vé và soát vé: đơn hàng, danh sách vé, chi tiết vé, QR, quét mã, lịch sử check-in, trang đồng bộ & \textbf{25\%} \\
+\hline
+4 & \textbf{Nguyễn Phương Trọng} & \dotfill & Tương tác: hỏi đáp, bình chọn, quiz, bảng xếp hạng, kết nối thời gian thực, màn trình chiếu & \textbf{25\%} \\
+\hline
+\end{longtable}
+\endgroup
+\begin{center}
+  \small Bảng phân công công việc của các thành viên.\\
+  \small MSSV và lớp cần điền trước khi nộp.
+\end{center}
+\clearpage
+\pagenumbering{arabic}
+\section{Giới thiệu đề tài}\label{giux1edbi-thiux1ec7u-ux111ux1ec1-tuxe0i}
+
+\subsection{Bối cảnh và mục tiêu}\label{bux1ed1i-cux1ea3nh-vuxe0-mux1ee5c-tiuxeau}
+
+Một sự kiện vài trăm đến vài nghìn người vận hành quanh bốn việc lặp lại mỗi mùa: bán hoặc phát vé, kiểm soát người vào cổng, giữ liên lạc với người đã vào, và chạy các hoạt động trên sân khấu. Khi bốn việc này nằm ở bốn công cụ khác nhau, ban tổ chức phải đối chiếu tay giữa danh sách vé, danh sách khách và danh sách câu hỏi. Cổng soát vé chậm vào giờ cao điểm, vé QR tĩnh bị chụp màn hình gửi cho người khác, mạng tại hội trường chập chờn, còn câu hỏi và bình chọn thì nằm rải rác ở vài liên kết rời.
+
+qEvent gom bốn việc đó vào một hệ thống web. Ban tổ chức tạo sự kiện, phòng, phiên và loại vé với sức chứa xác định. Người tham dự đăng ký tài khoản, nhận vé điện tử và mở QR ngay trên điện thoại. Nhân viên soát vé quét mã tại cổng; hệ thống kiểm tra chữ ký, thời hạn và mã đổi theo chu kỳ 30 giây trước khi đánh dấu vé đã vào. Trong phiên đang diễn ra, người đã check-in có thể gửi câu hỏi, bình chọn và chơi quiz; người dẫn phiên điều khiển các nội dung đó trên màn hình lớn.
+
+Báo cáo tập trung vào phần web: console cho ban tổ chức và nhân viên, cổng riêng cho người tham dự, màn trình chiếu, cùng API Gateway và ba service phía sau. Ứng dụng mobile Expo dùng chung hợp đồng API nhưng không nằm trong phạm vi mô tả.
+
+\subsection{Vai trò người dùng}\label{vai-truxf2-ngux1b0ux1eddi-duxf9ng}
+
+Hệ thống có bốn vai trò toàn cục. Mỗi tài khoản giữ đúng một vai trò, và vai trò không do người dùng tự chọn khi đăng ký: biểu mẫu đăng ký công khai luôn tạo \texttt{ATTENDEE}, còn tài khoản \texttt{HOST} và \texttt{STAFF} do ban tổ chức tạo trong mục Đội ngũ.
+
+{\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1833}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4667}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3500}}@{}}
+\caption{Các vai trò trong hệ thống}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Vai trò
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Việc chính trên web
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Phạm vi
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Vai trò
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Việc chính trên web
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Phạm vi
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Attendee} (khách tham dự) & Xem vé của mình, mở QR, nhận lời mời, vào phiên live để hỏi đáp, bình chọn và chơi quiz & Chỉ dữ liệu của chính tài khoản; phần tương tác yêu cầu vé đã check-in \\
+\textbf{Staff} (nhân viên soát vé) & Quét QR, xem lượt soát, theo dõi thống kê theo cổng, kiểm duyệt nội dung phiên & Chỉ sự kiện có bản ghi trong \texttt{EventStaff} \\
+\textbf{Host} (người dẫn phiên) & Điều khiển hỏi đáp, bình chọn, quiz và mở màn trình chiếu của phiên & Chỉ sự kiện có bản ghi trong \texttt{EventHost} \\
+\textbf{Organizer} (ban tổ chức) & Tạo sự kiện, phòng, phiên, loại vé; tạo tài khoản đội ngũ; phân công host/staff; quản lý lời mời, đơn, vé và xem số liệu & Toàn bộ hệ thống \\
+\end{longtable}}
+
+Khác biệt nằm ở \texttt{HOST}. Người dẫn phiên không được đọc đơn hàng, sửa sức chứa hay quản lý tài khoản. Khi mở một sự kiện không được phân công, service trả \texttt{403\ EVENT\_FORBIDDEN}; giao diện cũng ẩn sự kiện đó khỏi danh sách. \texttt{STAFF} chỉ thấy sự kiện được phân công, \texttt{ORGANIZER} thao tác toàn bộ, còn \texttt{ATTENDEE} bị chặn khỏi console bằng một shell riêng.
+
+\subsection{Danh sách chức năng}\label{danh-suxe1ch-chux1ee9c-nux103ng}
+
+Bảng dưới đây liệt kê các nhóm chức năng đã hoàn thành và có kiểm thử. Cột trạng thái chỉ ghi ``Có'' khi luồng chạy được trên bản dựng Docker Compose với dữ liệu seed.
+
+{\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.4833}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2167}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1667}}@{}}
+\caption{Các nhóm chức năng đã hoàn thành}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Nhóm
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Chức năng
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Vai trò
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Trạng thái
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Nhóm
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Chức năng
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Vai trò
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Trạng thái
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Tài khoản & Đăng ký, đăng nhập, đăng xuất; JWT 24 giờ; điều hướng theo vai trò & Khách, cả bốn vai trò & Có \\
+Sự kiện & Danh sách, tạo, sửa; phòng, phiên, loại vé; bật/tắt phiên đang live; chặn giảm sức chứa dưới mức đã giữ & Organizer, Staff (đọc) & Có \\
+Đội ngũ & Tạo tài khoản \texttt{HOST}/\texttt{STAFF}; gán và bỏ gán theo sự kiện & Organizer & Có \\
+Lời mời & Tạo, xem, thu hồi link mời; giới hạn lượt dùng và ngày hết hạn; xem trước và nhận vé & Organizer tạo; khách nhận & Có \\
+Đơn và vé & Danh sách đơn theo sự kiện, lọc trạng thái, phân trang cursor; chi tiết đơn; danh sách và chi tiết vé & Staff, Organizer & Có \\
+QR động & Mở QR theo yêu cầu, hiển thị đếm ngược, mã đổi mỗi 30 giây & Attendee, Staff, Organizer & Có \\
+Soát vé & Quét camera hoặc dán mã; chống quét trùng; tiếng bíp và rung; lịch sử 10 lượt; thống kê theo cổng & Staff, Organizer & Có \\
+Tương tác & Hỏi đáp có upvote và kiểm duyệt; bình chọn mở/đóng; quiz theo trạng thái; bảng xếp hạng & Attendee đã check-in; Host, Staff, Organizer & Có \\
+Trình chiếu & Năm loại slide; phím tắt; đổi nền, cỡ chữ, màu nhấn; bật/tắt logo; toàn màn hình & Host, Organizer & Có \\
+Cổng attendee & Vé của tôi, QR, nhập mã mời, phiên đang live, hỏi đáp, bình chọn, quiz & Attendee & Có \\
+Tổng quan & Số vé, lượt soát, tỷ lệ vào cổng, thống kê phiên, biểu đồ theo thời gian & Staff, Organizer & Có \\
+Chưa làm & Hàng đợi soát vé ngoại tuyến trên web, thanh toán thật, email và thông báo đẩy, nhiều ban tổ chức trên một lần triển khai & Không áp dụng & Không \\
+\end{longtable}}
+
+\subsection{Các luồng nghiệp vụ chính}\label{cuxe1c-luux1ed3ng-nghiux1ec7p-vux1ee5-chuxednh}
+
+\textbf{Chuẩn bị sự kiện.} Organizer đăng nhập, mở \texttt{Sự\ kiện} rồi tạo sự kiện mới với tên, địa điểm, thời gian bắt đầu, thời gian kết thúc và sức chứa. Form kiểm tra ngay tại chỗ: giờ kết thúc phải sau giờ bắt đầu, sức chứa không được nhỏ hơn số chỗ đã giữ. Sau khi lưu, trang chi tiết sự kiện chia thành các tab Phòng, Phiên, Loại vé, Người dẫn và Lời mời. Mỗi phòng có tên và sức chứa riêng; mỗi phiên có diễn giả, khung giờ và công tắc ``đang diễn ra''; mỗi loại vé có giá và hạn mức. Organizer tạo tài khoản cho nhân viên ở trang Đội ngũ, rồi quay lại tab Người dẫn để gán từng người vào sự kiện. Cuối cùng, tab Lời mời phát ra một liên kết có mã ngẫu nhiên; mã chỉ hiện một lần, được lưu dưới dạng băm và có thể thu hồi.
+
+\textbf{Cấp vé.} Khách mở liên kết mời, xem trước tên sự kiện, địa điểm, loại vé và số lượt còn lại. Nếu chưa đăng nhập, trang mời yêu cầu đăng nhập rồi quay lại đúng mã đó. Sau khi nhận, Admission kiểm tra mã còn hiệu lực, còn lượt, chưa bị thu hồi và tài khoản chưa nhận lần nào, rồi tạo một vé \texttt{PAID} gắn với người dùng. Với luồng đặt vé qua API, client gửi \texttt{POST\ /api/orders} kèm \texttt{Idempotency-Key}; Admission tạo đơn \texttt{PENDING}, gọi Event giữ chỗ, và chỉ cấp vé khi Event xác nhận còn đủ chỗ. Đơn có thể dừng ở \texttt{CONFIRMED}, \texttt{FAILED} hoặc \texttt{PENDING\_RECONCILIATION}; trạng thái cuối cùng hiện trên trang chi tiết đơn.
+
+\textbf{Soát vé tại cổng.} Attendee mở chi tiết vé và bấm ``Hiện mã QR''. Mã chỉ được tạo khi bấm, và hộp thoại tự đóng khi đồng hồ về 0. Nhân viên chọn cổng, bật camera hoặc dán nội dung mã, rồi gửi lên \texttt{POST\ /api/checkins}. Admission kiểm tra chữ ký RSA, tuổi token, mã TOTP và trạng thái đơn, sau đó chuyển vé từ \texttt{PAID} sang \texttt{CHECKED\_IN} bằng một câu \texttt{UPDATE} có điều kiện. Lượt quét thắng ghi thêm một dòng \texttt{CheckinLog}; lượt đến sau nhận \texttt{409\ ALREADY\_CHECKED\_IN} kèm tên khách và giờ soát trước đó. Màn hình kết quả chiếm toàn bộ cửa sổ, đổi màu theo kết quả và phát tiếng bíp để nhân viên không phải đọc chữ.
+
+\textbf{Tương tác trong phiên.} Người đã check-in mở ``Đang diễn ra'', chọn phiên có nhãn live rồi vào một trong ba tab Hỏi đáp, Bình chọn, Quiz. Mỗi thao tác gửi lên Engagement; service này không đọc database của Admission mà gọi endpoint nội bộ để xác nhận vé đã vào cổng, đồng thời hỏi Event xem phiên còn live không. Đúng cả hai điều kiện thì câu hỏi, phiếu bầu hoặc câu trả lời mới được ghi. Host và Organizer điều khiển cùng dữ liệu đó trên \texttt{/present/:sessionId}: chuyển slide, mở/đóng bình chọn, bắt đầu câu hỏi, công bố đáp án và xem bảng xếp hạng. Khi WebSocket mất kết nối quá 30 giây, các màn hình tự chuyển sang hỏi lại dữ liệu mỗi 5 giây thay vì đứng im.
+
+
+\section{Kiến trúc hệ thống}\label{kiux1ebfn-truxfac-hux1ec7-thux1ed1ng}
+
+\subsection{Mô hình tổng thể}\label{muxf4-huxecnh-tux1ed5ng-thux1ec3}
+
+Hệ thống tách thành ba lớp. Lớp giao diện là ứng dụng React 19 dựng bằng Vite 6, chạy sau Nginx. Nginx trả file tĩnh, đưa mọi đường dẫn con về \texttt{index.html}, và chuyển \texttt{/api}, \texttt{/ws} xuống gateway. Lớp xử lý gồm một API Gateway và ba service nghiệp vụ chạy trên Bun với ElysiaJS. Lớp dữ liệu gồm ba database PostgreSQL riêng, mỗi service sở hữu một database, cộng thêm volume chứa cặp khóa RSA của Admission.
+
+\clearpage
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth,height=0.82\textheight,keepaspectratio]{evidence/diagrams/plantuml/qevent-architecture.png}
+\caption{Kiến trúc tổng thể qEvent}
+\end{figure}
+
+Trình duyệt chỉ biết một địa chỉ công khai. Gateway định tuyến theo tiền tố đường dẫn, xác thực JWT và chuyển tiếp request; các service không publish cổng ra host. Mỗi service chỉ đọc ghi database của mình. Các cột như \texttt{eventId}, \texttt{userId}, \texttt{sessionId}, \texttt{ticketId} ở service khác là mã tham chiếu dạng chuỗi, không phải khóa ngoại. Khi cần dữ liệu của service khác, service gọi HTTP nội bộ kèm \texttt{x-service-token}, với thời gian chờ ngắn hơn ngân sách 2 giây của gateway.
+
+Cách chia này đi theo ranh giới nghiệp vụ. Sức chứa và giữ chỗ nằm cạnh nhau trong Event, nên một giao dịch có thể kiểm tra \texttt{maxCapacity}, \texttt{reservedCount} và \texttt{quota} của loại vé trước khi ghi. Vé và lượt soát nằm cạnh nhau trong Admission, nên chống soát trùng chỉ cần một cập nhật có điều kiện trong cùng database. Engagement tách riêng để một phiên hỏi đáp đông người không làm chậm cổng soát vé; khi Engagement chết, luồng vé và check-in vẫn chạy bình thường.
+
+Toàn hệ thống chạy bằng \texttt{docker\ compose\ up\ -d\ -\/-build}. Web ở cổng 8080, gateway ở 8000, ba service ở 3001, 3002 và 3003; ba database chỉ mở trên \texttt{127.0.0.1} ở cổng 5433, 5434 và 5435. Mỗi service có \texttt{GET\ /health}; gateway có \texttt{/health} tổng hợp trạng thái downstream và circuit breaker. Dữ liệu và khóa RSA nằm trong volume riêng, nên khởi động lại container không làm mất vé đã cấp.
+
+\subsection{Kiến trúc backend}\label{kiux1ebfn-truxfac-backend}
+
+Mỗi service giữ một cấu trúc giống nhau. \texttt{app.ts} lắp các nhóm route và plugin xác thực; \texttt{modules/*.routes.ts} khai báo đường dẫn, kiểu dữ liệu đầu vào bằng TypeBox và mã trạng thái; \texttt{services/*.service.ts} xử lý nghiệp vụ và giao dịch; \texttt{lib/*-client.ts} bọc các lời gọi sang service khác; \texttt{prisma/schema.prisma} mô tả dữ liệu. Kết quả nghiệp vụ trả về object \texttt{\{\ status,\ body\ \}}, còn lỗi hạ tầng được ném thành \texttt{InfraError} để tầng route phân biệt \texttt{503}/\texttt{504} với lỗi nghiệp vụ \texttt{4xx}. Cách tách này giữ cho route mỏng và cho phép test service bằng Prisma thật hoặc Prisma giả.
+
+Gateway là chốt duy nhất ở biên. Nó xóa \texttt{x-user-id} và \texttt{x-user-role} do client tự gửi, xác thực Bearer token rồi gắn lại hai header từ claims. Request được gắn \texttt{x-request-id} để đối chiếu log. Bảng định tuyến như sau:
+
+{\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3770}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1639}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4590}}@{}}
+\caption{Bảng định tuyến của API Gateway}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Tiền tố
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Service
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Ví dụ
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Tiền tố
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Service
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Ví dụ
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{/api/events*} & Event & danh sách, tạo sửa, phòng, phiên, loại vé, host \\
+\texttt{/api/auth*}, \texttt{/api/users*} & Admission & đăng ký, đăng nhập, tài khoản \\
+\texttt{/api/orders*}, \texttt{/api/tickets*}, \texttt{/api/checkins*}, \texttt{/api/invites*} & Admission & đơn, vé, QR, soát vé, lời mời \\
+\texttt{/api/sessions*}, \texttt{/api/polls*}, \texttt{/api/questions*}, \texttt{/api/game*} & Engagement & hỏi đáp, bình chọn, quiz, thống kê phiên \\
+\texttt{/ws/qa}, \texttt{/ws/game} & Engagement & kênh thời gian thực \\
+\end{longtable}}
+
+Mỗi service có một OpenAPI 3 mô tả hợp đồng. Web sinh client TypeScript từ các file này bằng \texttt{openapi-typescript}; đổi tên trường ở service sẽ làm \texttt{tsc} báo lỗi ngay ở trang sử dụng. Lệnh \texttt{bun\ run\ contracts} sinh lại client cho cả web và mobile; \texttt{bun\ run\ contracts:check} chạy lại rồi kiểm tra \texttt{git\ diff} để phát hiện hợp đồng bị lệch mà không ai cập nhật.
+
+Đăng nhập sai bị giới hạn 10 lần trong 5 phút cho mỗi IP, đăng ký bị giới hạn 20 lượt trong một phút. Mỗi service có một circuit breaker riêng: timeout 2 giây, mở khi 50\% lỗi trong cửa sổ 30 giây và có ít nhất 5 request, chờ 10 giây trước khi thử lại. Lời gọi nội bộ có timeout 1 giây và không thử lại, để lỗi được trả về dưới dạng \texttt{503} hoặc \texttt{504} trước khi gateway hết kiên nhẫn.
+
+\subsection{Cấu trúc thư mục}\label{cux1ea5u-truxfac-thux1b0-mux1ee5c}
+
+{\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.3000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7000}}@{}}
+\caption{Cấu trúc thư mục chính}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Thư mục
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Nội dung
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Thư mục
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Nội dung
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{gateway/} & ElysiaJS gateway: JWT, CORS, giới hạn tần suất, circuit breaker, proxy HTTP và WebSocket \\
+\texttt{services/event-service/} & Sự kiện, phòng, phiên, loại vé, giữ chỗ, phân công host/staff \\
+\texttt{services/admission-service/} & Tài khoản, đơn, vé, QR động, soát vé, lời mời \\
+\texttt{services/engagement-service/} & Hỏi đáp, bình chọn, quiz, thống kê phiên, WebSocket \\
+\texttt{web/src/app/} & Router, AppShell, AttendeeShell, provider, guard theo vai trò \\
+\texttt{web/src/features/} & 12 nhóm màn hình: auth, attendee, checkin, dashboard, engagement, events, invites, orders, present, settings, team, tickets \\
+\texttt{web/src/lib/} & Client API, cache key, định dạng ngày và tiền, đường dẫn, realtime \\
+\texttt{web/src/components/ui/} & Thành phần shadcn/Radix dùng chung \\
+\texttt{web/e2e/}, \texttt{web/test/} & 15 file Playwright; MSW fixture cho unit test \\
+\texttt{docs/} & Sơ đồ PlantUML, ảnh chụp, số liệu đo và kịch bản lỗi \\
+\end{longtable}}
+
+Mỗi nhóm màn hình có cùng cấu trúc: \texttt{routes.tsx} khai báo đường dẫn và mục menu, \texttt{pages/} chứa màn hình, \texttt{api.ts} chứa hook TanStack Query, \texttt{types.ts} mô tả dữ liệu, \texttt{\_\_tests\_\_/} chứa test component. \texttt{web/src/app/router.tsx} dùng \texttt{import.meta.glob("../features/*/routes.tsx")} để gom toàn bộ route; thêm màn hình mới chỉ cần thêm file trong thư mục feature, không sửa AppShell hay router. Cấu trúc đó giữ cho bốn thành viên làm việc song song mà ít chạm vào cùng một file.
+
+\subsection{Cơ sở dữ liệu}\label{cux1a1-sux1edf-dux1eef-liux1ec7u}
+
+Ba database chứa 22 bảng. \texttt{qevent\_event} có 7 bảng: \texttt{Event}, \texttt{Room}, \texttt{Session}, \texttt{TicketType}, \texttt{Reservation}, \texttt{EventHost}, \texttt{EventStaff}. \texttt{qevent\_admission} có 7 bảng: \texttt{User}, \texttt{Order}, \texttt{IdempotencyLog}, \texttt{Ticket}, \texttt{CheckinLog}, \texttt{EventInvite}, \texttt{InviteRedemption}. \texttt{qevent\_engagement} có 8 bảng: \texttt{QAQuestion}, \texttt{QAVote}, \texttt{Poll}, \texttt{PollOption}, \texttt{PollVote}, \texttt{QuizGame}, \texttt{QuizQuestion}, \texttt{QuizAnswer}.
+
+\clearpage
+\begin{landscape}
+\thispagestyle{empty}
+\begin{figure}[H]
+\centering
+\includegraphics[width=25cm,height=11cm,keepaspectratio]{evidence/diagrams/plantuml/qevent-database.png}
+\caption{Sơ đồ cơ sở dữ liệu ba database}
+\end{figure}
+\vspace{0.15cm}
+\begin{center}\small Trang \thepage\end{center}
+\end{landscape}
+
+
+Mô hình dữ liệu xoay quanh ba cặp quan hệ. Ở Event, \texttt{Event} có nhiều \texttt{Room}, \texttt{Session}, \texttt{TicketType}; mỗi \texttt{TicketType} có \texttt{quota} và \texttt{soldCount}, còn \texttt{Event} có \texttt{maxCapacity} và \texttt{reservedCount}. Ở Admission, \texttt{Order} sinh ra một hoặc nhiều \texttt{Ticket}, mỗi \texttt{Ticket} có \texttt{qrSecret} riêng và nhiều \texttt{CheckinLog}. Ở Engagement, \texttt{Poll} có nhiều \texttt{PollOption}, mỗi lựa chọn có nhiều \texttt{PollVote}; \texttt{QuizGame} có nhiều \texttt{QuizQuestion}, mỗi câu có nhiều \texttt{QuizAnswer}. Các bảng nối như \texttt{QAVote}, \texttt{PollVote}, \texttt{QuizAnswer} đều có ràng buộc duy nhất theo cặp người dùng và đối tượng, nên một người không thể bầu hai lần cho cùng một lựa chọn hoặc trả lời hai lần cho cùng một câu.
+
+Mô hình dữ liệu dựa vào cập nhật có điều kiện và ràng buộc duy nhất:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Sức chứa được giữ bằng cập nhật có điều kiện.} Câu lệnh tăng \texttt{reservedCount} chỉ chạy khi \texttt{reservedCount\ +\ quantity\ \textless{}=\ maxCapacity}; nếu cập nhật 0 dòng, giao dịch dừng và trả \texttt{409\ SOLD\_OUT}. Cập nhật có điều kiện tránh việc đọc rồi ghi kiểu ``kiểm tra còn chỗ'' ở tầng ứng dụng, vốn có thể oversell khi hai người đặt cùng lúc.
+\item
+  \textbf{Vé chuyển trạng thái bằng cập nhật có điều kiện.} \texttt{UPDATE\ Ticket\ SET\ status\ =\ \textquotesingle{}CHECKED\_IN\textquotesingle{}\ WHERE\ id\ =\ ?\ AND\ status\ =\ \textquotesingle{}PAID\textquotesingle{}} là cổng chống soát trùng. Hai cổng cùng quét một vé thì chỉ một câu lệnh trả về một dòng; cổng còn lại đọc trạng thái hiện tại và trả \texttt{409}.
+\item
+  \textbf{Khóa nghiệp vụ nằm ở database.} \texttt{IdempotencyLog} có khóa duy nhất \texttt{(userId,\ key)}, \texttt{Reservation.operationId} là duy nhất, \texttt{CheckinLog.scanKey} là duy nhất. Những ràng buộc này vẫn đúng khi có hai request đến cùng lúc, kể cả khi tầng ứng dụng đọc trước đó chưa thấy bản ghi.
+\end{itemize}
+
+Mã mời không lưu dạng thô. \texttt{EventInvite.codeHash} giữ băm của mã, còn mã gốc chỉ trả về một lần lúc tạo. Link mời có \texttt{maxUses}, \texttt{expiresAt} và \texttt{revokedAt}; mỗi tài khoản chỉ nhận được một vé từ một lời mời nhờ ràng buộc \texttt{(inviteId,\ userId)}. Vì thế, lộ link trong một nhóm chat không đồng nghĩa với việc người ngoài nhận được vé nếu ban tổ chức đã giới hạn lượt hoặc thu hồi.
+
+\subsection{Luồng xử lý yêu cầu và quy ước API}\label{luux1ed3ng-xux1eed-luxfd-yuxeau-cux1ea7u-vuxe0-quy-ux1b0ux1edbc-api}
+
+Một request từ trình duyệt đi qua Nginx, tới gateway, rồi tới service đích. Gateway kiểm tra giới hạn tần suất cho đăng nhập và đăng ký, xác thực JWT, gắn danh tính rồi chuyển tiếp. Service kiểm tra quyền ở từng route, xác thực dữ liệu vào bằng TypeBox, gọi service nghiệp vụ, đọc ghi PostgreSQL và trả JSON. Nếu service không phản hồi trong 2 giây, gateway trả \texttt{504\ GATEWAY\_TIMEOUT}; nếu breaker đang mở, gateway trả \texttt{503\ SERVICE\_UNAVAILABLE} kèm \texttt{circuitState}. Giao diện dùng mã lỗi để chọn câu tiếng Việt trong \texttt{web/src/lib/api/errors.ts}, không hiển thị chuỗi kỹ thuật của server.
+
+Các quy ước chính:
+
+\begin{itemize}
+\tightlist
+\item
+  Danh sách trả mảng theo tên tài nguyên (\texttt{\{\ orders,\ nextCursor\ \}}, \texttt{\{\ tickets,\ nextCursor\ \}}, \texttt{\{\ checkins,\ nextCursor\ \}}) và phân trang theo cursor. Trang Đơn hàng giữ bộ lọc trong URL, nên tải lại hoặc gửi link vẫn mở đúng danh sách.
+\item
+  Thời gian trả theo ISO 8601; giao diện định dạng theo múi giờ trình duyệt.
+\item
+  \texttt{PATCH} chỉ cập nhật trường được gửi; trường vắng mặt giữ nguyên.
+\item
+  Lỗi có dạng \texttt{\{\ code,\ message\ \}}. Mã \texttt{SOLD\_OUT}, \texttt{IDEMPOTENCY\_CONFLICT}, \texttt{ALREADY\_CHECKED\_IN}, \texttt{ORDER\_NOT\_CONFIRMED}, \texttt{INVALID\_QR\_TOKEN}, \texttt{NOT\_CHECKED\_IN}, \texttt{SESSION\_NOT\_LIVE} là lỗi nghiệp vụ; \texttt{SERVICE\_UNAVAILABLE} và \texttt{GATEWAY\_TIMEOUT} là lỗi hạ tầng.
+\item
+  Với đơn hàng, \texttt{201} là đã cấp vé, \texttt{202} kèm \texttt{Location} là đơn đã nhận nhưng chưa xác định kết quả, \texttt{409} là xung đột nghiệp vụ. Giao diện không coi \texttt{202} là thất bại và không coi danh sách rỗng là ``chưa có dữ liệu'' khi request lỗi.
+\item
+  WebSocket chỉ dùng để đẩy trạng thái. Đáp án quiz bắt buộc đi qua \texttt{POST\ /api/game/:gameId/answer} để service xác thực danh tính và tính điểm; không nhận đáp án qua socket.
+\end{itemize}
+
+Kênh WebSocket mở tại \texttt{/ws/qa} và \texttt{/ws/game}. Token nằm trong query string, không được ghi log. Gateway xác thực token trước khi mở kết nối tới Engagement; nếu sai, socket đóng với mã \texttt{4401}. Client gửi \texttt{JOIN\_SESSION} hoặc \texttt{JOIN\_GAME}, sau đó giữ nhịp bằng \texttt{PING} mỗi 25 giây. Khi socket đóng, client thử lại theo cấp số nhân 1, 2, 4, 8, 16 rồi 30 giây, có thêm nhiễu ngẫu nhiên; sau 30 giây không kết nối được, màn hình chuyển sang polling 5 giây. Đây là lý do trang hỏi đáp vẫn cập nhật khi mạng hội trường yếu, dù chậm hơn.
+
+
+\section{Phân quyền và các lớp bảo vệ}\label{phuxe2n-quyux1ec1n-vuxe0-cuxe1c-lux1edbp-bux1ea3o-vux1ec7}
+
+\subsection{Ma trận phân quyền}\label{ma-trux1eadn-phuxe2n-quyux1ec1n}
+
+Ký hiệu ``Của mình'' nghĩa là service lấy danh tính từ JWT và thêm điều kiện chủ sở hữu vào truy vấn; client không gửi mã người dùng để chọn dữ liệu. ``Theo sự kiện'' nghĩa là chỉ áp dụng cho sự kiện có bản ghi phân công.
+
+{\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2762}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1429}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1810}}@{}}
+\caption{Ma trận phân quyền theo vai trò}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Chức năng
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Attendee
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Staff
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Host
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Organizer
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Chức năng
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Attendee
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Staff
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Host
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Organizer
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Đăng nhập, xem tài khoản & Có & Có & Có & Có \\
+Đăng ký tài khoản & Có & Không & Không & Không \\
+Xem sự kiện, phòng, phiên & Có & Theo sự kiện & Theo sự kiện & Có \\
+Tạo, sửa sự kiện, phòng, phiên, loại vé & Không & Không & Không & Có \\
+Tạo tài khoản Host/Staff, phân công & Không & Không & Không & Có \\
+Xem đơn, vé toàn bộ & Không & Có & Không & Có \\
+Xem vé của mình và QR & Có & Có & Có & Có \\
+Soát vé & Không & Theo sự kiện & Không & Có \\
+Xem lịch sử và thống kê soát vé & Không & Theo sự kiện & Không & Có \\
+Hỏi đáp, bình chọn, quiz & Có, đã check-in & Có & Có & Có \\
+Kiểm duyệt hỏi đáp, điều khiển phiên & Không & Có & Theo sự kiện & Có \\
+Màn trình chiếu & Không & Có & Theo sự kiện & Có \\
+Tổng quan vận hành & Không & Có & Không & Có \\
+Cổng attendee & Có & Không & Không & Không \\
+\end{longtable}}
+
+Giao diện chỉ ẩn nút và chặn route; quyền thật nằm ở service. Một \texttt{STAFF} gọi thẳng \texttt{POST\ /api/events} vẫn nhận \texttt{403}, và một \texttt{HOST} gọi sang sự kiện không được phân công cũng nhận \texttt{403}. Với vé của người khác, service trả \texttt{403\ FORBIDDEN}; danh sách ``vé của tôi'' lấy \texttt{userId} từ JWT nên không cần client gửi mã người dùng.
+
+\subsection{Các lớp bảo vệ đã cài đặt}\label{cuxe1c-lux1edbp-bux1ea3o-vux1ec7-ux111uxe3-cuxe0i-ux111ux1eb7t}
+
+{\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.6000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2667}}@{}}
+\caption{Các lớp bảo vệ từ hạ tầng đến giao diện}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Lớp
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Biện pháp
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Vị trí
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Lớp
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Biện pháp
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Vị trí
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Hạ tầng & Chỉ web và gateway publish cổng; service và database nằm trong mạng Docker; Nginx đặt CSP, \texttt{X-Content-Type-Options}, \texttt{Referrer-Policy}, \texttt{Permissions-Policy} & \texttt{docker-compose.yml}, \texttt{web/nginx.conf} \\
+Gateway & Xác thực JWT; xóa header danh tính do client gửi; giới hạn đăng nhập sai; circuit breaker theo service; kiểm tra token trước khi mở WebSocket & \texttt{gateway/src/} \\
+Phiên & JWT 24 giờ, đủ một ca sự kiện; token giữ trong bộ nhớ và \texttt{sessionStorage}; đóng tab là hết phiên; không đặt bí mật trong biến \texttt{VITE\_*} & \texttt{api/token.ts} \\
+Phân quyền & Kiểm tra vai trò ở từng route; Host giới hạn theo \texttt{EventHost}; Staff được kiểm tra phân công khi soát vé & \texttt{lib/auth.ts}, \texttt{host-access.ts} \\
+Nội bộ & Gọi service khác phải có \texttt{x-service-token}; endpoint nội bộ không đi qua gateway & \texttt{lib/*-client.ts} \\
+Dữ liệu & Mỗi service một database; mật khẩu băm bcrypt; không trả \texttt{passwordHash}; mã mời lưu dạng băm & \texttt{prisma/schema.prisma} \\
+Vé & QR ký RSA-SHA256; mã TOTP 6 số đổi mỗi 30 giây; chấp nhận bước hiện tại và bước trước; token quá 30 giây bị từ chối & \texttt{lib/qr.ts} \\
+Chống trùng & Cập nhật \texttt{PAID\ -\textgreater{}\ CHECKED\_IN} có điều kiện trong giao dịch; \texttt{scanKey} duy nhất cho mỗi lượt & \texttt{checkin.service.ts} \\
+Giao diện & \texttt{RequireRole} và \texttt{RequireAttendee} chặn sai vai trò; gặp 401 xóa phiên, gặp 403 giữ phiên; token hết hạn hiện thông báo một lần & \texttt{app/RequireRole.tsx} \\
+Đầu vào & TypeBox kiểm tra tham số và body ở service; Zod và react-hook-form kiểm tra form; lỗi 422 hiện đúng ô & \texttt{*.routes.ts}, \texttt{pages/} \\
+\end{longtable}}
+
+Ẩn nút không phải là phân quyền: \texttt{GET\ /api/tickets/my} lấy \texttt{userId} từ JWT, nên sửa request không mở được vé của người khác. Lỗi hạ tầng cũng không được biến thành lỗi nghiệp vụ. Khi Event không trả lời, thao tác soát vé trả \texttt{503\ EVENT\_ACCESS\_UNAVAILABLE} chứ không trả \texttt{403}; nhân viên biết là ``chưa kiểm tra được'', không phải ``vé sai''. Quy tắc này lặp lại ở Engagement: nếu Admission chết, người dùng nhận \texttt{503}/\texttt{504} chứ không bị báo nhầm là chưa check-in.
+
+\subsection{Xử lý truy cập đồng thời}\label{xux1eed-luxfd-truy-cux1eadp-ux111ux1ed3ng-thux1eddi}
+
+Sự kiện thật luôn có nhiều người bấm cùng lúc. Hai cổng có thể quét cùng một vé, một người bấm ``Đặt vé'' hai lần vì mạng chậm, hai tab cùng làm mới token, hoặc host bấm ``Bắt đầu'' trong khi người khác cũng đang mở màn trình chiếu. Hệ thống đặt biện pháp tại đúng điểm có thể sinh ra dữ liệu sai, thay vì khóa toàn bộ ứng dụng.
+
+{\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2833}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4667}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2500}}@{}}
+\caption{Các tình huống truy cập đồng thời và cách xử lý}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Tình huống
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Biện pháp
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Kết quả
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Tình huống
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Biện pháp
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Kết quả
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Hai cổng quét cùng một vé & \texttt{UPDATE\ ...\ WHERE\ status\ =\ \textquotesingle{}PAID\textquotesingle{}} trong transaction; \texttt{scanKey} duy nhất & Một lượt \texttt{201}, lượt còn lại \texttt{409\ ALREADY\_CHECKED\_IN} kèm giờ soát trước \\
+Bấm đặt vé hai lần & \texttt{Idempotency-Key} + fingerprint SHA-256 của payload; khóa duy nhất \texttt{(userId,\ key)} & Cùng payload trả lại kết quả cũ; payload khác trả \texttt{409\ IDEMPOTENCY\_CONFLICT} \\
+Retry sau timeout giữ chỗ & Đơn sang \texttt{PENDING\_RECONCILIATION}; reconciler chạy mỗi 5 giây, giành lease 30 giây bằng \texttt{updateMany} & Đơn được xử lý đúng một lần, không giữ chỗ hai lần \\
+Hai worker cùng đối soát & Lease \texttt{leaseUntil} + \texttt{attempts} là khóa tương hỗ ở database & Chỉ một worker nhận được dòng; worker kia bỏ qua \\
+Host bấm bắt đầu quiz hai lần & Cập nhật trạng thái game có điều kiện \texttt{WAITING\ -\textgreater{}\ QUESTION\_ACTIVE} & Request thứ hai nhận \texttt{409\ INVALID\_GAME\_STATE} \\
+Một người upvote hai lần & Ràng buộc \texttt{(questionId,\ userId)}; thao tác là toggle & Lần hai bỏ phiếu, không tăng điểm \\
+Một người trả lời quiz hai lần & Ràng buộc \texttt{(questionId,\ userId)}; server tự tính thời gian từ \texttt{questionStartedAt} & Chỉ câu trả lời đầu được ghi; điểm do server tính \\
+WebSocket rớt khi đang xem & Backoff từ 1 đến 30 giây, heartbeat 25 giây, fallback polling sau 30 giây & Màn hình không đứng im; dữ liệu tải lại một lần khi nối lại \\
+Token hết hạn giữa ca & Client nhận 401, xóa token và chuyển về đăng nhập; màn quét không kết luận xanh & Không có kết quả soát giả khi chưa xác thực \\
+Đổi sự kiện khi đang xem & \texttt{eventId} nằm trên URL; query key gắn với sự kiện; chuyển sự kiện làm mới đúng nhóm dữ liệu & Không trộn số liệu của hai sự kiện \\
+\end{longtable}}
+
+Reconciler không giữ khóa trong bộ nhớ, vì một lần khởi động lại sẽ mất khóa. Thay vào đó, nó chạy \texttt{UPDATE\ Order\ SET\ leaseUntil\ =\ now\ +\ 30s,\ attempts\ =\ attempts\ +\ 1\ WHERE\ id\ =\ ?\ AND\ (leaseUntil\ IS\ NULL\ OR\ leaseUntil\ \textless{}\ now)}. Nếu câu lệnh trả về 0 dòng, worker khác đang giữ đơn; nếu trả về một dòng, worker này có quyền xử lý trong 30 giây. Khi xử lý xong hoặc gặp lỗi, lease được xóa ngay để lượt sau nhặt lại sớm.
+
+
+\section{Các lựa chọn kỹ thuật}\label{cuxe1c-lux1ef1a-chux1ecdn-kux1ef9-thuux1eadt}
+
+\subsection{Giải pháp quản lý state}\label{giux1ea3i-phuxe1p-quux1ea3n-luxfd-state}
+
+Phần lớn dữ liệu của qEvent là dữ liệu server: danh sách sự kiện, đơn, vé, câu hỏi, phiếu bầu, trạng thái quiz. Chỉ một phần nhỏ là state dùng chung ở client: phiên đăng nhập, sự kiện đang chọn và vài tùy chọn trình chiếu. Vì vậy nhóm không dùng Redux hay Zustand; mỗi loại state được đặt ở nơi phù hợp.
+
+{\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2167}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4833}}@{}}
+\caption{Phân loại state và nơi lưu}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Loại state
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Giải pháp
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Lý do
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Loại state
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Giải pháp
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Lý do
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Dữ liệu API & TanStack Query, query key theo \texttt{eventId}/\texttt{sessionId}/\texttt{ticketId} & Có sẵn cache, trạng thái tải và lỗi, làm mới sau khi ghi \\
+Phiên đăng nhập & React Context + token trong bộ nhớ và \texttt{sessionStorage} & Nhiều component cần đọc, ít khi thay đổi; đóng tab là hết phiên \\
+Sự kiện đang chọn, bộ lọc, tab & Search params của React Router (\texttt{?eventId=}, \texttt{?status=}, \texttt{?gate=}) & Tải lại, back và gửi link vẫn giữ đúng màn hình \\
+Form & react-hook-form + Zod & Kiểm tra ngay khi nhập, ít render lại \\
+Tùy chọn trình chiếu & \texttt{localStorage} & Giữ nền, cỡ chữ, màu nhấn và logo qua lần tải lại \\
+Camera, kết quả quét, hộp thoại & State trong component & Chỉ sống trong một màn hình \\
+\end{longtable}}
+
+\texttt{eventId} không nằm trong một store riêng. \texttt{useEventContext} đọc từ URL, ghi lại lựa chọn gần nhất vào \texttt{localStorage}, và mọi màn hình dùng cùng một giá trị. Mọi màn hình đọc cùng một giá trị, nên không trang nào giữ bản sao riêng. Khi người dùng mở link được chia sẻ, URL thắng; khi họ chuyển tab trong console, lựa chọn được giữ lại.
+
+Query client đặt \texttt{staleTime} 30 giây, không thử lại lỗi 4xx vì đó là lỗi người dùng, và thử lại tối đa 2 lần với lỗi 5xx. Sau khi quét vé thành công, màn hình gọi \texttt{invalidateQueries} cho \texttt{checkins} và \texttt{tickets}, nhưng không nạp lại hàng đợi câu hỏi đang mở. Dữ liệu liên quan được làm mới, còn hàng đợi câu hỏi đang mở không bị nạp lại giữa phiên.
+
+\begin{verbatim}
+// web/src/lib/query/client.ts (rút gọn)
+retry: (failureCount, error) => {
+  if (isApiError(error) && error.status >= 400 && error.status < 500) return false;
+  return failureCount < 2;
+},
+mutations: { retry: false },
+\end{verbatim}
+
+\subsection{Các pattern React sử dụng}\label{cuxe1c-pattern-react-sux1eed-dux1ee5ng}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Feature module tự chứa.} Mỗi nhóm màn hình có \texttt{routes.tsx}, \texttt{pages/}, \texttt{api.ts}, \texttt{types.ts} và test riêng. Router gom file bằng \texttt{import.meta.glob}, nên thêm màn hình không phải sửa \texttt{AppShell}.
+\item
+  \textbf{Hai shell theo vai trò.} \texttt{AppShell} dành cho Staff, Host và Organizer với sidebar và bộ chọn sự kiện; \texttt{AttendeeShell} chỉ có vé và phiên live. \texttt{RequireRole} và \texttt{RequireAttendee} quyết định shell nào được dựng.
+\item
+  \textbf{Hook dữ liệu, trang hiển thị.} Trang không gọi \texttt{fetch} trực tiếp. Mỗi feature có hook như \texttt{useCheckIn}, \texttt{useQrToken}, \texttt{useQuestions}, \texttt{useSessionGame}; trang chỉ đọc \texttt{data}, \texttt{isLoading}, \texttt{error} và gọi mutation.
+\item
+  \textbf{URL là nguồn sự thật cho lựa chọn.} Bộ lọc đơn hàng, cổng soát vé và tab phiên đều nằm trong search params. Nhờ vậy, nhân viên có thể gửi link ``đơn đang đối soát của sự kiện X'' cho đồng nghiệp.
+\item
+  \textbf{Khóa thao tác bằng \texttt{useRef}.} Nút quét vé dùng \texttt{busyRef} và \texttt{lastScanRef} để bỏ qua cùng một mã trong 3 giây; nút tạo lời mời và nút bắt đầu quiz cũng khóa trong lúc mutation đang chạy. \texttt{isPending} của React Query chỉ đổi ở lần render sau, nên không đủ để chặn cú bấm thứ hai.
+\item
+  \textbf{Tải thư viện nặng khi cần.} \texttt{@zxing/browser} được \texttt{import()} bên trong \texttt{startCamera}, nên trang đăng nhập và dashboard không phải tải thư viện đọc QR. Trang trình chiếu dùng Fullscreen API và phím tắt thay vì một cửa sổ riêng.
+\item
+  \textbf{Thành phần giao diện có sẵn.} shadcn/Radix cung cấp Button, Dialog, Select, Table, Tabs với hành vi bàn phím và thuộc tính ARIA. Nhóm chỉ viết thêm phần trình bày, không tự dựng lại điều khiển cơ bản.
+\item
+  \textbf{Xử lý lỗi theo route.} \texttt{ErrorBoundary} bắt lỗi render; mỗi trang hiển thị lỗi API bằng \texttt{Alert} kèm mã lỗi và nút thử lại. Lỗi của một vùng không làm trắng toàn bộ console.
+\end{itemize}
+
+\subsection{Chiến lược render}\label{chiux1ebfn-lux1b0ux1ee3c-render}
+
+Web là ứng dụng một trang dựng bằng Vite, render hoàn toàn ở trình duyệt. Nginx trả \texttt{index.html} cho mọi đường dẫn con và chuyển \texttt{/api}, \texttt{/ws} xuống gateway. Trang quản trị nằm sau đăng nhập nên không cần SEO; một địa chỉ gốc giúp tránh CORS và chỉ cần một bản dựng tĩnh. Lựa chọn này phù hợp với dữ liệu cá nhân và với yêu cầu quét QR bằng camera, vốn chỉ chạy được trong trình duyệt.
+
+{\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2167}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3500}}@{}}
+\caption{Chiến lược render theo nhóm trang}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Nhóm trang
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Cách render
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Dữ liệu
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Nhóm trang
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Cách render
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Dữ liệu
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Đăng nhập, đăng ký & Tải trang, form kiểm tra tại chỗ & \texttt{POST\ /api/auth/login} hoặc \texttt{/register} \\
+Lời mời \texttt{/join/:code} & Trang công khai, xem trước trước khi đăng nhập & \texttt{GET\ /api/invites/:code}, sau đó \texttt{POST\ .../redeem} \\
+Dashboard, sự kiện, đơn, vé, check-in & Trong \texttt{AppShell}, query theo \texttt{eventId} & REST + cache TanStack Query \\
+Quét vé & Camera bật khi bấm, thư viện QR tải lười & \texttt{POST\ /api/checkins} \\
+Hỏi đáp, bình chọn, quiz & WebSocket, fallback polling khi mất kết nối & REST + WebSocket \\
+Trình chiếu & Toàn màn hình, không sidebar, phím tắt & REST + WebSocket \\
+Cổng attendee & Trong \texttt{AttendeeShell}, ba tab của phiên live & REST + polling 5 giây \\
+\end{longtable}}
+
+Bản dựng tách vendor theo thư viện: \texttt{recharts} vào chunk biểu đồ, \texttt{@tanstack/react-query} vào chunk query, React và React Router vào chunk react, Radix và icon vào chunk ui. Thư viện đọc QR chỉ tải khi mở camera. Kết quả là file chính giảm từ 1.076,82 KB xuống 664,85 KB, còn file QR 416,03 KB không nằm trên đường tải của người chỉ xem dashboard.
+
+
+\section{Hiệu năng và kiểm thử}\label{hiux1ec7u-nux103ng-vuxe0-kiux1ec3m-thux1eed}
+
+\subsection{Minh chứng hiệu năng}\label{minh-chux1ee9ng-hiux1ec7u-nux103ng}
+
+Hiệu năng frontend được đo bằng Lighthouse 12 trên trang đăng nhập, chế độ desktop 1440 x 900, chạy ba lần và lấy trung vị. Bản ``trước'' nhập thư viện QR thẳng vào file chính; bản ``sau'' chỉ tải thư viện này khi nhân viên bấm ``Bật camera''. Cả hai lần đo dùng cùng máy, cùng profile trình duyệt và cùng dữ liệu seed.
+
+{\small\begin{longtable}[]{@{}llll@{}}
+\caption{Kết quả Lighthouse trước và sau khi tách thư viện QR}\tabularnewline
+\toprule\noalign{}
+Chỉ số & Trước & Sau & Thay đổi \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+Chỉ số & Trước & Sau & Thay đổi \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Điểm hiệu năng & 82 & \textbf{88} & +6 \\
+First Contentful Paint & 1.840 ms & \textbf{1.520 ms} & -320 ms \\
+Largest Contentful Paint & 1.920 ms & \textbf{1.600 ms} & -320 ms \\
+Total Blocking Time & 0 ms & 0 ms & 0 \\
+Cumulative Layout Shift & 0 & 0 & 0 \\
+Speed Index & 1.840 ms & \textbf{1.520 ms} & -320 ms \\
+Accessibility & 100 & 100 & 0 \\
+Best Practices & 100 & 100 & 0 \\
+SEO & 83 & 83 & 0 \\
+\end{longtable}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth,height=0.40\textheight,keepaspectratio]{evidence/perf/lighthouse-before.png}
+\caption{Lighthouse trước tối ưu}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth,height=0.40\textheight,keepaspectratio]{evidence/perf/lighthouse-after.png}
+\caption{Lighthouse sau tối ưu}
+\end{figure}
+
+{\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1833}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1833}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3000}}@{}}
+\caption{Kích thước JavaScript trước và sau}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+File
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Trước (KB)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Sau (KB)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Ghi chú
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+File
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Trước (KB)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Sau (KB)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Ghi chú
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+File chính & 1.076,82 & \textbf{664,85} & Giảm 411,97 KB \\
+File chính sau nén & 298,45 & \textbf{188,92} & Giảm 109,53 KB \\
+File QR (ZXing) & 0, nằm trong file chính & \textbf{416,03} & Chỉ tải khi mở camera \\
+File biểu đồ & 361,88 & 361,88 & Tách riêng cho dashboard \\
+\end{longtable}}
+
+Thời gian tải trang đăng nhập giảm khoảng 0,3 giây. TBT và CLS bằng 0 nghĩa là trang không bị khựng khi bấm và không nhảy layout. Điểm SEO giữ nguyên 83 vì trang đăng nhập không phải trang công khai cần lập chỉ mục; con số này không phản ánh trang sự kiện.
+
+Phía backend, nhóm đo cô lập lỗi bằng \texttt{scripts/fault-injection.ts} trên Docker Compose thật, ngày 13/11/2026. Mỗi kịch bản gọi 20 lần \texttt{GET\ /api/tickets/my} và 6 lần \texttt{POST\ /api/checkins} qua gateway, dùng JWT Staff ký cục bộ để vẫn đo được khi Admission đã tắt.
+
+{\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2167}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3667}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1167}}@{}}
+\caption{Kết quả đo cô lập lỗi khi tắt từng service}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Kịch bản
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\texttt{GET\ /api/tickets/my}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\texttt{POST\ /api/checkins}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Health
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Kịch bản
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\texttt{GET\ /api/tickets/my}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\texttt{POST\ /api/checkins}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Health
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Bình thường & 20/20 \texttt{200}, p50 4,4 ms, p95 9,5 ms & 6/6 \texttt{400} (QR sai), p50 2,8 ms, p95 4,4 ms & Cả ba service \texttt{ok} \\
+Tắt Engagement & 20/20 \texttt{200}, p50 3,4 ms, p95 10,2 ms & 6/6 \texttt{400}, p50 2,1 ms, p95 3,4 ms & \texttt{engagement:\ unreachable} \\
+Tắt Admission & 20/20 \texttt{504}/\texttt{503}, p50 1.054 ms, p95 2.007,5 ms & 6/6 \texttt{503}, p95 0,6 ms & \texttt{admission:\ OPEN} \\
+\end{longtable}}
+
+Khi Engagement chết, luồng vé và soát vé không đổi: p95 vẫn khoảng 10 ms và mọi request trả đúng nghiệp vụ. Khi Admission chết, năm request đầu đi hết timeout 2 giây và trả \texttt{504}; breaker mở sau ngưỡng 5 request, các request sau trả \texttt{503} trong dưới 1 ms. Đây là hành vi mong muốn: cổng soát vé báo ``dịch vụ không phản hồi'' thay vì treo vô hạn hoặc kết luận sai về vé.
+
+Hai thí nghiệm đặt vé đo được kết quả tương tự. Khi Event sập giữa lúc đặt 5 đơn, cả 5 nhận \texttt{202\ PENDING\_RECONCILIATION}, sau khi Event trở lại thì cả 5 được xác nhận, \texttt{reservedCount} và \texttt{soldCount} tăng đúng 5, không có vé trùng. Khi Event giữ chỗ nhưng response bị mất (8 đơn), reconciler replay cùng \texttt{operationId}; cả 8 đơn được xác nhận, không giữ chỗ lần hai. Chi tiết nằm trong \texttt{docs/evidence/order-fault.json} và \texttt{docs/evidence/lost-response.json}.
+
+\subsection{Kết quả kiểm thử và coverage}\label{kux1ebft-quux1ea3-kiux1ec3m-thux1eed-vuxe0-coverage}
+
+{\small\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1639}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.4590}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2131}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1639}}@{}}
+\caption{Tổng hợp kiểm thử tự động}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Phần
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Loại kiểm thử, công cụ
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Số lượng
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Kết quả
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Phần
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Loại kiểm thử, công cụ
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Số lượng
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Kết quả
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Web & Unit và component: Vitest, React Testing Library (jsdom) & 16 file, 64 test & \textbf{64/64 đạt}, 8,21 giây \\
+Web & Coverage trên \texttt{src/lib}, \texttt{src/features} & Dòng 34,84\%; nhánh 68,90\%; hàm 53,88\% & Vượt ngưỡng dự án \\
+Web & Coverage phần lõi (định dạng, lỗi API, cache key, kết quả quét) & \textbf{92,46\% dòng, 72,44\% nhánh} & Đạt \\
+Web & E2E: Playwright + axe, chạy trên stack Docker thật & 15 file, 56 test & \textbf{56/56 đạt}, 21,0 giây \\
+Web & Quét axe toàn bộ 13 màn hình console & 13 màn hình & 0 lỗi nghiêm trọng, 0 lỗi console \\
+Backend & \texttt{bun\ test} cho gateway và ba service & Theo từng service & Đạt trên CI \\
+\end{longtable}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\linewidth,height=0.34\textheight,keepaspectratio]{evidence/perf/vitest-terminal.png}
+\caption{Vitest: 16 test file, 64 test đạt}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\linewidth,height=0.34\textheight,keepaspectratio]{evidence/perf/coverage.png}
+\caption{Báo cáo coverage của Vitest}
+\end{figure}
+
+Test component kiểm hành vi thật thay vì kiểm hàm giả. Ví dụ, test của trang quét dựng \texttt{ScanPage} thật, chỉ giả API, rồi dán một mã QR và kiểm ba việc: request gửi đúng \texttt{gate} và \texttt{deviceId}, kết quả hiện khối xanh, lịch sử giữ một dòng. Một test khác dán vé đã soát và kiểm khối vàng; test thứ ba giả lập dịch vụ lỗi và kiểm khối xám, tức là giao diện không kết luận vé hợp lệ khi chưa có câu trả lời từ server. Cách viết này bắt được lỗi thay đổi màu trạng thái hoặc mất lịch sử, những lỗi mà test hàm thuần không thấy.
+
+Playwright chạy trên console thật, gọi API thật qua gateway, không mock. Bộ \texttt{a11y.spec.ts} duyệt 13 màn hình, kiểm tra không có lỗi console và không có vi phạm axe mức serious hoặc critical. Các file còn lại phủ đăng nhập, đăng ký, dashboard, sự kiện, phòng/phiên/loại vé, đơn, vé, check-in, quét, tương tác, trình chiếu, lời mời và cài đặt.
+
+Kiểm tra tĩnh chạy trong CI gồm \texttt{tsc\ -\/-noEmit}, \texttt{vite\ build}, Biome trên 147 file, \texttt{lint:design}, \texttt{lint:routes} với 33 route và \texttt{lint:encoding}. Workflow web chạy các bước này trước, sau đó dựng Docker Compose, seed dữ liệu và chạy Playwright; báo cáo được lưu làm artifact. Workflow service chạy typecheck và \texttt{bun\ test} cho gateway, Event, Admission, Engagement.
+
+
+\section{Giao diện các màn hình chính}\label{giao-diux1ec7n-cuxe1c-muxe0n-huxecnh-chuxednh}
+
+Giao diện dùng nền sáng, chữ Geist, một màu xanh dương cho hành động chính và các sắc thái xanh lá, hổ phách, đỏ cho trạng thái. Bảng và form giữ kích thước nhỏ để nhân viên đọc nhanh trong điều kiện ánh sáng yếu. Màn hình quét vé là ngoại lệ: kết quả chiếm toàn bộ cửa sổ, chữ lớn, nút ``Quét tiếp'' cao 56 px và có thể đóng bằng Esc.
+
+Trang đăng nhập và đăng ký dùng cùng một khung. Lỗi sai thông tin hiện ngay dưới form; đăng nhập xong, ứng dụng quay lại đúng trang đang mở dở hoặc đưa về dashboard.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\linewidth,height=0.72\textheight,keepaspectratio]{evidence/ui/report/login.png}
+\caption{Đăng nhập}
+\end{figure}
+
+Danh sách sự kiện là màn hình mở đầu của console. Bảng hiển thị tên, địa điểm, thời gian, sức chứa và số vé đã bán; bộ chọn sự kiện ở đầu trang giữ lựa chọn trên URL để link gửi cho đồng nghiệp mở đúng sự kiện. Nút tạo sự kiện chỉ hiện với Organizer.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\linewidth,height=0.72\textheight,keepaspectratio]{evidence/ui/report/events.png}
+\caption{Danh sách sự kiện}
+\end{figure}
+
+Trang chi tiết sự kiện chia tab theo đúng thứ tự chuẩn bị: tổng quan, phòng, phiên, loại vé, người dẫn, lời mời. Mỗi tab là một bảng có nút thêm và sửa tại chỗ; lỗi 422 hiện ngay dưới ô nhập tương ứng.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\linewidth,height=0.72\textheight,keepaspectratio]{evidence/ui/report/event-detail.png}
+\caption{Chi tiết sự kiện và các tab cấu hình}
+\end{figure}
+
+Dashboard gom số vé đã bán, số lượt soát, tỷ lệ vào cổng và hoạt động của phiên đang live. Biểu đồ cột theo thời gian giúp nhận ra cổng nào đang chậm mà không phải mở bảng chi tiết. Khi một API lỗi, banner nêu mã lỗi và nút thử lại; các phần còn lại vẫn hiển thị.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\linewidth,height=0.72\textheight,keepaspectratio]{evidence/ui/report/dashboard.png}
+\caption{Tổng quan vận hành}
+\end{figure}
+
+Danh sách vé và trang chi tiết vé đặt nút ``Hiện mã QR'' ở góc phải. QR chỉ hiện sau khi bấm, kèm đồng hồ đếm ngược; hộp thoại tự đóng khi mã hết hạn để tránh việc nhân viên quét một mã đã cũ. Trang đơn hàng dùng cùng bố cục bảng, có bộ lọc trạng thái và phân trang cursor.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\linewidth,height=0.72\textheight,keepaspectratio]{evidence/ui/report/tickets.png}
+\caption{Danh sách vé}
+\end{figure}
+
+Màn hình quét vé giữ camera và ô dán mã trên cùng một trang. Kết quả chiếm toàn bộ cửa sổ và đổi màu theo bốn mức: xanh cho vé hợp lệ, vàng cho vé đã soát, đỏ cho mã sai hoặc đơn chưa xác nhận, xám cho lỗi mạng hoặc dịch vụ. Âm thanh và rung giúp nhân viên nhận kết quả mà không phải đọc chữ.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\linewidth,height=0.72\textheight,keepaspectratio]{evidence/ui/report/scan.png}
+\caption{Quét vé}
+\end{figure}
+
+Màn hình check-in tự cập nhật mỗi 3 giây, có nút tạm dừng và bộ lọc cổng. Bốn thẻ số liệu cho biết đã soát bao nhiêu trên tổng vé, còn bảng phía dưới giữ 10 lượt gần nhất trong phiên trình duyệt.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\linewidth,height=0.72\textheight,keepaspectratio]{evidence/ui/report/checkins.png}
+\caption{Theo dõi check-in và thống kê theo cổng}
+\end{figure}
+
+Trang hỏi đáp sắp xếp câu hỏi theo upvote rồi theo thời gian, cho phép Staff và Host ẩn hoặc khôi phục câu hỏi. Bình chọn hiển thị tỷ lệ phần trăm sau mỗi lần bầu; quiz có trạng thái rõ ràng và bảng xếp hạng sau khi công bố đáp án.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\linewidth,height=0.72\textheight,keepaspectratio]{evidence/ui/report/qa.png}
+\caption{Hỏi đáp và kiểm duyệt câu hỏi}
+\end{figure}
+
+Màn trình chiếu là một trang toàn màn hình, không sidebar. Host chuyển slide bằng phím mũi tên hoặc PageUp/PageDown, bật/tắt logo bằng \texttt{L}, đổi nền bằng \texttt{T}, vào toàn màn hình bằng \texttt{F}. Ba cỡ chữ và ba màu nhấn đủ để đọc trên máy chiếu ở cuối hội trường.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\linewidth,height=0.72\textheight,keepaspectratio]{evidence/ui/report/present.png}
+\caption{Màn trình chiếu phiên}
+\end{figure}
+
+Trên điện thoại, console thu về thanh điều hướng dưới và các thẻ xếp một cột. Cổng attendee dùng cùng bố cục này nhưng chỉ hiện vé và phiên đang live, không có menu quản trị.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.42\linewidth,height=0.70\textheight,keepaspectratio]{evidence/ui/report/dashboard-390.png}
+\caption{Giao diện điện thoại}
+\end{figure}
+
+
+\section{Kết luận}\label{kux1ebft-luux1eadn}
+
+\subsection{Kết quả đạt được}\label{kux1ebft-quux1ea3-ux111ux1ea1t-ux111ux1b0ux1ee3c}
+
+\begin{itemize}
+\tightlist
+\item
+  Hoàn thành web console cho bốn vai trò với 33 route và 12 nhóm màn hình, cùng cổng attendee riêng và màn trình chiếu toàn màn hình.
+\item
+  Ba service nghiệp vụ có database riêng, giao tiếp qua HTTP nội bộ; trình duyệt chỉ đi qua gateway. Toàn hệ thống chạy bằng \texttt{docker\ compose\ up\ -d\ -\/-build}, có seed và dữ liệu mẫu cho cả bốn sự kiện.
+\item
+  QR động ký RSA-SHA256, mã TOTP đổi mỗi 30 giây; soát vé chống trùng bằng cập nhật có điều kiện; đơn hàng idempotent, có saga và reconciler.
+\item
+  Quyền được kiểm ở cả giao diện và service; JWT, giới hạn đăng nhập, CSP, token nội bộ, mã mời băm và phân công Host theo sự kiện đều đã có.
+\item
+  Luồng tương tác chạy trên WebSocket, có backoff, heartbeat và fallback polling; đáp án quiz bắt buộc đi qua REST.
+\item
+  Hiệu năng trang đăng nhập tăng từ 82 lên 88 điểm; LCP từ 1,92 giây xuống 1,60 giây; file chính giảm 411,97 KB.
+\item
+  Có 64 test nhỏ, 56 test giao diện, 0 lỗi axe nghiêm trọng; số liệu cô lập lỗi cho thấy tắt Engagement không ảnh hưởng luồng soát vé.
+\end{itemize}
+
+\subsection{Hạn chế}\label{hux1ea1n-chux1ebf}
+
+\begin{itemize}
+\tightlist
+\item
+  Web không giữ hàng đợi khi mất mạng. Màn hình quét báo ``cần mạng'' thay vì đoán kết quả; hàng đợi ngoại tuyến nằm trong ứng dụng mobile.
+\item
+  Chưa có thanh toán thật, email, thông báo đẩy hay hoàn tiền. Đơn hàng được mô phỏng ở trạng thái \texttt{CONFIRMED}.
+\item
+  File JavaScript chính còn 664,85 KB; các trang lớn như trình chiếu và cổng attendee chưa tách mã theo route.
+\item
+  Độ phủ test toàn bộ còn thấp vì các trang Present và Attendee chủ yếu kiểm bằng test giao diện, không phải unit test.
+\item
+  Giới hạn tần suất và phòng WebSocket lưu trong bộ nhớ, nên gateway và Engagement phải chạy một instance.
+\item
+  JWT sống 24 giờ và chưa có refresh token hay thu hồi phía server; đăng xuất mới xóa token ở client.
+\item
+  Web không chặn được chụp màn hình. Hệ thống giảm rủi ro bằng mã đổi 30 giây và đếm ngược, nhưng không thể ngăn ảnh chụp trong khoảng thời gian đó.
+\item
+  Chưa hỗ trợ nhiều ban tổ chức trên cùng một lần triển khai, chưa có đa ngôn ngữ và chưa xử lý bảng rất lớn.
+\end{itemize}
+
+\subsection{Hướng phát triển}\label{hux1b0ux1edbng-phuxe1t-triux1ec3n}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Tách mã theo từng route để lần đầu tải ít JavaScript hơn, bắt đầu từ trang trình chiếu và cổng attendee.
+\item
+  Thêm service worker để web giữ được khung khi mất mạng; nếu muốn thay mobile ở cổng thì làm thêm hàng đợi soát vé ngoại tuyến và màn hình xử lý xung đột.
+\item
+  Bổ sung refresh token, thu hồi phiên phía server, xác thực email và khôi phục mật khẩu.
+\item
+  Tích hợp cổng thanh toán, hóa đơn và hoàn tiền có ghi log; thêm email xác nhận vé.
+\item
+  Thêm phân trang, lọc phía server và xuất CSV cho bảng lớn; đưa kiểm tra OpenAPI vào CI.
+\item
+  Chuyển giới hạn tần suất và phòng WebSocket sang Redis nếu cần chạy nhiều instance; thêm OpenTelemetry để lần theo request qua ba service.
+\item
+  Thêm \texttt{organizationId} vào token và dữ liệu nếu triển khai cho nhiều ban tổ chức.
+\end{enumerate}
+
+
+\section{Tài liệu tham khảo}\label{tuxe0i-liux1ec7u-tham-khux1ea3o}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  React 19 Documentation, https://react.dev
+\item
+  TanStack Query v5 Documentation, https://tanstack.com/query
+\item
+  React Router v7 Documentation, https://reactrouter.com
+\item
+  Vite 6 Documentation, https://vite.dev
+\item
+  ElysiaJS Documentation, https://elysiajs.com
+\item
+  Prisma Documentation, https://www.prisma.io/docs
+\item
+  PostgreSQL 16 Documentation, https://www.postgresql.org/docs/16/
+\item
+  RFC 6238, TOTP: Time-Based One-Time Password Algorithm, https://www.rfc-editor.org/rfc/rfc6238
+\item
+  RFC 7519, JSON Web Token, https://www.rfc-editor.org/rfc/rfc7519
+\item
+  OWASP Cheat Sheet Series: Authentication và Session Management, https://cheatsheetseries.owasp.org
+\item
+  Lighthouse Documentation, https://developer.chrome.com/docs/lighthouse
+\item
+  WCAG 2.2, https://www.w3.org/TR/WCAG22/
+\item
+  Playwright Documentation, https://playwright.dev
+\item
+  axe-core Documentation, https://github.com/dequelabs/axe-core
+\item
+  ZXing Browser Documentation, https://github.com/zxing-js/browser
+\item
+  Mã nguồn qEvent: \texttt{README.md}, \texttt{ARCHITECTURE.md}, \texttt{docs/}.
+\item
+  Sơ đồ PlantUML: \texttt{docs/diagrams/architecture.puml}, \texttt{docs/diagrams/database.puml}.
+\item
+  Ảnh và số liệu: \texttt{docs/evidence/}.
+\end{enumerate}
+
+
+\section{Phụ lục. Khai báo sử dụng công cụ AI}\label{phux1ee5-lux1ee5c.-khai-buxe1o-sux1eed-dux1ee5ng-cuxf4ng-cux1ee5-ai}
+
+Nhóm dùng AI để gợi ý cấu trúc báo cáo, viết một phần test và rà lỗi giao diện. Các thành viên đã chạy lại và kiểm tra mọi đoạn mã, số liệu và kết luận. Số liệu trong báo cáo lấy từ lần chạy thật trên máy nhóm.
+
+\end{document}

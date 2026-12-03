@@ -94,13 +94,14 @@ components:
 
 ## Scope
 
-- **Web staff console (`web/`) is the only UI in this repository.** It is shadcn/ui (Radix + Tailwind 4)
-  restyled as an **Ant Design–derived compact console**: 1px neutral borders, 6px control radius,
-  32px controls, dense tables, information-first layout.
-- `web/src/styles/globals.css` is the single source of truth for tokens. This document explains the
+- **Web staff console (`web/`)** is shadcn/ui (Radix + Tailwind 4) restyled as an **Ant Design–derived
+  compact console**: 1px neutral borders, 6px control radius, 32px controls, dense tables,
+  information-first layout.
+- `web/src/styles/globals.css` is the single source of truth for web tokens. This document explains the
   rules behind them; if the two disagree, the CSS wins and this file is a bug.
-- A native mobile app is planned but not implemented here. Mobile-only rules (haptics, screen-capture,
-  48dp targets) are listed under "Mobile (planned)" and must not be applied to the web console.
+- The Expo app in `mobile/` is a separate surface with its own native tokens and layout rules. Mobile-only
+  rules (haptics, screen-capture, 48dp targets) are listed under "Mobile" and must not be applied to the
+  web console.
 
 ## Overview
 
@@ -265,12 +266,12 @@ Ant Design elevation, downward only:
 - Dialogs: white, radius 8px, `shadow-float`, max-width 560px, focus trap, `Esc` closes, focus returns.
 - Dropdown/select panels: radius 8px, `1px #F0F0F0`, `shadow-float`, 32px items.
 
-## Mobile (planned)
+## Mobile
 
-Not implemented in this repository. When built with Expo, keep: light theme, semantic colours, no blur,
-`expo-screen-capture` on the dynamic QR screen, haptic + audio feedback for scan results, ≥48dp targets,
-and primary gate actions in the lower two-thirds of the viewport. The bordered compact rules above are
-web-only; mobile keeps surface-contrast separation and downward elevation.
+The Expo app lives in `mobile/`. Keep: light theme, semantic colours, no blur, `expo-screen-capture` on
+the dynamic QR screen, haptic + audio feedback for scan results, ≥48dp targets, and primary gate actions
+in the lower two-thirds of the viewport. The bordered compact rules above are web-only; mobile keeps
+surface-contrast separation and downward elevation.
 
 ## Do's and Don'ts
 

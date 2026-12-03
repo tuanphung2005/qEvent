@@ -28,7 +28,7 @@ Hybrid Check-in architecture combining RSA-256 + 30-second TOTP Dynamic QR codes
 - **High-Speed Scanner**: Camera-based QR reader with immediate sensory feedback (sound chime via `expo-audio`, haptic vibration via `expo-haptics`).
 - **Offline Cache & Sync**: Local SQLite cache of ticket metadata and an offline check-in queue (full QR token when available); the queue syncs automatically when the network reconnects, with server-side conflict resolution.
 - **Design Constraints (Binding)**:
-  - **Mobile app (planned)**: light theme only — background `#F8FAFC` or `#FFFFFF`, card `#FFFFFF`, text `#0F172A` / `#475569`; `borderWidth: 0` on cards, buttons, inputs, tabs, sheets, badges; bottom drop shadow only; no blur (`rgba(15, 23, 42, 0.45)` scrims).
+  - **Mobile app (`mobile/`)**: light theme only — background `#F8FAFC` or `#FFFFFF`, card `#FFFFFF`, text `#0F172A` / `#475569`; `borderWidth: 0` on cards, buttons, inputs, tabs, sheets, badges; bottom drop shadow only; no blur (`rgba(15, 23, 42, 0.45)` scrims).
   - **Web staff console (implemented)**: Ant Design–derived compact console — canvas `#F5F5F5`, surfaces `#FFFFFF`, text `#1F1F1F` / `#595959`, primary `#0958D9`; 1px `#D9D9D9` borders inside primitives/tokens only, 32px controls, 40px table rows, radius 6/8/4, AA contrast. Details in `DESIGN.md`.
 
 ## Brand Commitments

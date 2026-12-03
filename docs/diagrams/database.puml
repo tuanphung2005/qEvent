@@ -1,0 +1,249 @@
+@startuml qevent-database
+!theme plain
+skinparam defaultFontName "Noto Sans"
+skinparam dpi 170
+skinparam shadowing false
+skinparam roundCorner 6
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam classFontColor #1F1F1F
+skinparam classBorderColor #D9D9D9
+skinparam classBackgroundColor #FFFFFF
+skinparam packageBorderColor #999999
+skinparam packageBackgroundColor #FAFAFA
+skinparam ArrowColor #333333
+skinparam ArrowThickness 1
+hide circle
+hide empty members
+
+title Sơ đồ cơ sở dữ liệu — mỗi service sở hữu một database riêng
+
+package "qevent_event · Event Service" as EV #F2F2F2 {
+  entity "Event" as event {
+    * id : uuid <<PK>>
+    --
+    name : string
+    venue : string
+    startTime : datetime
+    endTime : datetime
+    maxCapacity : int
+    reservedCount : int
+  }
+  entity "Room" as room {
+    * id : uuid <<PK>>
+    --
+    eventId : uuid <<FK>>
+    name : string
+    capacity : int
+  }
+  entity "Session" as session {
+    * id : uuid <<PK>>
+    --
+    eventId : uuid <<FK>>
+    title : string
+    speaker : string
+    startTime : datetime
+    endTime : datetime
+    isLive : boolean
+  }
+  entity "TicketType" as tickettype {
+    * id : uuid <<PK>>
+    --
+    eventId : uuid <<FK>>
+    name : string
+    price : float
+    quota : int
+    soldCount : int
+  }
+  entity "Reservation" as reservation {
+    * id : uuid <<PK>>
+    --
+    operationId : uuid <<UQ>>
+    ticketTypeId : uuid <<FK>>
+    quantity : int
+    status : string
+    expiresAt : datetime
+  }
+  entity "EventHost" as eventhost {
+    * id : uuid <<PK>>
+    --
+    eventId : uuid <<FK>>
+    userId : uuid
+    UNIQUE(eventId, userId)
+  }
+  entity "EventStaff" as eventstaff {
+    * id : uuid <<PK>>
+    --
+    eventId : uuid <<FK>>
+    userId : uuid
+    UNIQUE(eventId, userId)
+  }
+}
+
+package "qevent_admission · Admission Service" as AD #F7F7F7 {
+  entity "User" as user {
+    * id : uuid <<PK>>
+    --
+    email : string <<UQ>>
+    passwordHash : string
+    fullName : string
+    role : enum
+  }
+  entity "Order" as order {
+    * id : uuid <<PK>>
+    --
+    userId : uuid <<FK>>
+    eventId : uuid
+    ticketTypeId : uuid
+    idempotencyKey : string
+    operationId : uuid <<UQ>>
+    status : string
+    quantity : int
+    totalAmount : float
+  }
+  entity "IdempotencyLog" as idem {
+    * id : uuid <<PK>>
+    --
+    userId : uuid <<FK>>
+    key : string
+    fingerprint : string
+    orderId : uuid <<FK,UQ>>
+    status : string
+    responseStatus : int
+  }
+  entity "Ticket" as ticket {
+    * id : uuid <<PK>>
+    --
+    orderId : uuid <<FK>>
+    userId : uuid <<FK>>
+    eventId : uuid
+    ticketTypeId : uuid
+    status : enum
+    qrSecret : string
+    checkedInAt : datetime
+  }
+  entity "CheckinLog" as checkin {
+    * id : uuid <<PK>>
+    --
+    ticketId : uuid <<FK>>
+    scannedBy : uuid
+    scannedAt : datetime
+    isOffline : boolean
+    deviceId : string
+    scanKey : string <<UQ>>
+  }
+  entity "EventInvite" as invite {
+    * id : uuid <<PK>>
+    --
+    eventId : uuid
+    ticketTypeId : uuid
+    codeHash : string <<UQ>>
+    maxUses : int
+    usedCount : int
+    expiresAt : datetime
+    revokedAt : datetime
+  }
+  entity "InviteRedemption" as redemption {
+    * id : uuid <<PK>>
+    --
+    inviteId : uuid <<FK>>
+    userId : uuid <<FK>>
+    ticketId : uuid <<FK,UQ>>
+  }
+}
+
+package "qevent_engagement · Engagement Service" as EN #F2F2F2 {
+  entity "QAQuestion" as qa {
+    * id : uuid <<PK>>
+    --
+    sessionId : uuid
+    userId : uuid
+    content : string
+    upvotes : int
+    deletedAt : datetime
+  }
+  entity "QAVote" as qavote {
+    * id : uuid <<PK>>
+    --
+    questionId : uuid <<FK>>
+    userId : uuid
+    UNIQUE(questionId, userId)
+  }
+  entity "Poll" as poll {
+    * id : uuid <<PK>>
+    --
+    sessionId : uuid
+    title : string
+    isActive : boolean
+    deletedAt : datetime
+  }
+  entity "PollOption" as option {
+    * id : uuid <<PK>>
+    --
+    pollId : uuid <<FK>>
+    content : string
+    voteCount : int
+  }
+  entity "PollVote" as vote {
+    * id : uuid <<PK>>
+    --
+    optionId : uuid <<FK>>
+    userId : uuid
+    UNIQUE(optionId, userId)
+  }
+  entity "QuizGame" as game {
+    * id : uuid <<PK>>
+    --
+    sessionId : uuid <<UQ>>
+    status : string
+    currentQuestionIndex : int
+    displayMode : string
+  }
+  entity "QuizQuestion" as question {
+    * id : uuid <<PK>>
+    --
+    gameId : uuid <<FK>>
+    orderNum : int
+    content : string
+    options : string[]
+    correctOption : int
+    timeLimitSec : int
+  }
+  entity "QuizAnswer" as answer {
+    * id : uuid <<PK>>
+    --
+    questionId : uuid <<FK>>
+    userId : uuid
+    selectedOption : int
+    responseTimeMs : int
+    score : int
+  }
+}
+
+event ||--o{ room
+event ||--o{ session
+event ||--o{ tickettype
+event ||--o{ eventhost
+event ||--o{ eventstaff
+tickettype ||--o{ reservation
+
+user ||--o{ order
+user ||--o{ ticket
+order ||--o{ ticket
+order ||--o| idem
+ticket ||--o{ checkin
+invite ||--o{ redemption
+ticket ||--o| redemption
+
+qa ||--o{ qavote
+poll ||--o{ option
+option ||--o{ vote
+game ||--o{ question
+question ||--o{ answer
+
+note bottom of AD
+  eventId / userId / sessionId / ticketId ở service khác
+  là tham chiếu scalar, không phải FOREIGN KEY.
+end note
+
+@enduml

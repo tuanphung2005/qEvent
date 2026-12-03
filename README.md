@@ -28,6 +28,8 @@ qEvent/
 │   ├── event-service/           # Event + reservation; prisma/migrations
 │   ├── admission-service/       # Auth/order/ticket/check-in; RSA keys
 │   └── engagement-service/      # Q&A/poll/quiz; WebSocket; prisma/migrations
+├── web/                         # React staff/attendee console (Vite)
+├── mobile/                      # Expo app cho staff/attendee (offline queue)
 ├── docs/
 │   ├── STAFF_WEB_CONSOLE_PLAN.md
 │   ├── STAFF_WEB_STARTER.md     # Hợp đồng API + hướng dẫn frontend
@@ -62,7 +64,10 @@ Nguyên tắc:
 ### 2. Khởi chạy
 
 ```bash
-# Build và chạy 3 database + 3 service + gateway
+# Tạo file bí mật local (bắt buộc — docker compose đọc file này)
+cp .env.example .env
+
+# Build và chạy 3 database + 3 service + gateway + web
 docker compose up -d --build
 
 # Kiểm tra
@@ -70,7 +75,11 @@ docker compose ps
 curl http://localhost:8000/health
 ```
 
-`/health` trả `downstream` của cả 3 service và trạng thái circuit breaker.
+`/health` trả `downstream` của cả 3 service và trạng thái circuit breaker. Web console
+chạy tại `http://localhost:8080`; bản dev chạy `cd web && bun run dev` tại
+`http://localhost:5173` (proxy `/api` + `/ws` sang gateway).
+
+> `.env` là bí mật local, đã nằm trong `.gitignore`. Không commit file này.
 
 ### 3. Nạp dữ liệu demo (idempotent)
 
@@ -82,12 +91,17 @@ bun run demo:seed   # order/ticket/check-in qua API, đánh dấu session live
 Seed tạo sẵn:
 
 - 4 event (Tech Summit, Indie Sài Gòn đang diễn ra, DevOps Đà Nẵng, AI & Vé thông minh) với 12 session, 9 phòng và 9 hạng vé giá VND.
-- 13 tài khoản (1 organizer / 2 staff / 10 attendee), mật khẩu chung `password123`.
+- 14 tài khoản (1 organizer / 1 host / 2 staff / 10 attendee), mật khẩu chung `password123`.
 - Q&A, poll (mở/đóng) và quiz đủ 4 trạng thái cho 4 session.
 - 6 order đủ trạng thái (confirmed / pending / failed / pending reconciliation) + 9 vé (paid / pending / checked-in / cancelled) và 4 check-in, có 1 log lỗi đồng bộ.
 - `demo:seed`: ~10 order + 15 vé trải trên cả 4 event, soát vé qua 3 cổng `gate-1..3`.
 
-`demo:seed` dùng `Idempotency-Key` cố định nên chạy lại không nhân đôi dữ liệu.
+`demo:seed` dùng `Idempotency-Key` cố định nên chạy lại không nhân đôi dữ liệu. Muốn
+reset sạch về dữ liệu gốc: `docker compose down -v && docker compose up -d --build`
+rồi chạy lại hai lệnh seed (xoá volume sẽ xoá toàn bộ database local).
+
+Seed dùng chung với web E2E: chạy `bun run seed && bun run demo:seed` trước khi
+`bun --cwd web e2e`.
 
 ### 4. Chạy từng service khi phát triển
 
@@ -195,13 +209,13 @@ Mật khẩu chung: `password123`.
 | :--- | :--- | :--- |
 | **Attendee** | `attendee@qevent.com` | Xem vé, Dynamic QR 30s, hỏi đáp, vote, quiz |
 | **Attendee 2** | `attendee2@qevent.com` | Tài khoản attendee thứ hai để test nhiều người |
-| **Staff** | `staff1@qevent.com`, `staff2@qevent.com` | Quét/soát vé, sync offline, hỗ trợ Q&A |
+| **Staff** | `staff1@qevent.com`, `staff2@qevent.com` | Quét/soát vé, xem check-in, hỗ trợ Q&A (hàng đợi offline nằm ở app mobile) |
 | **Host** | `host@qevent.com` | Mở màn trình chiếu, sửa Q&A/poll/quiz của sự kiện được phân công |
-| **Organizer** | `organizer@qevent.com` | Quản lý event, vé, check-in; phân công host trong tab **Người dẫn** |
+| **Organizer** | `organizer@qevent.com` | Quản lý event, vé, check-in; tạo tài khoản và phân công host/staff trong tab **Đội ngũ** |
 
 Đăng ký attendee mới: `POST /api/auth/register` (role luôn là `ATTENDEE`; STAFF/HOST/ORGANIZER do seed hoặc admin tạo).
 
-Màn trình chiếu: đăng nhập bằng tài khoản Host rồi mở `/present`, hoặc bấm **Trình chiếu** trong console. Host chỉ thấy sự kiện được organizer gán trong tab **Sự kiện → Người dẫn**. Ở góc trái màn trình chiếu, bấm vào tên phiên để đổi sang sự kiện/phiên khác được phân công. Màn hình hỗ trợ đổi slide bằng phím ← →, `F` toàn màn hình, `L` bật/tắt logo, `T` đổi nền sáng/tối; trên slide quiz có nút chọn điện thoại khán giả hiện đầy đủ câu hỏi hoặc chỉ A/B/C/D.
+Màn trình chiếu: đăng nhập bằng tài khoản Host rồi mở `/present`, hoặc bấm **Trình chiếu** trong console. Host chỉ thấy sự kiện được organizer gán trong tab **Sự kiện → Đội ngũ**. Organizer tạo tài khoản HOST/STAFF tại trang **Đội ngũ** trên sidebar, sau đó gán vào từng sự kiện. Ở góc trái màn trình chiếu, bấm vào tên phiên để đổi sang sự kiện/phiên khác được phân công. Màn hình hỗ trợ đổi slide bằng phím ← →, `F` toàn màn hình, `L` bật/tắt logo, `T` đổi nền sáng/tối; trên slide quiz có nút chọn điện thoại khán giả hiện đầy đủ câu hỏi hoặc chỉ A/B/C/D.
 
 ---
 
@@ -211,8 +225,20 @@ Màn trình chiếu: đăng nhập bằng tài khoản Host rồi mở `/present
 2. **Chống check-in trùng**: cập nhật có điều kiện trong transaction; hai lần quét đồng thời chỉ một lần thành công.
 3. **BR-6**: chỉ người đã check-in vào đúng event của session mới được Q&A/poll/quiz; `eventId` lấy từ Event Service và session phải `isLive`.
 4. **Lỗi hạ tầng đúng mã**: dependency không kết nối được trả `503`, quá hạn trả `504`; không bị biến thành `403 NOT_CHECKED_IN`.
-5. **Offline sync**: xử lý theo `scannedAt`, lần quét sớm nhất thắng kể cả khi đến muộn ở batch sau.
-6. **UI/UX**: light theme, không blur; web console compact kiểu Ant Design (viền 1px trong primitive, control 32px, AA contrast), mobile dự kiến zero-border + bottom drop shadow (xem `DESIGN.md`).
+5. **Offline sync (mobile)**: xử lý theo `scannedAt`, lần quét sớm nhất thắng kể cả khi đến muộn ở batch sau. Bản web cố ý chỉ soát online để hai cổng không soát trùng; trang **Đồng bộ** giải thích quyết định này.
+6. **UI/UX**: light theme, không blur; web console compact kiểu Ant Design (viền 1px trong primitive, control 32px, AA contrast), mobile zero-border + bottom drop shadow (xem `DESIGN.md`).
+
+---
+
+## 🎬 Video Demo & Triển Khai
+
+| Hạng mục | Nội dung |
+|---|---|
+| Kịch bản video 5–10 phút | `docs/DEMO_VIDEO_SCRIPT.md` — chuẩn bị, lời thoại, timeline từng cảnh |
+| Deploy VPS bằng GitHub Actions | `docs/DEPLOY_VPS.md` — build image trên CI, đẩy GHCR, SSH pull về VPS |
+| Compose production | `docker-compose.prod.yml` — chỉ pull image, không build trên VPS |
+| Workflow | `.github/workflows/deploy.yml` — chạy **thủ công** (`workflow_dispatch`) |
+
 
 ---
 

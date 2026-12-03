@@ -19,7 +19,7 @@ exception with the reason.
 | Orders | `/orders`, `/orders/:id` | `(organizer)/orders` | Event-scoped, cursor pagination |
 | Tickets admin + QR | `/tickets`, `/tickets/:id` | `(organizer)/tickets` | Reveal uses the same 30s token |
 | Check-in feed + stats | `/checkins` | `(organizer)/checkins` | Scanner/sync reuse staff screens |
-| Scanner + offline sync | `/scan`, `/sync` | `(staff)/scanner`, `(staff)/sync` | Event assignment enforced server-side |
+| Scanner + sync screen | `/scan`, `/sync` | `(staff)/scanner`, `(staff)/sync` | Web scans online only; the offline queue is mobile-only and `/sync` explains the limit. Event assignment enforced server-side |
 | Host Q&A/polls/quiz controls | `/engagement/:sessionId` | `(host)/engagement` | Assigned events only |
 | Presenter wall | `/present/:sessionId` | Remote link to web | **Exception:** projected wall stays web |
 | Account | `/settings` | Role-specific profile tabs | Logout clears token |
