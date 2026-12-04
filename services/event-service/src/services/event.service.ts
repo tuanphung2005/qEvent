@@ -326,7 +326,16 @@ export async function updateTicketType(
       body: { code: "TICKET_TYPE_NOT_FOUND", message: "Ticket type was not found" },
     };
   }
-  if (input.quota !== undefined && input.quota < ticketType.soldCount) {
+  // Conditional write: a reservation can increment soldCount between the read
+  // above and the update, so the quota floor must be part of the WHERE clause.
+  const changed = await deps.prisma.ticketType.updateMany({
+    where: {
+      id: ticketType.id,
+      ...(input.quota === undefined ? {} : { soldCount: { lte: input.quota } }),
+    },
+    data: input,
+  });
+  if (changed.count === 0) {
     return {
       status: 409,
       body: {
@@ -336,9 +345,8 @@ export async function updateTicketType(
     };
   }
 
-  const updated = await deps.prisma.ticketType.update({
+  const updated = await deps.prisma.ticketType.findUniqueOrThrow({
     where: { id: ticketType.id },
-    data: input,
   });
   return {
     status: 200,

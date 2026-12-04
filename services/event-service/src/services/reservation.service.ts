@@ -34,7 +34,7 @@ export function serializeReservation(reservation: ReservationWithType) {
     status: reservation.status,
     expiresAt: reservation.expiresAt,
     createdAt: reservation.createdAt,
-    unitPrice: reservation.ticketType.price,
+    unitPrice: reservation.unitPrice,
   };
 }
 
@@ -78,7 +78,7 @@ export async function createReservation(
 
   const ticketType = await deps.prisma.ticketType.findUnique({
     where: { id: input.ticketTypeId },
-    select: { id: true, eventId: true },
+    select: { id: true, eventId: true, price: true },
   });
   if (!ticketType) {
     return {
@@ -122,6 +122,7 @@ export async function createReservation(
           eventId: input.eventId,
           ticketTypeId: input.ticketTypeId,
           quantity: input.quantity,
+          unitPrice: ticketType.price,
           status: "CONFIRMED",
           expiresAt,
         },
@@ -131,7 +132,17 @@ export async function createReservation(
 
     return { status: 201, body: { reservation: serializeReservation(reservation) } };
   } catch (error) {
-    if (error instanceof SoldOutError) return soldOut();
+    if (error instanceof SoldOutError) {
+      // The last seat can be taken between our pre-read and the conditional
+      // UPDATE. If this operationId already won on the other request, replay
+      // that reservation instead of reporting SOLD_OUT for the same intent.
+      const raced = await deps.prisma.reservation.findUnique({
+        where: { operationId: input.operationId },
+        include: reservationInclude,
+      });
+      if (raced) return replay(raced, input);
+      return soldOut();
+    }
 
     if ((error as { code?: string } | null)?.code === "P2002") {
       const raced = await deps.prisma.reservation.findUnique({
