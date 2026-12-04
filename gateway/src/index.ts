@@ -193,9 +193,20 @@ export function createGatewayApp(customConfig?: Partial<GatewayConfig>) {
       const target = getTargetService(url.pathname);
       const startedAt = performance.now();
       const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
-      const clientIp = server?.requestIP?.(request)?.address ?? "unknown";
-      const isLogin = request.method === "POST" && url.pathname === "/api/auth/login";
-      const isRegister = request.method === "POST" && url.pathname === "/api/auth/register";
+      // nginx terminates TLS/HTTP in production and forwards the real client
+      // address. Trust it only when the socket peer is private (the compose
+      // network / loopback); a directly published gateway must not let a
+      // caller rotate X-Real-IP to bypass the limiter.
+      const socketIp = server?.requestIP?.(request)?.address ?? "";
+      const privatePeer =
+        !socketIp ||
+        /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|::ffff:127\.)/.test(socketIp);
+      const clientIp =
+        (privatePeer ? request.headers.get("x-real-ip")?.trim() : "") || socketIp || "unknown";
+      // Normalize trailing slashes so /api/auth/login/ cannot skip the limiter.
+      const pathname = url.pathname.replace(/\/+$/, "") || "/";
+      const isLogin = request.method === "POST" && pathname === "/api/auth/login";
+      const isRegister = request.method === "POST" && pathname === "/api/auth/register";
 
       if (isLogin && loginLimiter.blocked(clientIp)) {
         set.status = 429;
@@ -250,6 +261,12 @@ export function createGatewayApp(customConfig?: Partial<GatewayConfig>) {
 
       // Centralized JWT Verification
       const authHeader = request.headers.get("authorization");
+      // The event catalogue is console-only; anonymous access would expose every
+      // event and bypass the STAFF/HOST per-event filtering below.
+      if (!authHeader && pathname.startsWith("/api/events")) {
+        set.status = 401;
+        return { code: "UNAUTHORIZED", message: "Authentication is required" };
+      }
       if (authHeader && authHeader.startsWith("Bearer ")) {
         const token = authHeader.slice(7).trim();
         const payload = (await jwt.verify(token)) as Record<string, any> | false;

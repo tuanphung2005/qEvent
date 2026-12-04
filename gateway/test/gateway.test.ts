@@ -29,6 +29,14 @@ describe("API Gateway (bun test)", () => {
 
     mockAdmission = new Elysia()
       .get("/health", () => ({ status: "ok" }))
+      .post("/api/auth/login", ({ set }) => {
+        set.status = 401;
+        return { code: "INVALID_CREDENTIALS", message: "Wrong email or password" };
+      })
+      .post("/api/auth/login/", ({ set }) => {
+        set.status = 401;
+        return { code: "INVALID_CREDENTIALS", message: "Wrong email or password" };
+      })
       .post("/api/orders", async ({ request }) => ({
         orderId: "ord-1",
         body: await request.json(),
@@ -101,14 +109,47 @@ describe("API Gateway (bun test)", () => {
     expect(body.downstream).toEqual({ event: "ok", admission: "ok", engagement: "ok" });
   });
 
-  it("Proxies GET /api/events to Event Service", async () => {
+  it("Proxies GET /api/events to Event Service and rejects anonymous callers", async () => {
     const { app } = getTestApp();
-    const res = await app.handle(new Request("http://localhost:8000/api/events"));
+    const anonymous = await app.handle(new Request("http://localhost:8000/api/events"));
+    expect(anonymous.status).toBe(401);
+
+    const token = await signToken({ sub: "user-1", role: "ORGANIZER" });
+    const res = await app.handle(
+      new Request("http://localhost:8000/api/events", {
+        headers: { authorization: `Bearer ${token}` },
+      })
+    );
 
     expect(res.status).toBe(200);
     expect(res.headers.get("x-request-id")).toBeString();
     const body = (await res.json()) as any;
     expect(body.events[0].id).toBe("evt-1");
+  });
+
+  it("rate-limits login by forwarded client IP and normalizes trailing slashes", async () => {
+    const { app } = getTestApp();
+    const attempt = (path: string, ip: string) =>
+      app.handle(
+        new Request(`http://localhost:8000${path}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-real-ip": ip },
+          body: JSON.stringify({ email: "a@b.c", password: "wrong" }),
+        })
+      );
+
+    for (let attemptCount = 0; attemptCount < 10; attemptCount += 1) {
+      const response = await attempt("/api/auth/login", "203.0.113.10");
+      expect(response.status).toBe(401);
+    }
+
+    // The same IP cannot bypass the limiter with a trailing slash.
+    const bypass = await attempt("/api/auth/login/", "203.0.113.10");
+    expect(bypass.status).toBe(429);
+
+    // A different client behind the same nginx gets its own bucket.
+    const otherClient = await attempt("/api/auth/login", "203.0.113.11");
+    expect(otherClient.status).toBe(401);
   });
 
   it("Proxies POST /api/orders with payload to Admission Service", async () => {
