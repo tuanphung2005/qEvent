@@ -5,6 +5,7 @@ import { createJwtAuth, deriveCurrentUser, isStaffOrOrganizer } from "../lib/aut
 import { fail } from "../lib/http";
 import { pageResult, pageSize, parseSince } from "../lib/pagination";
 import { buildQrToken } from "../lib/qr";
+import { eventAccessFailure } from "../services/event-access";
 
 export function ticketRoutes(deps: Deps, secret: string) {
   return new Elysia({ prefix: "/api", tags: ["tickets"] })
@@ -19,11 +20,27 @@ export function ticketRoutes(deps: Deps, secret: string) {
         if (!isStaffOrOrganizer(currentUser)) {
           return fail(set, 403, "FORBIDDEN", "Staff or organizer role is required");
         }
+        if (currentUser.role !== "ORGANIZER") {
+          const denied = await eventAccessFailure(deps, currentUser, query.eventId);
+          if (denied) {
+            set.status = denied.status as typeof set.status;
+            return denied.body;
+          }
+        }
 
         const limit = pageSize(query);
         const since = parseSince(query.since);
         if (query.since && !since) {
           return fail(set, 422, "INVALID_SINCE", "since must be an ISO date-time");
+        }
+        const statuses = ["PENDING_PAYMENT", "PAID", "CHECKED_IN", "CANCELLED"] as const;
+        if (query.status && !statuses.includes(query.status as (typeof statuses)[number])) {
+          return fail(
+            set,
+            422,
+            "INVALID_STATUS",
+            `status must be one of ${statuses.join(", ")}`
+          );
         }
 
         const where: Prisma.TicketWhereInput = { eventId: query.eventId };
@@ -128,6 +145,13 @@ export function ticketRoutes(deps: Deps, secret: string) {
         if (!isStaffOrOrganizer(currentUser) && ticket.userId !== currentUser.id) {
           return fail(set, 403, "FORBIDDEN", "Ticket belongs to another attendee");
         }
+        if (currentUser.role === "STAFF") {
+          const denied = await eventAccessFailure(deps, currentUser, ticket.eventId);
+          if (denied) {
+            set.status = denied.status as typeof set.status;
+            return denied.body;
+          }
+        }
 
         return {
           ticket: {
@@ -170,9 +194,24 @@ export function ticketRoutes(deps: Deps, secret: string) {
       if (ticket.userId !== currentUser.id && !isStaffOrOrganizer(currentUser)) {
         return fail(set, 403, "FORBIDDEN", "Ticket belongs to another attendee");
       }
+      if (currentUser.role === "STAFF" && ticket.userId !== currentUser.id) {
+        const denied = await eventAccessFailure(deps, currentUser, ticket.eventId);
+        if (denied) {
+          set.status = denied.status as typeof set.status;
+          return denied.body;
+        }
+      }
 
       if (ticket.status === "CANCELLED") {
         return fail(set, 409, "TICKET_CANCELLED", "Ticket has been cancelled");
+      }
+      if (ticket.status === "PENDING_PAYMENT") {
+        return fail(
+          set,
+          409,
+          "TICKET_NOT_PAID",
+          "Ticket payment has not been confirmed"
+        );
       }
 
       if (ticket.order.status !== "CONFIRMED") {

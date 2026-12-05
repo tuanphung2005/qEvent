@@ -4,7 +4,7 @@ import type { CurrentUser } from "../lib/auth";
 import { isStaffOrOrganizer } from "../lib/auth";
 import { verifyQrToken, verifyQrTokenSignature, verifyTotp } from "../lib/qr";
 import type { ServiceResult } from "../lib/result";
-import { InfraError } from "../services/event-client";
+import { eventAccessFailure } from "./event-access";
 
 export type OfflineScan = {
   ticketId: string;
@@ -25,45 +25,10 @@ const QR_ERRORS: Record<string, string> = {
   FUTURE: "Dynamic QR token timestamp is in the future",
 };
 
-/**
- * One assignment check per request/batch. A downstream outage must return 503,
- * never 403: a temporary event-service failure is not a revoked staff account.
- */
-async function eventAccessFailure(
-  deps: Deps,
-  user: CurrentUser,
-  eventId: string
-): Promise<ServiceResult | null> {
-  try {
-    const result = await deps.eventClient.checkEventAccess({
-      eventId,
-      userId: user.id,
-      role: user.role,
-    });
-    const body = result.body as { allowed?: unknown } | null;
-    if (result.status >= 200 && result.status < 300 && body?.allowed === true) return null;
-    return {
-      status: 403,
-      body: { code: "EVENT_FORBIDDEN", message: "Staff is not assigned to this event" },
-    };
-  } catch (error) {
-    if (error instanceof InfraError) {
-      return {
-        status: 503,
-        body: {
-          code: "EVENT_ACCESS_UNAVAILABLE",
-          message: "Event access could not be verified; retry without discarding scans",
-        },
-      };
-    }
-    throw error;
-  }
-}
-
 export async function checkIn(
   deps: Deps,
   user: CurrentUser | null,
-  input: { qrToken: string; deviceId?: string; gate?: string }
+  input: { qrToken: string; deviceId?: string; gate?: string; eventId?: string }
 ): Promise<ServiceResult> {
   if (!isStaffOrOrganizer(user)) {
     return { status: 403, body: { code: "FORBIDDEN", message: "Staff role is required" } };
@@ -79,6 +44,20 @@ export async function checkIn(
   }
 
   const { tid, eid, code } = verification.payload;
+
+  // The gate screen is bound to one event. A valid ticket for another event is
+  // still the wrong ticket at this gate: accepting it would write the scan into
+  // the selected event's feed and counters. Offline sync already rejects this.
+  if (input.eventId && input.eventId !== eid) {
+    return {
+      status: 400,
+      body: {
+        code: "EVENT_MISMATCH",
+        message: "Ticket belongs to a different event",
+      },
+    };
+  }
+
   const denied = await eventAccessFailure(deps, user!, eid);
   if (denied) return denied;
 
@@ -210,7 +189,10 @@ export async function syncOffline(
   const tickets = ticketIds.length
     ? await deps.prisma.ticket.findMany({
         where: { id: { in: ticketIds } },
-        include: { user: { select: { fullName: true } } },
+        include: {
+          user: { select: { fullName: true } },
+          order: { select: { status: true } },
+        },
       })
     : [];
   const byTicketId = new Map(tickets.map((ticket) => [ticket.id, ticket]));
@@ -236,6 +218,14 @@ export async function syncOffline(
     // Event scope check first; signed-token checks (when present) follow.
     if (ticket.eventId !== eventId) {
       results.push({ ticketId: scan.ticketId, status: "ERROR", reason: "EVENT_MISMATCH" });
+      continue;
+    }
+    if (ticket.order.status !== "CONFIRMED") {
+      results.push({
+        ticketId: scan.ticketId,
+        status: "ERROR",
+        reason: "ORDER_NOT_CONFIRMED",
+      });
       continue;
     }
 
@@ -270,8 +260,14 @@ export async function syncOffline(
 
     try {
       const outcome = await deps.prisma.$transaction(async (tx) => {
-        const current = await tx.ticket.findUnique({ where: { id: ticket.id } });
+        const current = await tx.ticket.findUnique({
+          where: { id: ticket.id },
+          include: { order: { select: { status: true } } },
+        });
         if (!current) return { kind: "ERROR" as const, reason: "TICKET_NOT_FOUND" };
+        if (current.order.status !== "CONFIRMED") {
+          return { kind: "ERROR" as const, reason: "ORDER_NOT_CONFIRMED" };
+        }
 
         if (current.status === "CHECKED_IN") {
           // Earliest physical scan wins, even when a later batch arrived first.

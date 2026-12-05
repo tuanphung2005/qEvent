@@ -121,6 +121,12 @@ describe("staff read endpoints", () => {
     });
     expect(badSince.status).toBe(422);
 
+    const badStatus = await call(app, `/api/tickets?eventId=${id}&status=BOGUS`, {
+      token: staff.token,
+    });
+    expect(badStatus.status).toBe(422);
+    expect(badStatus.data.code).toBe("INVALID_STATUS");
+
     const detail = await call(app, `/api/tickets/${ticketId}`, { token: staff.token });
     expect(detail.status).toBe(200);
     expect(detail.data.ticket.id).toBe(ticketId);
@@ -189,5 +195,54 @@ describe("staff read endpoints", () => {
       token: attendee.token,
     });
     expect(denied.status).toBe(403);
+  });
+
+  it("keeps staff reads inside the assigned event", async () => {
+    const eventClient = new FakeEventClient();
+    const { app } = makeTestApp({ eventClient });
+    const attendee = await registerAttendee(app);
+    const staff = await registerStaff(app);
+    const id = eventId();
+    await issueTickets(app, attendee.token, id, 1);
+
+    // The event-service says this staff account is not assigned to `id`.
+    eventClient.accessAllowed = false;
+    for (const path of [
+      `/api/orders?eventId=${id}`,
+      `/api/tickets?eventId=${id}`,
+      `/api/checkins?eventId=${id}`,
+      `/api/checkins/stats?eventId=${id}`,
+    ]) {
+      const response = await call(app, path, { token: staff.token });
+      expect(response.status).toBe(403);
+      expect(response.data.code).toBe("EVENT_FORBIDDEN");
+    }
+
+    // Organizers are not event-scoped.
+    const organizer = await registerOrganizer(app);
+    expect((await call(app, `/api/orders?eventId=${id}`, { token: organizer.token })).status).toBe(
+      200
+    );
+  });
+
+  it("rejects an online scan when the gate is bound to another event", async () => {
+    const { app } = makeTestApp({ eventClient: new FakeEventClient() });
+    const attendee = await registerAttendee(app);
+    const staff = await registerStaff(app);
+    const id = eventId();
+    const order = await issueTickets(app, attendee.token, id, 1);
+    const ticketId = order.tickets[0].id;
+    const qr = await call(app, `/api/tickets/${ticketId}/qr-token`, { token: attendee.token });
+
+    const mismatch = await call(app, "/api/checkins", {
+      method: "POST",
+      token: staff.token,
+      body: { qrToken: qr.data.qrToken, deviceId: "gate-test", eventId: "another-event" },
+    });
+    expect(mismatch.status).toBe(400);
+    expect(mismatch.data.code).toBe("EVENT_MISMATCH");
+
+    const stillPaid = await call(app, `/api/tickets/${ticketId}`, { token: attendee.token });
+    expect(stillPaid.data.ticket.status).toBe("PAID");
   });
 });

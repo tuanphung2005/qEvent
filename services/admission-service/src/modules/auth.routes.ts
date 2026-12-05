@@ -32,6 +32,9 @@ export function authRoutes(deps: Deps, secret: string) {
       async ({ body, jwtAuth, set }) => {
         const email = body.email.trim().toLowerCase();
         const fullName = body.fullName.trim();
+        if (!email || !fullName) {
+          return fail(set, 422, "INVALID_INPUT", "Email and full name are required");
+        }
 
         const existing = await deps.prisma.user.findUnique({ where: { email } });
         if (existing) {
@@ -67,7 +70,7 @@ export function authRoutes(deps: Deps, secret: string) {
       },
       {
         body: t.Object({
-          email: t.String({ minLength: 3 }),
+          email: t.String({ format: "email", minLength: 3 }),
           password: t.String({ minLength: 8 }),
           fullName: t.String({ minLength: 1 }),
           role: t.Optional(t.String()),

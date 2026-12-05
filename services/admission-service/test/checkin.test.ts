@@ -274,6 +274,10 @@ describe("offline check-in sync", () => {
     const scannedAt = Date.now() - 60_000;
     const token = signedOfflineToken(ticket, scannedAt);
 
+    // Flip a byte inside the signature, not the final base64 character: the
+    // last character can change only padding bits and still decode identically.
+    const tamperAt = token.length - 10;
+    const tamperedToken = `${token.slice(0, tamperAt)}${token[tamperAt] === "A" ? "B" : "A"}${token.slice(tamperAt + 1)}`;
     const tampered = await call(app, "/api/checkins/sync-offline", {
       method: "POST",
       token: staff.token,
@@ -284,7 +288,7 @@ describe("offline check-in sync", () => {
             ticketId: ticket.id,
             scannedAt: new Date(scannedAt).toISOString(),
             deviceId: "gate-1",
-            qrToken: `${token.slice(0, -1)}${token.endsWith("A") ? "B" : "A"}`,
+            qrToken: tamperedToken,
           },
         ],
       },

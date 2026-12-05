@@ -47,6 +47,9 @@ export function userRoutes(deps: Deps, secret: string) {
 
         const email = body.email.trim().toLowerCase();
         const fullName = body.fullName.trim();
+        if (!email || !fullName) {
+          return fail(set, 422, "INVALID_INPUT", "Email and full name are required");
+        }
         const passwordHash = await bcrypt.hash(body.password, 10);
 
         try {

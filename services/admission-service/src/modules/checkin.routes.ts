@@ -6,6 +6,7 @@ import { fail } from "../lib/http";
 import { keyId } from "../lib/keys";
 import { pageResult, pageSize, parseSince } from "../lib/pagination";
 import { checkIn, syncOffline } from "../services/checkin.service";
+import { eventAccessFailure } from "../services/event-access";
 
 export function checkinRoutes(deps: Deps, secret: string) {
   return new Elysia({ prefix: "/api", tags: ["checkins"] })
@@ -26,6 +27,7 @@ export function checkinRoutes(deps: Deps, secret: string) {
           qrToken: body.qrToken,
           deviceId: body.deviceId,
           gate: body.gate,
+          eventId: body.eventId,
         });
         set.status = result.status as typeof set.status;
         return result.body;
@@ -35,6 +37,7 @@ export function checkinRoutes(deps: Deps, secret: string) {
           qrToken: t.String({ minLength: 1 }),
           deviceId: t.Optional(t.String()),
           gate: t.Optional(t.String()),
+          eventId: t.Optional(t.String({ minLength: 1 })),
         }),
       }
     )
@@ -71,9 +74,20 @@ export function checkinRoutes(deps: Deps, secret: string) {
         }
 
         const eventId = query.eventId;
+        if (currentUser.role !== "ORGANIZER") {
+          const denied = await eventAccessFailure(deps, currentUser, eventId);
+          if (denied) {
+            set.status = denied.status as typeof set.status;
+            return denied.body;
+          }
+        }
         const [totalTickets, checkedIn, orderGroups, gateGroups, lastCheckin] =
           await Promise.all([
-            deps.prisma.ticket.count({ where: { eventId } }),
+            // Cancelled and unpaid tickets were never sellable inventory; they
+            // inflated "total/remaining" and the check-in percentage.
+            deps.prisma.ticket.count({
+              where: { eventId, status: { in: ["PAID", "CHECKED_IN"] } },
+            }),
             deps.prisma.ticket.count({ where: { eventId, status: "CHECKED_IN" } }),
             deps.prisma.order.groupBy({
               by: ["status"],
@@ -147,6 +161,13 @@ export function checkinRoutes(deps: Deps, secret: string) {
         }
         if (!isStaffOrOrganizer(currentUser)) {
           return fail(set, 403, "FORBIDDEN", "Staff or organizer role is required");
+        }
+        if (currentUser.role !== "ORGANIZER") {
+          const denied = await eventAccessFailure(deps, currentUser, query.eventId);
+          if (denied) {
+            set.status = denied.status as typeof set.status;
+            return denied.body;
+          }
         }
 
         const since = parseSince(query.since);

@@ -3,6 +3,7 @@ import type { Deps } from "../deps";
 import { createJwtAuth, deriveCurrentUser, isStaffOrOrganizer } from "../lib/auth";
 import { fail } from "../lib/http";
 import { pageSize } from "../lib/pagination";
+import { eventAccessFailure } from "../services/event-access";
 import { listOrders, placeOrder, serializeOrder } from "../services/order.service";
 
 export function orderRoutes(deps: Deps, secret: string) {
@@ -42,6 +43,13 @@ export function orderRoutes(deps: Deps, secret: string) {
         }
         if (!isStaffOrOrganizer(currentUser)) {
           return fail(set, 403, "FORBIDDEN", "Staff or organizer role is required");
+        }
+        if (currentUser.role !== "ORGANIZER") {
+          const denied = await eventAccessFailure(deps, currentUser, query.eventId);
+          if (denied) {
+            set.status = denied.status as typeof set.status;
+            return denied.body;
+          }
         }
 
         const result = await listOrders(deps, {
@@ -83,6 +91,13 @@ export function orderRoutes(deps: Deps, secret: string) {
       const privileged = currentUser.role === "STAFF" || currentUser.role === "ORGANIZER";
       if (!privileged && order.userId !== currentUser.id) {
         return fail(set, 404, "ORDER_NOT_FOUND", "Order was not found");
+      }
+      if (currentUser.role === "STAFF") {
+        const denied = await eventAccessFailure(deps, currentUser, order.eventId);
+        if (denied) {
+          set.status = denied.status as typeof set.status;
+          return denied.body;
+        }
       }
 
       return {
