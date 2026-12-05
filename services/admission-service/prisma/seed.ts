@@ -221,6 +221,13 @@ async function main() {
         quantity: order.quantity,
         totalAmount: order.totalAmount,
         failureCode: order.failureCode ?? null,
+        // PENDING/PENDING_RECONCILIATION rows are demo states. A far-future
+        // lease keeps the background reconciler from promoting them 30s after
+        // seed and erasing the very statuses the console is meant to show.
+        leaseUntil:
+          order.status === "PENDING" || order.status === "PENDING_RECONCILIATION"
+            ? new Date("2099-01-01T00:00:00.000Z")
+            : null,
       },
     });
 

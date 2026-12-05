@@ -69,6 +69,7 @@ export function inviteRoutes(deps: Deps, secret: string) {
         if (!currentUser) return fail(set, 401, "UNAUTHORIZED", "Authentication is required");
         const result = await redeemInvite(deps, currentUser, params.code);
         set.status = result.status;
+        if (result.location) set.headers.location = result.location;
         return result.body;
       },
       { params: codeParams }

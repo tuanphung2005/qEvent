@@ -198,6 +198,53 @@ describe("ticket ordering saga", () => {
     expect(replayAfter.data.order.id).toBe(pending.data.order.id);
   });
 
+  it("reconciles a seeded pending order without duplicating its ticket", async () => {
+    const fake = new FakeEventClient(() => ({ status: 201, body: { unitPrice: 25 } }));
+    const { deps } = makeTestApp({ eventClient: fake });
+    const user = await prisma.user.create({
+      data: {
+        email: `reconcile-${crypto.randomUUID()}@test.local`,
+        passwordHash: "x",
+        fullName: "Reconcile User",
+      },
+    });
+    const key = crypto.randomUUID();
+    const order = await prisma.order.create({
+      data: {
+        userId: user.id,
+        eventId: "event-reconcile",
+        ticketTypeId: "ticket-type-reconcile",
+        idempotencyKey: key,
+        operationId: crypto.randomUUID(),
+        status: "PENDING_RECONCILIATION",
+        quantity: 1,
+      },
+    });
+    await prisma.ticket.create({
+      data: {
+        orderId: order.id,
+        userId: user.id,
+        eventId: "event-reconcile",
+        ticketTypeId: "ticket-type-reconcile",
+        status: "PENDING_PAYMENT",
+        qrSecret: crypto.randomBytes(20).toString("hex"),
+      },
+    });
+    await prisma.idempotencyLog.create({
+      data: { userId: user.id, key, fingerprint: "fp", orderId: order.id, status: "PENDING" },
+    });
+
+    expect(await reconcileOnce(deps)).toBe(1);
+
+    const confirmed = await prisma.order.findUniqueOrThrow({
+      where: { id: order.id },
+      include: { tickets: true },
+    });
+    expect(confirmed.status).toBe("CONFIRMED");
+    expect(confirmed.tickets).toHaveLength(1);
+    expect(confirmed.tickets[0].status).toBe("PAID");
+  });
+
   it("returns 202 when the event service answers 5xx", async () => {
     const fake = new FakeEventClient(() => ({ status: 503, body: {} }));
     const { app } = makeTestApp({ eventClient: fake });

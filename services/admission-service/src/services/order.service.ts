@@ -393,31 +393,51 @@ async function issueTickets(
       throw new Error("ORDER_NOT_CONFIRMABLE");
     }
 
+    // Reconcile a seed/partial order without minting a second ticket set: count
+    // usable tickets that already exist, promote pending payment, create only
+    // the missing units.
+    const existingTickets = await tx.ticket.findMany({
+      where: { orderId: order.id },
+      orderBy: { createdAt: "asc" },
+    });
+    const usable = existingTickets.filter((ticket) => ticket.status !== "CANCELLED");
+    await tx.ticket.updateMany({
+      where: { orderId: order.id, status: "PENDING_PAYMENT" },
+      data: { status: "PAID" },
+    });
+
+    let existingRedemption = null;
     if (order.source === "INVITE") {
       if (!order.inviteId) throw new Error("INVITE_ID_MISSING");
-      // Claim one use atomically with ticket creation. A precheck alone would
-      // let two concurrent redemptions overrun maxUses.
-      const now = deps.now();
-      const used = await tx.$executeRaw`
-        UPDATE "EventInvite"
-        SET "usedCount" = "usedCount" + 1
-        WHERE "id" = ${order.inviteId}
-          AND "usedCount" < "maxUses"
-          AND "revokedAt" IS NULL
-          AND ("expiresAt" IS NULL OR "expiresAt" > ${now})
-      `;
-      if (used === 0) {
-        const invite = await tx.eventInvite.findUnique({ where: { id: order.inviteId } });
-        if (!invite || invite.revokedAt) throw new InviteUnavailableError("INVITE_REVOKED");
-        if (invite.expiresAt && invite.expiresAt <= now) {
-          throw new InviteUnavailableError("INVITE_EXPIRED");
+      existingRedemption = await tx.inviteRedemption.findUnique({
+        where: { inviteId_userId: { inviteId: order.inviteId, userId: order.userId } },
+      });
+      if (!existingRedemption) {
+        // Claim one use atomically with ticket creation. A precheck alone would
+        // let two concurrent redemptions overrun maxUses.
+        const now = deps.now();
+        const used = await tx.$executeRaw`
+          UPDATE "EventInvite"
+          SET "usedCount" = "usedCount" + 1
+          WHERE "id" = ${order.inviteId}
+            AND "usedCount" < "maxUses"
+            AND "revokedAt" IS NULL
+            AND ("expiresAt" IS NULL OR "expiresAt" > ${now})
+        `;
+        if (used === 0) {
+          const invite = await tx.eventInvite.findUnique({ where: { id: order.inviteId } });
+          if (!invite || invite.revokedAt) throw new InviteUnavailableError("INVITE_REVOKED");
+          if (invite.expiresAt && invite.expiresAt <= now) {
+            throw new InviteUnavailableError("INVITE_EXPIRED");
+          }
+          throw new InviteUnavailableError("INVITE_EXHAUSTED");
         }
-        throw new InviteUnavailableError("INVITE_EXHAUSTED");
       }
     }
 
-    let firstTicketId: string | null = null;
-    for (let index = 0; index < order.quantity; index++) {
+    let firstTicketId: string | null = usable[0]?.id ?? null;
+    const missing = Math.max(order.quantity - usable.length, 0);
+    for (let index = 0; index < missing; index++) {
       const ticket = await tx.ticket.create({
         data: {
           orderId: order.id,
@@ -431,7 +451,7 @@ async function issueTickets(
       firstTicketId ??= ticket.id;
     }
 
-    if (order.source === "INVITE") {
+    if (order.source === "INVITE" && !existingRedemption) {
       await tx.inviteRedemption.create({
         data: {
           inviteId: order.inviteId!,
@@ -527,7 +547,15 @@ export async function reconcileOnce(deps: Deps, limit = 10): Promise<number> {
     processed++;
     try {
       await reconcileOrder(deps, candidate);
-    } catch {
+    } catch (error) {
+      // Log the swallowed cause; a silent retry loop hid a stuck order before.
+      console.warn(
+        JSON.stringify({
+          scope: "reconcile",
+          orderId: candidate.id,
+          error: error instanceof Error ? error.message : String(error),
+        })
+      );
       // The call has already returned/failed, so no work is in flight: release
       // the lease immediately instead of waiting 30s for the next recovery.
       await deps.prisma.order
@@ -554,7 +582,8 @@ async function reconcileOrder(
 ): Promise<void> {
   if (order.status === "COMPENSATING") {
     const released = await deps.eventClient.releaseReservation(order.operationId);
-    if (released.status >= 300) return;
+    // 404 means the reservation is already gone; that is the desired end state.
+    if (released.status >= 300 && released.status !== 404) return;
     await markFailed(deps, order.id, order.failureCode ?? "COMPENSATION_COMPLETE");
     await complete(deps, order.userId, order.idempotencyKey, 409, {
       code: order.failureCode ?? "ORDER_FAILED",
@@ -571,10 +600,25 @@ async function reconcileOrder(
   });
 
   if (reservation.status >= 200 && reservation.status < 300) {
-    const confirmed = await issueTickets(deps, order.id, reservation.body);
-    await complete(deps, order.userId, order.idempotencyKey, 201, {
-      order: serializeOrder(confirmed),
-    });
+    try {
+      const confirmed = await issueTickets(deps, order.id, reservation.body);
+      await complete(deps, order.userId, order.idempotencyKey, 201, {
+        order: serializeOrder(confirmed),
+      });
+    } catch (error) {
+      // The invite expired/ran out between reservation retries. Without this
+      // branch the reconciler retries forever and the held seats never release.
+      if (error instanceof InviteUnavailableError) {
+        await markFailed(deps, order.id, error.code);
+        await deps.eventClient.releaseReservation(order.operationId).catch(() => {});
+        await complete(deps, order.userId, order.idempotencyKey, 409, {
+          code: error.code,
+          message: INVITE_MESSAGES[error.code],
+        });
+        return;
+      }
+      throw error;
+    }
     return;
   }
 

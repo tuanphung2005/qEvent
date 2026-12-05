@@ -311,6 +311,9 @@ function ticketSummary(ticket: RedeemedTicket) {
     id: ticket.id,
     eventId: ticket.eventId,
     ticketTypeId: ticket.ticketTypeId,
+    // Redemption only completes for a confirmed order (placeOrder created the
+    // ticket in the same transaction that flipped it to CONFIRMED).
+    orderStatus: "CONFIRMED",
     status: ticket.status,
     checkedInAt: ticket.checkedInAt,
     createdAt: ticket.createdAt,
@@ -378,6 +381,20 @@ export async function redeemInvite(
       };
     }
     return { status: 201, body: { ticket: ticketSummary(ticket), alreadyRedeemed: false } };
+  }
+
+  // The order exists but Event service did not answer. It will be reconciled;
+  // a 202 would be treated as a success by openapi-fetch and crash the clients,
+  // which expect `{ ticket }`. Fail with a retryable code instead.
+  if (result.status === 202) {
+    return {
+      status: 503,
+      body: {
+        code: "ORDER_PENDING",
+        message: "Ticket is being issued. Try again in a few seconds.",
+      },
+      location: result.location,
+    };
   }
 
   return result;
