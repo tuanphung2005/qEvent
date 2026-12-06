@@ -207,6 +207,7 @@ export class InMemoryPrisma {
       return list.map((p) => {
         const options = this.pollOptions
           .filter((o) => o.pollId === p.id)
+          .sort((a, b) => (a.orderNum ?? 0) - (b.orderNum ?? 0))
           .map((opt) => {
             const votes = this.pollVotes.filter((v) => v.optionId === opt.id);
             return {
@@ -226,7 +227,9 @@ export class InMemoryPrisma {
     findUnique: async (args: any) => {
       const p = this.polls.find((item) => item.id === args.where.id);
       if (!p) return null;
-      const options = this.pollOptions.filter((o) => o.pollId === p.id);
+      const options = this.pollOptions
+        .filter((o) => o.pollId === p.id)
+        .sort((a, b) => (a.orderNum ?? 0) - (b.orderNum ?? 0));
       return { ...p, options };
     },
     create: async (args: any) => {
@@ -249,6 +252,7 @@ export class InMemoryPrisma {
             pollId,
             content: opt.content,
             voteCount: opt.voteCount ?? 0,
+            orderNum: opt.orderNum ?? 0,
           };
           this.pollOptions.push(optItem);
           createdOptions.push(optItem);

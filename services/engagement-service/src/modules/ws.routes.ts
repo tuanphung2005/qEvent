@@ -2,6 +2,7 @@ import { Elysia, t } from "elysia";
 import type { Deps } from "../deps";
 import { createJwtAuth } from "../lib/auth";
 import { broadcaster } from "../lib/broadcast";
+import { AccessError, requireSessionAccess } from "../lib/br6";
 import { extractWsToken } from "../lib/ws-token";
 
 type JwtVerifier = {
@@ -81,6 +82,11 @@ export function wsRoutes(deps: Deps, jwtSecret: string) {
           return;
         }
 
+        if (message.type === "PING") {
+          ws.send(JSON.stringify({ type: "PONG" }));
+          return;
+        }
+
         if (message.type === "JOIN_SESSION" && message.sessionId) {
           const data = ws.data as AuthenticatedData;
           if (data.role === "HOST" && data.userId) {
@@ -108,10 +114,23 @@ export function wsRoutes(deps: Deps, jwtSecret: string) {
             }
           }
 
-          const unsubscribe = broadcaster.subscribeQa(message.sessionId, {
-            send: (data: string) => ws.send(data),
+          if (data.role === "ATTENDEE" && data.userId) {
+            try {
+              await requireSessionAccess(deps, data.userId, message.sessionId);
+            } catch (error) {
+              const code = error instanceof AccessError ? error.code : "SESSION_UNAVAILABLE";
+              ws.send(JSON.stringify({ type: "ERROR", code }));
+              return;
+            }
+          }
+
+          // A socket has exactly one room: leaving the previous one prevents
+          // duplicate frames and unbounded stale subscriptions after switches.
+          const socketData = ws.data as any;
+          socketData._unsubscribeQa?.();
+          socketData._unsubscribeQa = broadcaster.subscribeQa(message.sessionId, {
+            send: (message: string) => ws.send(message),
           });
-          (ws.data as any)._unsubscribeQa = unsubscribe;
           ws.send(JSON.stringify({ type: "JOINED_SESSION", sessionId: message.sessionId }));
         }
       },
@@ -131,6 +150,11 @@ export function wsRoutes(deps: Deps, jwtSecret: string) {
       },
       async message(ws, message) {
         if (!(await waitForAuthentication(ws))) {
+          return;
+        }
+
+        if (message.type === "PING") {
+          ws.send(JSON.stringify({ type: "PONG" }));
           return;
         }
 
@@ -169,10 +193,21 @@ export function wsRoutes(deps: Deps, jwtSecret: string) {
             }
           }
 
-          const unsubscribe = broadcaster.subscribeGame(message.gameId, {
-            send: (data: string) => ws.send(data),
+          if (data.role === "ATTENDEE" && data.userId) {
+            try {
+              await requireSessionAccess(deps, data.userId, game.sessionId);
+            } catch (error) {
+              const code = error instanceof AccessError ? error.code : "SESSION_UNAVAILABLE";
+              ws.send(JSON.stringify({ type: "ERROR", code }));
+              return;
+            }
+          }
+
+          const socketData = ws.data as any;
+          socketData._unsubscribeGame?.();
+          socketData._unsubscribeGame = broadcaster.subscribeGame(message.gameId, {
+            send: (message: string) => ws.send(message),
           });
-          (ws.data as any)._unsubscribeGame = unsubscribe;
           ws.send(
             JSON.stringify({
               type: "JOINED_GAME",

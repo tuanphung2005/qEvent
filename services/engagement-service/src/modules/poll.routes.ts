@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { Elysia, t } from "elysia";
 import type { Deps } from "../deps";
 import { createJwtAuth, deriveCurrentUser, isHostRole } from "../lib/auth";
@@ -20,6 +21,7 @@ export function pollRoutes(deps: Deps, jwtSecret: string) {
           where: { sessionId: params.sessionId, deletedAt: null },
           include: {
             options: {
+              orderBy: { orderNum: "asc" },
               include: {
                 votes: currentUser ? { where: { userId: currentUser.id } } : false,
               },
@@ -49,6 +51,7 @@ export function pollRoutes(deps: Deps, jwtSecret: string) {
                 pollId: opt.pollId,
                 content: opt.content,
                 voteCount: opt.voteCount,
+                orderNum: opt.orderNum,
               };
             });
 
@@ -90,6 +93,10 @@ export function pollRoutes(deps: Deps, jwtSecret: string) {
         const denied = await requireHostSession(deps, currentUser, set, params.sessionId);
         if (denied) return denied;
 
+        const title = body.title.trim();
+        if (!title) {
+          return fail(set, 400, "INVALID_TITLE", "Poll title must not be empty");
+        }
         const options = body.options.map((o) => o.trim()).filter((o) => o.length > 0);
         if (options.length < 2) {
           return fail(set, 400, "INVALID_OPTIONS", "Poll must have at least 2 options");
@@ -98,13 +105,13 @@ export function pollRoutes(deps: Deps, jwtSecret: string) {
         const poll = await deps.prisma.poll.create({
           data: {
             sessionId: params.sessionId,
-            title: body.title.trim(),
+            title,
             options: {
-              create: options.map((content) => ({ content, voteCount: 0 })),
+              create: options.map((content, index) => ({ content, voteCount: 0, orderNum: index })),
             },
           },
           include: {
-            options: true,
+            options: { orderBy: { orderNum: "asc" } },
           },
         });
 
@@ -133,7 +140,7 @@ export function pollRoutes(deps: Deps, jwtSecret: string) {
 
         const poll = await deps.prisma.poll.findUnique({
           where: { id: params.pollId },
-          include: { options: true },
+          include: { options: { orderBy: { orderNum: "asc" } } },
         });
         if (!poll || poll.deletedAt) {
           return fail(set, 404, "POLL_NOT_FOUND", "Poll was not found");
@@ -156,59 +163,66 @@ export function pollRoutes(deps: Deps, jwtSecret: string) {
           throw error;
         }
 
-        const result = await deps.prisma.$transaction(async (tx) => {
-          // Check if user already voted for any option in this poll
-          const existingVote = await tx.pollVote.findFirst({
-            where: {
-              userId: currentUser.id,
-              option: { pollId: poll.id },
-            },
-          });
-
-          if (existingVote) {
-            if (existingVote.optionId === body.optionId) {
-              // Same option -> unvote
-              await tx.pollVote.delete({ where: { id: existingVote.id } });
-              await tx.pollOption.update({
-                where: { id: body.optionId },
-                data: { voteCount: { decrement: 1 } },
-              });
-              return { voted: false, optionId: body.optionId };
-            } else {
-              // Switch option
-              await tx.pollVote.delete({ where: { id: existingVote.id } });
-              await tx.pollOption.update({
-                where: { id: existingVote.optionId },
-                data: { voteCount: { decrement: 1 } },
-              });
-
-              await tx.pollVote.create({
-                data: {
-                  optionId: body.optionId,
+        let result: { voted: boolean; optionId: string };
+        try {
+          // Serializable: two concurrent first votes for different options must
+          // not both create a row (the unique key is per option, not per poll).
+          result = await deps.prisma.$transaction(
+            async (tx) => {
+              // Check if user already voted for any option in this poll
+              const existingVote = await tx.pollVote.findFirst({
+                where: {
                   userId: currentUser.id,
+                  option: { pollId: poll.id },
                 },
+              });
+
+              if (existingVote) {
+                if (existingVote.optionId === body.optionId) {
+                  // Same option -> unvote
+                  await tx.pollVote.delete({ where: { id: existingVote.id } });
+                  await tx.pollOption.update({
+                    where: { id: body.optionId },
+                    data: { voteCount: { decrement: 1 } },
+                  });
+                  return { voted: false, optionId: body.optionId };
+                }
+
+                // Switch option
+                await tx.pollVote.delete({ where: { id: existingVote.id } });
+                await tx.pollOption.update({
+                  where: { id: existingVote.optionId },
+                  data: { voteCount: { decrement: 1 } },
+                });
+                await tx.pollVote.create({
+                  data: { optionId: body.optionId, userId: currentUser.id },
+                });
+                await tx.pollOption.update({
+                  where: { id: body.optionId },
+                  data: { voteCount: { increment: 1 } },
+                });
+                return { voted: true, optionId: body.optionId };
+              }
+
+              // First time vote
+              await tx.pollVote.create({
+                data: { optionId: body.optionId, userId: currentUser.id },
               });
               await tx.pollOption.update({
                 where: { id: body.optionId },
                 data: { voteCount: { increment: 1 } },
               });
               return { voted: true, optionId: body.optionId };
-            }
-          } else {
-            // First time vote
-            await tx.pollVote.create({
-              data: {
-                optionId: body.optionId,
-                userId: currentUser.id,
-              },
-            });
-            await tx.pollOption.update({
-              where: { id: body.optionId },
-              data: { voteCount: { increment: 1 } },
-            });
-            return { voted: true, optionId: body.optionId };
+            },
+            { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+          );
+        } catch (error) {
+          const code = (error as { code?: string } | null)?.code;
+          if (code === "P2002" || code === "P2034") {
+            return fail(set, 409, "VOTE_CONFLICT", "Vote was already recorded; retry to change it");
           }
-        });
+          throw error;
+        }
 
         broadcaster.broadcastQa(poll.sessionId, {
           type: "POLL_VOTED",
@@ -242,7 +256,7 @@ export function pollRoutes(deps: Deps, jwtSecret: string) {
 
         const poll = await deps.prisma.poll.findUnique({
           where: { id: params.pollId },
-          include: { options: true },
+          include: { options: { orderBy: { orderNum: "asc" } } },
         });
         if (!poll || poll.deletedAt) {
           return fail(set, 404, "POLL_NOT_FOUND", "Poll was not found");
@@ -255,19 +269,33 @@ export function pollRoutes(deps: Deps, jwtSecret: string) {
           return fail(set, 400, "NO_CHANGES", "Nothing to update");
         }
 
+        const title = body.title?.trim();
+        if (title !== undefined && !title) {
+          return fail(set, 400, "INVALID_TITLE", "Poll title must not be empty");
+        }
+
         const options = body.options
           ? body.options.map((option) => option.trim()).filter((option) => option.length > 0)
           : null;
         if (options && options.length < 2) {
           return fail(set, 400, "INVALID_OPTIONS", "Poll must have at least 2 options");
         }
-        if (options && poll.options.length > 0) {
-          // Votes are attached to option ids; replacing the option set clears them.
+        const currentOptions = poll.options.map((option) => option.content);
+        const optionsChanged =
+          options !== null &&
+          (options.length !== currentOptions.length ||
+            options.some((content, index) => content !== currentOptions[index]));
+
+        // A title-only edit must not touch the option rows: votes are attached
+        // to option ids, so re-creating them silently resets the poll to 0.
+        if (optionsChanged) {
           await deps.prisma.$transaction(async (tx) => {
             await tx.pollVote.deleteMany({ where: { option: { pollId: poll.id } } });
             await tx.pollOption.deleteMany({ where: { pollId: poll.id } });
-            for (const content of options) {
-              await tx.pollOption.create({ data: { pollId: poll.id, content } });
+            for (const [index, content] of options.entries()) {
+              await tx.pollOption.create({
+                data: { pollId: poll.id, content, orderNum: index },
+              });
             }
           });
         }
@@ -275,10 +303,10 @@ export function pollRoutes(deps: Deps, jwtSecret: string) {
         const updated = await deps.prisma.poll.update({
           where: { id: poll.id },
           data: {
-            title: body.title?.trim(),
+            title,
             isActive: body.isActive,
           },
-          include: { options: true },
+          include: { options: { orderBy: { orderNum: "asc" } } },
         });
 
         broadcaster.broadcastQa(poll.sessionId, {
@@ -357,7 +385,7 @@ export function pollRoutes(deps: Deps, jwtSecret: string) {
         const restored = await deps.prisma.poll.update({
           where: { id: poll.id },
           data: { deletedAt: null },
-          include: { options: true },
+          include: { options: { orderBy: { orderNum: "asc" } } },
         });
         broadcaster.broadcastQa(poll.sessionId, {
           type: "POLL_CREATED",

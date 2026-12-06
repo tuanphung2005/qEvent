@@ -158,6 +158,12 @@ export function gameRoutes(deps: Deps, jwtSecret: string) {
           },
         });
 
+        // Present screens subscribe to the Q&A channel before a game exists.
+        broadcaster.broadcastQa(params.sessionId, {
+          type: "GAME_CREATED",
+          gameId: game.id,
+        });
+
         set.status = 201;
         return { game };
       },
@@ -231,9 +237,16 @@ export function gameRoutes(deps: Deps, jwtSecret: string) {
           );
         }
 
+        const content = body.content.trim();
+        if (!content) {
+          return fail(set, 400, "INVALID_CONTENT", "Question must not be empty");
+        }
         const options = body.options.map((o) => o.trim());
         if (options.length < 2 || options.length > 6) {
           return fail(set, 400, "INVALID_OPTIONS", "Question must have between 2 and 6 options");
+        }
+        if (options.some((option) => !option)) {
+          return fail(set, 400, "INVALID_OPTIONS", "Question options must not be empty");
         }
         if (body.correctOption < 0 || body.correctOption >= options.length) {
           return fail(
@@ -271,7 +284,7 @@ export function gameRoutes(deps: Deps, jwtSecret: string) {
             data: {
               gameId: params.gameId,
               orderNum: nextOrderNum,
-              content: body.content.trim(),
+              content,
               options,
               correctOption: body.correctOption,
               timeLimitSec,
@@ -287,6 +300,11 @@ export function gameRoutes(deps: Deps, jwtSecret: string) {
             "Game status changed while adding question"
           );
         }
+
+        broadcaster.broadcastGame(params.gameId, {
+          type: "GAME_UPDATED",
+          gameId: params.gameId,
+        });
 
         set.status = 201;
         return { question };
@@ -335,11 +353,18 @@ export function gameRoutes(deps: Deps, jwtSecret: string) {
           return fail(set, 404, "QUESTION_NOT_FOUND", "Question was not found");
         }
 
+        const content = body.content === undefined ? undefined : body.content.trim();
+        if (content !== undefined && !content) {
+          return fail(set, 400, "INVALID_CONTENT", "Question must not be empty");
+        }
         const options = body.options
           ? body.options.map((option) => option.trim())
           : question.options;
         if (options.length < 2 || options.length > 6) {
           return fail(set, 400, "INVALID_OPTIONS", "Question must have between 2 and 6 options");
+        }
+        if (options.some((option) => !option)) {
+          return fail(set, 400, "INVALID_OPTIONS", "Question options must not be empty");
         }
 
         const correctOption = body.correctOption ?? question.correctOption;
@@ -365,11 +390,16 @@ export function gameRoutes(deps: Deps, jwtSecret: string) {
         const updated = await deps.prisma.quizQuestion.update({
           where: { id: question.id },
           data: {
-            content: body.content?.trim(),
+            content,
             options,
             correctOption,
             timeLimitSec,
           },
+        });
+
+        broadcaster.broadcastGame(params.gameId, {
+          type: "GAME_UPDATED",
+          gameId: params.gameId,
         });
 
         return { question: updated };
@@ -427,6 +457,11 @@ export function gameRoutes(deps: Deps, jwtSecret: string) {
           data: { deletedAt: new Date() },
         });
 
+        broadcaster.broadcastGame(params.gameId, {
+          type: "GAME_UPDATED",
+          gameId: params.gameId,
+        });
+
         set.status = 204;
       },
       {
@@ -473,6 +508,11 @@ export function gameRoutes(deps: Deps, jwtSecret: string) {
         const restored = await deps.prisma.quizQuestion.update({
           where: { id: question.id },
           data: { deletedAt: null },
+        });
+
+        broadcaster.broadcastGame(params.gameId, {
+          type: "GAME_UPDATED",
+          gameId: params.gameId,
         });
 
         return { question: restored };
@@ -1031,16 +1071,30 @@ export function gameRoutes(deps: Deps, jwtSecret: string) {
         const isCorrect = body.selectedOption === currentQ.correctOption;
         const score = calculateQuizScore(isCorrect, responseTimeMs, currentQ.timeLimitSec);
 
-        await deps.prisma.quizAnswer.create({
-          data: {
-            questionId: currentQ.id,
-            userId: currentUser.id,
-            selectedOption: body.selectedOption,
-            responseTimeMs,
-            score,
-            answeredAt: deps.now(),
-          },
-        });
+        try {
+          await deps.prisma.quizAnswer.create({
+            data: {
+              questionId: currentQ.id,
+              userId: currentUser.id,
+              selectedOption: body.selectedOption,
+              responseTimeMs,
+              score,
+              answeredAt: deps.now(),
+            },
+          });
+        } catch (error) {
+          // Two taps race the read above. The unique key is the real gate, so
+          // losing the race is a business rejection, not a server error.
+          if ((error as { code?: string } | null)?.code === "P2002") {
+            return fail(
+              set,
+              409,
+              "ALREADY_ANSWERED",
+              "You have already submitted an answer for this question"
+            );
+          }
+          throw error;
+        }
 
         return {
           isCorrect,

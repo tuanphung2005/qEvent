@@ -42,8 +42,11 @@ model PollOption {
   pollId    String
   content   String
   voteCount Int        @default(0)
+  orderNum  Int        @default(0)
   poll      Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
   votes     PollVote[]
+
+  @@index([pollId, orderNum])
 }
 
 model PollVote {

@@ -74,11 +74,16 @@ export function qaRoutes(deps: Deps, jwtSecret: string) {
           throw error;
         }
 
+        const content = body.content.trim();
+        if (!content) {
+          return fail(set, 400, "INVALID_CONTENT", "Question must not be empty");
+        }
+
         const question = await deps.prisma.qAQuestion.create({
           data: {
             sessionId: params.sessionId,
             userId: currentUser.id,
-            content: body.content.trim(),
+            content,
             upvotes: 0,
           },
         });
@@ -121,39 +126,43 @@ export function qaRoutes(deps: Deps, jwtSecret: string) {
           throw error;
         }
 
-        const result = await deps.prisma.$transaction(async (tx) => {
-          const existingVote = await tx.qAVote.findUnique({
-            where: {
-              questionId_userId: {
-                questionId: question.id,
-                userId: currentUser.id,
+        let result: { upvotes: number; hasVoted: boolean };
+        try {
+          result = await deps.prisma.$transaction(async (tx) => {
+            const existingVote = await tx.qAVote.findUnique({
+              where: {
+                questionId_userId: {
+                  questionId: question.id,
+                  userId: currentUser.id,
+                },
               },
-            },
-          });
+            });
 
-          if (existingVote) {
-            await tx.qAVote.delete({
-              where: { id: existingVote.id },
-            });
-            const updated = await tx.qAQuestion.update({
-              where: { id: question.id },
-              data: { upvotes: { decrement: 1 } },
-            });
-            return { upvotes: Math.max(0, updated.upvotes), hasVoted: false };
-          } else {
+            if (existingVote) {
+              await tx.qAVote.delete({ where: { id: existingVote.id } });
+              const updated = await tx.qAQuestion.update({
+                where: { id: question.id },
+                data: { upvotes: { decrement: 1 } },
+              });
+              return { upvotes: Math.max(0, updated.upvotes), hasVoted: false };
+            }
+
             await tx.qAVote.create({
-              data: {
-                questionId: question.id,
-                userId: currentUser.id,
-              },
+              data: { questionId: question.id, userId: currentUser.id },
             });
             const updated = await tx.qAQuestion.update({
               where: { id: question.id },
               data: { upvotes: { increment: 1 } },
             });
             return { upvotes: updated.upvotes, hasVoted: true };
+          });
+        } catch (error) {
+          const code = (error as { code?: string } | null)?.code;
+          if (code === "P2002" || code === "P2034") {
+            return fail(set, 409, "VOTE_CONFLICT", "Vote was already recorded; retry");
           }
-        });
+          throw error;
+        }
 
         broadcaster.broadcastQa(question.sessionId, {
           type: "QUESTION_VOTED",

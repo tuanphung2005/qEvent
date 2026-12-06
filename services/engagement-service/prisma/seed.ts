@@ -273,9 +273,10 @@ async function main() {
           title: poll.title,
           isActive: poll.isActive,
           options: {
-            create: poll.options.map((option) => ({
+            create: poll.options.map((option, index) => ({
               content: option.content,
               voteCount: option.votes,
+              orderNum: index,
             })),
           },
         },

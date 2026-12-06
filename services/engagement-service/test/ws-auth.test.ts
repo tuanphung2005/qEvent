@@ -63,7 +63,9 @@ describe("engagement WebSocket authentication", () => {
     const { app } = makeTestApp();
     const server = app.listen(0);
     const port = (server.server as any).port;
-    const token = await signToken("attendee-1");
+    // STAFF/ORGANIZER may join without an attendee check-in; attendee joins
+    // are covered by the BR-6 authorization test below.
+    const token = await signToken("staff-1", "STAFF");
 
     const { ws, messages } = await connect(
       `ws://localhost:${port}/ws/qa?token=${encodeURIComponent(token)}`
@@ -79,6 +81,30 @@ describe("engagement WebSocket authentication", () => {
     expect(JSON.parse(String(messages[0]))).toEqual({
       type: "JOINED_SESSION",
       sessionId: "session-1",
+    });
+
+    ws.close();
+    server.stop();
+  });
+
+  it("rejects an attendee who has not checked in", async () => {
+    const { app } = makeTestApp();
+    const server = app.listen(0);
+    const port = (server.server as any).port;
+    const token = await signToken("attendee-unchecked", "ATTENDEE");
+
+    const { ws, messages } = await connect(
+      `ws://localhost:${port}/ws/qa?token=${encodeURIComponent(token)}`
+    );
+    ws.send(JSON.stringify({ type: "JOIN_SESSION", sessionId: "session-1" }));
+
+    for (let i = 0; i < 30 && messages.length === 0; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+
+    expect(JSON.parse(String(messages[0]))).toMatchObject({
+      type: "ERROR",
+      code: "NOT_CHECKED_IN",
     });
 
     ws.close();

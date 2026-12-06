@@ -119,4 +119,34 @@ describe("Engagement Service - Poll Routes", () => {
     expect(switchVote.data.voted).toBe(true);
     expect(switchVote.data.optionId).toBe(option1Id);
   });
+
+  it("7. PATCH with a new title keeps the existing option rows and votes", async () => {
+    const { app, fakeAdmissionClient } = makeTestApp();
+    const created = await call(app, `/api/sessions/${sessionId}/polls`, {
+      method: "POST",
+      headers: { "x-user-id": organizerId, "x-user-role": "ORGANIZER" },
+      body: { title: "Tiêu đề cũ", options: ["Có", "Không"] },
+    });
+    const poll = created.data.poll;
+    const optionId = poll.options[0].id;
+
+    fakeAdmissionClient.allow(attendeeId);
+    await call(app, `/api/polls/${poll.id}/vote`, {
+      method: "POST",
+      headers: { "x-user-id": attendeeId, "x-user-role": "ATTENDEE" },
+      body: { optionId },
+    });
+
+    const updated = await call(app, `/api/polls/${poll.id}`, {
+      method: "PATCH",
+      headers: { "x-user-id": organizerId, "x-user-role": "ORGANIZER" },
+      body: { title: "Tiêu đề mới" },
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.data.poll.title).toBe("Tiêu đề mới");
+    expect(updated.data.poll.options.map((option: any) => option.id)).toContain(optionId);
+    expect(
+      updated.data.poll.options.find((option: any) => option.id === optionId)?.voteCount
+    ).toBe(1);
+  });
 });
