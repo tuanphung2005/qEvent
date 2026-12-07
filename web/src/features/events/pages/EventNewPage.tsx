@@ -147,7 +147,7 @@ export function EventNewPage() {
         })),
       });
       toast.success("Đã tạo sự kiện");
-      navigate(routes.event(result.event.id));
+      navigate(routes.event(result.event.id, { eventId: result.event.id }));
     } catch (cause) {
       const error = toApiError(cause);
       setFormError(eventErrorText(error.code, error.message));

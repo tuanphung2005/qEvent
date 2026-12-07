@@ -58,11 +58,14 @@ export function formatTime(iso: string | null | undefined): string {
   return `${p.hour}:${p.minute}`;
 }
 
-/** Long form for page headers: "15/11/2026 08:00 – 17:00". */
+/** Long form for page headers: same day keeps one date, cross-day keeps both. */
 export function formatRange(
   startIso: string | null | undefined,
   endIso: string | null | undefined,
 ): string {
   if (!startIso || !endIso) return EMPTY;
-  return `${formatDate(startIso)} – ${formatTime(endIso)}`;
+  const sameDay = formatDay(startIso) === formatDay(endIso);
+  return sameDay
+    ? `${formatDate(startIso)} – ${formatTime(endIso)}`
+    : `${formatDate(startIso)} – ${formatDate(endIso)}`;
 }

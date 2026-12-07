@@ -28,6 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toApiError } from "@/lib/api/errors";
+import { useEventContext } from "@/lib/event-context";
 import { formatDate, formatDateShort } from "@/lib/format/date";
 import { formatMoney, formatNumber } from "@/lib/format/money";
 import { statusLabel, statusTone, statusToneClass } from "@/lib/format/status-label";
@@ -35,7 +36,7 @@ import { formatTicketCode, truncateId } from "@/lib/format/ticket-code";
 import { routes } from "@/lib/routes";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { useQrToken, useTicket } from "../api";
 
@@ -45,6 +46,15 @@ export function TicketDetailPage() {
   const qr = useQrToken(ticketId);
   const [qrOpen, setQrOpen] = useState(false);
   const [remaining, setRemaining] = useState(0);
+  const { eventId: selectedEventId, setEventId } = useEventContext();
+  const [searchParams] = useSearchParams();
+  const explicitEventId = searchParams.get("eventId");
+  const ticketEventId = ticketQuery.data?.ticket?.eventId;
+
+  useEffect(() => {
+    if (!ticketEventId || explicitEventId) return;
+    if (selectedEventId !== ticketEventId) setEventId(ticketEventId);
+  }, [ticketEventId, explicitEventId, selectedEventId, setEventId]);
 
   // The token is valid for `expiresIn` seconds; the dialog closes itself at zero.
   useEffect(() => {
@@ -83,7 +93,7 @@ export function TicketDetailPage() {
 
   const back = (
     <Link
-      to={routes.tickets()}
+      to={routes.tickets(ticket ? { eventId: ticket.eventId } : undefined)}
       className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground"
     >
       <ArrowLeft className="size-4" aria-hidden="true" />

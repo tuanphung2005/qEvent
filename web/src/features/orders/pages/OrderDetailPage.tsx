@@ -18,14 +18,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useEvent } from "@/features/events/api";
 import { toApiError } from "@/lib/api/errors";
+import { useEventContext } from "@/lib/event-context";
 import { formatDate, formatDateShort } from "@/lib/format/date";
 import { formatMoney, formatNumber } from "@/lib/format/money";
 import { statusLabel, statusTone, statusToneClass } from "@/lib/format/status-label";
-import { formatTicketCode } from "@/lib/format/ticket-code";
+import { formatTicketCode, truncateId } from "@/lib/format/ticket-code";
 import { routes } from "@/lib/routes";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
-import { Link, useParams } from "react-router";
+import { useEffect } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { useOrder } from "../api";
 
@@ -43,10 +46,25 @@ export function OrderDetailPage() {
   const orderQuery = useOrder(orderId);
   const order = orderQuery.data?.order;
   const error = orderQuery.isError ? toApiError(orderQuery.error) : null;
+  const eventQuery = useEvent(order?.eventId);
+  const ticketTypeName = eventQuery.data?.event.ticketTypes.find(
+    (type) => type.id === order?.ticketTypeId,
+  )?.name;
+  const { eventId: selectedEventId, setEventId } = useEventContext();
+  const [searchParams] = useSearchParams();
+  const explicitEventId = searchParams.get("eventId");
+  const orderEventId = order?.eventId;
+
+  // A deep link has no ?eventId, so the header selector otherwise stays empty
+  // and the back link lands on an empty Orders screen.
+  useEffect(() => {
+    if (!orderEventId || explicitEventId) return;
+    if (selectedEventId !== orderEventId) setEventId(orderEventId);
+  }, [orderEventId, explicitEventId, selectedEventId, setEventId]);
 
   const back = (
     <Link
-      to={routes.orders()}
+      to={routes.orders(order ? { eventId: order.eventId } : undefined)}
       className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground"
     >
       <ArrowLeft className="size-4" aria-hidden="true" />
@@ -187,7 +205,9 @@ export function OrderDetailPage() {
         <Card>
           <CardContent className="flex flex-col gap-1">
             <p className="text-label uppercase text-muted-foreground">Loại vé</p>
-            <p className="font-mono text-sm text-foreground">{order.ticketTypeId}</p>
+            <p className="text-sm text-foreground">
+              {ticketTypeName ?? truncateId(order.ticketTypeId)}
+            </p>
           </CardContent>
         </Card>
       </section>

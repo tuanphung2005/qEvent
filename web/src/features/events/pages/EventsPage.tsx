@@ -264,7 +264,7 @@ export function EventsPage() {
                           <TableCell>
                             <div className="flex max-w-[200px] flex-col lg:max-w-none">
                               <Link
-                                to={routes.event(event.id)}
+                                to={routes.event(event.id, { eventId: event.id })}
                                 className="truncate font-semibold text-foreground hover:text-primary"
                               >
                                 {event.name}
@@ -310,7 +310,7 @@ export function EventsPage() {
                           </TableCell>
                           <TableCell className="text-right">
                             <Button asChild variant="ghost" size="sm">
-                              <Link to={routes.event(event.id)}>Xem</Link>
+                              <Link to={routes.event(event.id, { eventId: event.id })}>Xem</Link>
                             </Button>
                           </TableCell>
                         </TableRow>

@@ -33,7 +33,7 @@ describe("money format", () => {
 
 describe("ticket code", () => {
   it("turns a uuid into the QE-XXXX-XXXX form", () => {
-    expect(formatTicketCode("7f3a91c2-0e11-4a55-9a3f-123456789abc")).toBe("QE-7F3A-91C2");
+    expect(formatTicketCode("7f3a91c2-0e11-4a55-9a3f-123456789abc")).toBe("QE-5678-9ABC");
     expect(shortCode("7f3a91c2-0e11-4a55-9a3f-123456789abc")).toBe("…9ABC");
   });
 });

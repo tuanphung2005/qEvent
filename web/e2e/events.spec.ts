@@ -30,11 +30,30 @@ test.describe("sự kiện", () => {
 
     await page.getByRole("button", { name: "Tạo sự kiện" }).click();
 
-    await expect(page).toHaveURL(/\/events\/[0-9a-f-]+$/);
+    await expect(page).toHaveURL(/\/events\/[0-9a-f-]+(\?|$)/);
     await expect(page.getByRole("heading", { name })).toBeVisible();
     await expect(page.getByText("Sắp diễn ra")).toBeVisible();
     await expect(page.getByRole("link", { name: "Sửa sự kiện" })).toBeVisible();
     await expect(page.getByText("E2E Convention Center").first()).toBeVisible();
+    // Creating an event must adopt it as the console selection, otherwise the
+    // next screen (Orders/Tickets/Check-in) still asks the user to pick one.
+    await expect(page.getByLabel("Sự kiện đang chọn")).toContainText(name);
+  });
+
+  test("mở sự kiện từ danh sách cập nhật sự kiện đang chọn", async ({ page }) => {
+    const { organizerToken } = await seedBase();
+    await signInWithToken(page, organizerToken);
+    await page.goto("/events");
+
+    const firstRow = page
+      .getByRole("table", { name: "Danh sách sự kiện" })
+      .locator("tbody tr")
+      .first();
+    const name = (await firstRow.locator("td").first().locator("a").innerText()).trim();
+    await firstRow.getByRole("link", { name: "Xem" }).click();
+
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await expect(page.getByLabel("Sự kiện đang chọn")).toContainText(name);
   });
 
   test("staff chỉ xem, không thấy nút tạo hoặc sửa", async ({ page }) => {

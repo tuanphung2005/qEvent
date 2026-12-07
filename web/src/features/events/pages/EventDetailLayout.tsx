@@ -6,13 +6,15 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/features/auth/auth-context";
 import { toApiError } from "@/lib/api/errors";
+import { useEventContext } from "@/lib/event-context";
 import { formatRange } from "@/lib/format/date";
 import { formatNumber } from "@/lib/format/money";
 import { statusToneClass } from "@/lib/format/status-label";
 import { routes } from "@/lib/routes";
 import { cn } from "cn";
 import { AlertTriangle } from "lucide-react";
-import { Link, Outlet, useLocation, useParams } from "react-router";
+import { useEffect } from "react";
+import { Link, Outlet, useLocation, useParams, useSearchParams } from "react-router";
 import { useEvent } from "../api";
 import { EVENT_PHASE, type EventTabContext, eventPhase } from "../types";
 
@@ -41,6 +43,19 @@ export function EventDetailLayout() {
   const { user } = useAuth();
   const location = useLocation();
   const query = useEvent(eventId);
+  const { eventId: selectedEventId, setEventId } = useEventContext();
+  const [searchParams] = useSearchParams();
+  const explicitEventId = searchParams.get("eventId");
+  const routeEventId = query.data?.event?.id;
+
+  // A deep link (bookmark, pasted URL) carries no ?eventId. Adopt the route's
+  // event as the console selection so Orders/Tickets/Check-in do not stay on
+  // "Chọn sự kiện" or on a stale stored default. Links from the event list
+  // already pass ?eventId, so an explicit URL value is never overridden.
+  useEffect(() => {
+    if (!routeEventId || explicitEventId) return;
+    if (selectedEventId !== routeEventId) setEventId(routeEventId);
+  }, [routeEventId, explicitEventId, selectedEventId, setEventId]);
 
   if (!eventId) {
     return (
