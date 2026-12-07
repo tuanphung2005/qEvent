@@ -6,8 +6,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useEventContext } from "@/lib/event-context";
 import { useRealtime } from "@/lib/realtime/useRealtime";
 import { routes } from "@/lib/routes";
+import { useQueryClient } from "@tanstack/react-query";
 import { Activity, AlertTriangle, CheckCircle2, HelpCircle, Radio } from "lucide-react";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { Link, Outlet, useLocation, useNavigate, useParams } from "react-router";
 
 export function EngagementShell() {
@@ -16,21 +17,36 @@ export function EngagementShell() {
   const location = useLocation();
   const { event, events, setEventId, isLoading: eventLoading } = useEventContext();
 
-  // Deep links from the presenter may arrive without ?eventId=. Resolve the
-  // event that owns the session instead of showing an empty "no sessions" card.
-  const sessionEvent =
-    event ?? events.find((item) => item.sessions.some((item) => item.id === sessionId)) ?? null;
+  // The route's session is authoritative. Prefer the event that owns it over
+  // the stored/default event, otherwise a presenter deep link to event B can
+  // render event A's tabs while the page and URL target B.
+  const sessionOwner = sessionId
+    ? (events.find((item) => item.sessions.some((session) => session.id === sessionId)) ?? null)
+    : null;
+  const sessionEvent = sessionOwner ?? event ?? null;
   const sessions = sessionEvent?.sessions ?? [];
 
   useEffect(() => {
-    if (!sessionId || event) return;
-    if (sessionEvent) setEventId(sessionEvent.id);
-  }, [sessionId, event, sessionEvent, setEventId]);
-  const activeSession = sessions.find((s) => s.id === sessionId) ?? sessions[0] ?? null;
+    if (!sessionId || !sessionOwner) return;
+    if (event?.id !== sessionOwner.id) setEventId(sessionOwner.id);
+  }, [sessionId, sessionOwner, event?.id, setEventId]);
+  const activeSession = sessionId
+    ? (sessions.find((session) => session.id === sessionId) ?? null)
+    : (sessions[0] ?? null);
 
-  // Realtime hook for the active session
+  // Frames carry no payload the console renders directly: invalidate the query
+  // cache and let TanStack Query refetch once. Without this the console showed
+  // "Realtime đã kết nối" while Q&A rows and poll counts stayed frozen, because
+  // the child pages disable polling whenever the socket is open.
+  const queryClient = useQueryClient();
+  const invalidateEngagement = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ["engagement"] });
+    void queryClient.invalidateQueries({ queryKey: ["game"] });
+  }, [queryClient]);
+
   const { status: realtimeStatus } = useRealtime(
     activeSession ? { channel: "qa", sessionId: activeSession.id } : null,
+    { onMessage: invalidateEngagement, onReconnect: invalidateEngagement },
   );
 
   // Sync route param when activeSession changes or is missing
@@ -51,6 +67,28 @@ export function EngagementShell() {
       <div className="space-y-6 p-6">
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-32 w-full" />
+      </div>
+    );
+  }
+
+  if (sessionId && sessions.length > 0 && !sessions.some((session) => session.id === sessionId)) {
+    return (
+      <div className="p-6">
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>Không tìm thấy phiên</EmptyTitle>
+            <EmptyDescription>
+              Phiên này không tồn tại hoặc đã bị xoá. Chọn lại từ danh sách bên dưới.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+        <div className="mt-4 flex justify-center">
+          <Button asChild variant="secondary">
+            <Link to={routes.engagement(activeSession?.id ?? sessions[0].id, "qa")}>
+              Mở phiên gần nhất
+            </Link>
+          </Button>
+        </div>
       </div>
     );
   }
@@ -149,7 +187,7 @@ export function EngagementShell() {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex items-center gap-2 rounded-lg bg-secondary p-1">
+            <div className="flex flex-wrap items-center gap-1 rounded-lg bg-secondary p-1 sm:gap-2">
               <Button
                 variant={currentTab === "qa" ? "default" : "ghost"}
                 size="sm"

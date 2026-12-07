@@ -60,6 +60,16 @@ export function describeCheckin(outcome: CheckinOutcome): ScanFeedback {
     };
   }
 
+  if (outcome.code === "EVENT_MISMATCH") {
+    return {
+      tone: "error",
+      title: "Sai sự kiện",
+      detail: "Vé này thuộc sự kiện khác. Kiểm tra lại sự kiện đang chọn trước khi soát.",
+      beeps: { count: 1, durationMs: 320 },
+      vibrate: 400,
+    };
+  }
+
   if (outcome.status === 400 || outcome.code === "INVALID_QR_TOKEN") {
     return {
       tone: "error",

@@ -98,6 +98,7 @@ export function ScanPage() {
   const busyRef = useRef(false);
   const checkInRef = useRef(checkIn);
   const gateRef = useRef(FALLBACK_GATES[0]);
+  const eventIdRef = useRef<string | null>(eventId);
   const continueRef = useRef<HTMLButtonElement>(null);
   const manualRef = useRef<HTMLInputElement>(null);
 
@@ -123,6 +124,10 @@ export function ScanPage() {
   }, [gate]);
 
   useEffect(() => {
+    eventIdRef.current = eventId;
+  }, [eventId]);
+
+  useEffect(() => {
     if (result) continueRef.current?.focus();
   }, [result]);
 
@@ -145,7 +150,11 @@ export function ScanPage() {
 
       const mutation = checkInRef.current;
       void (async () => {
-        const outcome = await mutation.mutateAsync({ qrToken: token, gate: gateRef.current });
+        const outcome = await mutation.mutateAsync({
+          qrToken: token,
+          gate: gateRef.current,
+          eventId: eventIdRef.current,
+        });
         const feedback = describeCheckin(outcome);
         setResult(feedback);
         playBeeps(feedback.beeps.count, feedback.beeps.durationMs);
@@ -265,12 +274,16 @@ export function ScanPage() {
 
         <div className="flex flex-wrap gap-2">
           {camera === "on" ? (
-            <Button variant="secondary" onClick={stopCamera}>
+            <Button variant="secondary" className="h-11" onClick={stopCamera}>
               <CameraOff aria-hidden="true" />
               Tắt camera
             </Button>
           ) : (
-            <Button onClick={() => void startCamera()} disabled={camera === "starting"}>
+            <Button
+              className="h-11"
+              onClick={() => void startCamera()}
+              disabled={camera === "starting"}
+            >
               <Camera aria-hidden="true" />
               {camera === "starting" ? "Đang mở…" : "Bật camera"}
             </Button>
@@ -281,6 +294,7 @@ export function ScanPage() {
           className="flex flex-col gap-2 sm:flex-row"
           onSubmit={(event) => {
             event.preventDefault();
+            if (!manual.trim() || checkIn.isPending) return;
             submit(manual);
             setManual("");
           }}
@@ -291,10 +305,15 @@ export function ScanPage() {
             value={manual}
             onChange={(event) => setManual(event.target.value)}
             ref={manualRef}
-            className="sm:max-w-[420px]"
+            className="h-11 sm:max-w-[420px]"
           />
-          <Button type="submit" variant="secondary" disabled={!manual.trim()}>
-            Soát vé
+          <Button
+            type="submit"
+            variant="secondary"
+            className="h-11"
+            disabled={!manual.trim() || checkIn.isPending}
+          >
+            {checkIn.isPending ? "Đang soát…" : "Soát vé"}
           </Button>
         </form>
       </section>

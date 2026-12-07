@@ -260,6 +260,7 @@ export function useStartGame(sessionId: string) {
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: qk.engagement.game(sessionId) });
+      queryClient.invalidateQueries({ queryKey: ["game", "leaderboard"] });
     },
   });
 }
@@ -291,6 +292,7 @@ export function useRevealGameAnswer(sessionId: string) {
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: qk.engagement.game(sessionId) });
+      queryClient.invalidateQueries({ queryKey: ["game", "leaderboard"] });
     },
   });
 }
@@ -306,6 +308,7 @@ export function useNextGameQuestion(sessionId: string) {
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: qk.engagement.game(sessionId) });
+      queryClient.invalidateQueries({ queryKey: ["game", "leaderboard"] });
     },
   });
 }
@@ -321,6 +324,7 @@ export function useEndGame(sessionId: string) {
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: qk.engagement.game(sessionId) });
+      queryClient.invalidateQueries({ queryKey: ["game", "leaderboard"] });
     },
   });
 }

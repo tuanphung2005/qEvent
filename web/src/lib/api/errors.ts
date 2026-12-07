@@ -16,17 +16,35 @@ const MESSAGE: Record<string, string> = {
   UNAUTHORIZED: "Phiên đã hết hạn. Đăng nhập lại để tiếp tục.",
   FORBIDDEN: "Bạn không có quyền cho thao tác này.",
   NOT_FOUND: "Không tìm thấy dữ liệu.",
+  TICKET_NOT_FOUND: "Không tìm thấy vé.",
+  ORDER_NOT_FOUND: "Không tìm thấy đơn hàng.",
+  SESSION_NOT_FOUND: "Không tìm thấy phiên.",
   BAD_REQUEST: "Yêu cầu chưa hợp lệ. Kiểm tra lại rồi thử tiếp.",
   CONFLICT: "Dữ liệu đã thay đổi. Tải lại rồi thử tiếp.",
   VALIDATION_FAILED: "Dữ liệu chưa hợp lệ. Kiểm tra các ô được đánh dấu.",
   INVALID_CREDENTIALS: "Email hoặc mật khẩu không đúng.",
   INVALID_QR_TOKEN: "Mã QR không hợp lệ hoặc đã hết hạn.",
+  EVENT_MISMATCH: "Vé này thuộc sự kiện khác. Kiểm tra lại sự kiện đang chọn.",
   ALREADY_CHECKED_IN: "Vé đã được soát.",
   ORDER_NOT_CONFIRMED: "Đơn chưa xác nhận, chưa soát được vé.",
+  TICKET_NOT_PAID: "Vé chưa được thanh toán xong.",
+  EVENT_FORBIDDEN: "Bạn không được phân công vào sự kiện này.",
+  EVENT_ACCESS_UNAVAILABLE: "Chưa kiểm tra được quyền sự kiện. Thử lại sau.",
+  ALREADY_ANSWERED: "Bạn đã trả lời câu hỏi này.",
+  ANSWER_TOO_LATE: "Đã hết thời gian trả lời câu hỏi.",
+  VOTE_CONFLICT: "Bình chọn đã được ghi nhận, thử lại để đổi lựa chọn.",
+  POLL_INACTIVE: "Bình chọn này đã đóng.",
+  INVALID_CONTENT: "Nội dung không được để trống.",
+  INVALID_TITLE: "Tiêu đề không được để trống.",
+  INVALID_OPTIONS: "Cần ít nhất 2 lựa chọn không rỗng.",
+  SESSION_NOT_LIVE: "Phiên này chưa bắt đầu.",
+  NOT_CHECKED_IN: "Bạn cần check-in vào sự kiện trước khi tham gia.",
+  GAME_NOT_FOUND: "Không tìm thấy quiz cho phiên này.",
   QUOTA_BELOW_SOLD: "Không giảm được quota: đã bán nhiều vé hơn mức mới.",
   INVALID_SESSION_TIME: "Giờ kết thúc phải sau giờ bắt đầu.",
   ROOM_NOT_FOUND: "Không tìm thấy phòng.",
   SOLD_OUT: "Đã hết vé cho loại vé này.",
+  ORDER_PENDING: "Vé đang được xử lý. Thử lại sau vài giây.",
   SERVICE_UNAVAILABLE: "Dịch vụ tạm thời không phản hồi. Thử lại sau ít phút.",
   GATEWAY_TIMEOUT: "Dịch vụ phản hồi quá lâu. Thử lại.",
   NETWORK: "Không có kết nối mạng. Kiểm tra Wi-Fi hoặc 4G.",
@@ -81,9 +99,13 @@ export function unwrap<T>(result: ClientResult<T>): T {
     const body = result.error as { code?: string; message?: string } | null;
     const status = result.response.status;
     const code = body?.code ?? STATUS_CODE[status] ?? "UNKNOWN";
+    // Prefer the Vietnamese copy for known codes; only unknown codes fall back
+    // to the service's English message.
+    const mapped = errorMessage(code);
+    const known = mapped !== errorMessage("UNKNOWN");
     throw new ApiRequestError({
       code,
-      message: body?.message?.trim() || errorMessage(code),
+      message: known ? mapped : body?.message?.trim() || mapped,
       status,
     });
   }

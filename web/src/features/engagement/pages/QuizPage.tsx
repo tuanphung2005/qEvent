@@ -25,6 +25,8 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/features/auth/auth-context";
+import { useRealtime } from "@/lib/realtime/useRealtime";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -38,7 +40,7 @@ import {
   Trash2,
   Trophy,
 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useOutletContext, useParams } from "react-router";
 import {
   useAddGameQuestion,
@@ -81,6 +83,18 @@ export function QuizPage() {
   // Leaderboard query
   const { data: lbData } = useGameLeaderboard(game?.id, pollingInterval);
   const leaderboard = lbData?.leaderboard ?? [];
+
+  // Quiz state lives on the game channel. Subscribe as soon as a game exists;
+  // the Q&A channel invalidates `useSessionGame` when one is created.
+  const queryClient = useQueryClient();
+  const invalidateGame = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ["engagement"] });
+    void queryClient.invalidateQueries({ queryKey: ["game"] });
+  }, [queryClient]);
+  useRealtime(game ? { channel: "game", gameId: game.id } : null, {
+    onMessage: invalidateGame,
+    onReconnect: invalidateGame,
+  });
 
   // Mutations
   const createGameMutation = useCreateSessionGame(sessionId ?? "");
@@ -233,7 +247,7 @@ export function QuizPage() {
       <Card className="bg-card shadow-sm">
         <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between p-4 sm:p-6 pb-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <CardTitle className="text-lg font-bold text-foreground">
                 Trò chơi Trắc nghiệm trực tiếp
               </CardTitle>
@@ -291,6 +305,22 @@ export function QuizPage() {
                               placeholder="Ví dụ: Công nghệ nào xử lý phân tán trong microservices?"
                               value={qContent}
                               onChange={(e) => setQContent(e.target.value)}
+                              required
+                              className="h-8"
+                            />
+                          </Field>
+
+                          <Field>
+                            <FieldLabel htmlFor="quiz-time-limit">
+                              Thời gian trả lời (giây)
+                            </FieldLabel>
+                            <Input
+                              id="quiz-time-limit"
+                              type="number"
+                              min={1}
+                              max={300}
+                              value={timeLimit}
+                              onChange={(e) => setTimeLimit(Number(e.target.value))}
                               required
                               className="h-8"
                             />

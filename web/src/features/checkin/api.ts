@@ -56,13 +56,20 @@ export function useCheckIn() {
     mutationFn: async ({
       qrToken,
       gate,
+      eventId,
     }: {
       qrToken: string;
       gate: string;
+      eventId?: string | null;
     }): Promise<CheckinOutcome> => {
       try {
         const result = await api.POST("/api/checkins", {
-          body: { qrToken, gate, deviceId: gate },
+          body: {
+            qrToken,
+            gate,
+            deviceId: gate,
+            ...(eventId ? { eventId } : {}),
+          },
         });
 
         if (result.response.status === 201 && result.data) {

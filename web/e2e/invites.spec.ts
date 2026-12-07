@@ -73,6 +73,6 @@ test.describe("lời mời và nhận vé", () => {
     await expect(page).toHaveURL(/\/my\/tickets\/.+/);
     await page.getByRole("button", { name: "Hiện mã QR" }).click();
     await expect(page.getByAltText("Mã QR vào cổng")).toBeVisible();
-    await expect(page.getByText(/Mã đổi sau \d+ giây/)).toBeVisible();
+    await expect(page.getByText(/Mã hết hạn sau \d+ giây/)).toBeVisible();
   });
 });

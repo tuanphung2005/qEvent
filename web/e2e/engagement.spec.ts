@@ -1,5 +1,13 @@
-import { expect, test } from "@playwright/test";
+import { type Page, expect, test } from "@playwright/test";
 import { scanA11y, seedBase, signInWithToken } from "./fixtures";
+
+/** Deleted rows survive a previous failed run; assert a delta, not "1". */
+async function deletedQuestionCount(page: Page): Promise<number> {
+  const label = page.getByText(/Câu hỏi đã xoá \(\d+\)/);
+  if ((await label.count()) === 0) return 0;
+  const text = (await label.first().textContent()) ?? "";
+  return Number(/\((\d+)\)/.exec(text)?.[1] ?? 0);
+}
 
 const API_BASE = process.env.E2E_API_BASE ?? "http://localhost:8000";
 
@@ -70,6 +78,42 @@ async function openSession(page: Parameters<typeof signInWithToken>[0], tab: str
 }
 
 test.describe("tương tác", () => {
+  test("câu hỏi mới của khán giả hiện trên console không cần tải lại", async ({ page }) => {
+    const { organizerToken, attendeeToken } = await seedBase();
+    const mine = await apiGet<{
+      tickets: Array<{ eventId: string; checkedInAt: string | null }>;
+    }>("/api/tickets/my", attendeeToken);
+    const checked = mine?.tickets.find((ticket) => ticket.checkedInAt);
+    if (!checked) throw new Error("Attendee seed chưa check-in — chạy `bun run demo:seed`.");
+
+    const detail = await apiGet<{
+      event: { sessions: Array<{ id: string; isLive: boolean }> };
+    }>(`/api/events/${checked.eventId}`, attendeeToken);
+    const session = detail?.event.sessions.find((item) => item.isLive) ?? detail?.event.sessions[0];
+    if (!session) throw new Error("Sự kiện của attendee chưa có phiên.");
+
+    await signInWithToken(page, organizerToken);
+    await page.goto(`/engagement/${session.id}/qa?eventId=${checked.eventId}`);
+    await expect(page.getByRole("heading", { name: "Tương tác trực tiếp" })).toBeVisible();
+
+    const content = `Realtime ${Date.now()}`;
+    const created = await fetch(`${API_BASE}/api/sessions/${session.id}/questions`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${attendeeToken}` },
+      body: JSON.stringify({ content }),
+    });
+    expect(created.status).toBe(201);
+    const body = (await created.json()) as { question: { id: string } };
+
+    // No reload and no manual refetch: the WS frame alone must invalidate Q&A.
+    await expect(page.getByText(content)).toBeVisible({ timeout: 10_000 });
+
+    await fetch(`${API_BASE}/api/questions/${body.question.id}`, {
+      method: "DELETE",
+      headers: { authorization: `Bearer ${organizerToken}` },
+    });
+  });
+
   test("Q&A hiển thị câu hỏi và không có vi phạm axe nghiêm trọng", async ({ page }) => {
     await openSession(page, "/qa");
     await expect(page.getByText(/phiếu bình chọn/).first()).toBeAttached();
@@ -118,16 +162,17 @@ test.describe("tương tác", () => {
     const before = Number(/\((\d+)\)/.exec((await listTitle.textContent()) ?? "")?.[1]);
     expect(before).toBeGreaterThan(0);
 
+    const deletedBefore = await deletedQuestionCount(page);
     await page.getByRole("button", { name: "Xoá câu hỏi 1" }).click();
     const dialog = page.getByRole("alertdialog", { name: "Xoá câu hỏi Quiz?" });
     await dialog.getByRole("button", { name: "Xoá câu hỏi" }).click();
 
-    await expect(page.getByText("Câu hỏi đã xoá (1)")).toBeVisible();
+    await expect(page.getByText(`Câu hỏi đã xoá (${deletedBefore + 1})`)).toBeVisible();
     await expect(page.getByText(`Danh sách câu hỏi (${before - 1})`)).toBeVisible();
 
-    await page.getByRole("button", { name: "Khôi phục" }).click();
+    await page.getByRole("button", { name: "Khôi phục" }).first().click();
     await expect(page.getByText(`Danh sách câu hỏi (${before})`)).toBeVisible();
-    await expect(page.getByText("Câu hỏi đã xoá (1)")).toHaveCount(0);
+    await expect(page.getByText(`Câu hỏi đã xoá (${deletedBefore + 1})`)).toHaveCount(0);
   });
 
   test("xoá câu hỏi Q&A thì khôi phục lại được", async ({ page }) => {
@@ -136,15 +181,25 @@ test.describe("tương tác", () => {
     const before = await page.getByRole("button", { name: "Xoá câu hỏi" }).count();
     expect(before).toBeGreaterThan(0);
 
+    const deletedBefore = await deletedQuestionCount(page);
+    const firstCard = page
+      .getByRole("button", { name: "Xoá câu hỏi" })
+      .first()
+      .locator("xpath=ancestor::div[@data-slot='card']");
+    const content = ((await firstCard.locator("p").first().textContent()) ?? "").trim();
+    expect(content.length).toBeGreaterThan(0);
+
     await page.getByRole("button", { name: "Xoá câu hỏi" }).first().click();
     const dialog = page.getByRole("alertdialog", { name: "Xác nhận xoá câu hỏi?" });
     await dialog.getByRole("button", { name: "Xác nhận xoá" }).click();
 
-    await expect(page.getByText("Câu hỏi đã xoá (1)")).toBeVisible();
+    await expect(page.getByText(`Câu hỏi đã xoá (${deletedBefore + 1})`)).toBeVisible();
     await expect(page.getByRole("button", { name: "Xoá câu hỏi" })).toHaveCount(before - 1);
 
-    await page.getByRole("button", { name: "Khôi phục" }).click();
-    await expect(page.getByText("Câu hỏi đã xoá (1)")).toHaveCount(0);
+    // Restore this exact question: other workers may have deleted others.
+    const deletedRow = page.getByText(content, { exact: true }).locator("xpath=..");
+    await deletedRow.getByRole("button", { name: "Khôi phục" }).click();
+    await expect(page.getByText(`Câu hỏi đã xoá (${deletedBefore + 1})`)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Xoá câu hỏi" })).toHaveCount(before);
   });
 

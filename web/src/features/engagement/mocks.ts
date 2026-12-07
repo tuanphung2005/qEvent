@@ -29,9 +29,21 @@ export const initialPolls: Poll[] = [
     isActive: true,
     createdAt: "2026-11-20T01:05:00.000Z",
     options: [
-      { id: "opt-1", pollId: "poll-uuid-1", content: "Rất xuất sắc", voteCount: 42 },
-      { id: "opt-2", pollId: "poll-uuid-1", content: "Hữu ích, thực tế", voteCount: 28 },
-      { id: "opt-3", pollId: "poll-uuid-1", content: "Cần chi tiết kỹ thuật hơn", voteCount: 10 },
+      { id: "opt-1", pollId: "poll-uuid-1", content: "Rất xuất sắc", voteCount: 42, orderNum: 0 },
+      {
+        id: "opt-2",
+        pollId: "poll-uuid-1",
+        content: "Hữu ích, thực tế",
+        voteCount: 28,
+        orderNum: 1,
+      },
+      {
+        id: "opt-3",
+        pollId: "poll-uuid-1",
+        content: "Cần chi tiết kỹ thuật hơn",
+        voteCount: 10,
+        orderNum: 2,
+      },
     ],
   },
 ];
@@ -130,6 +142,7 @@ export const handlers = [
         pollId,
         content: opt,
         voteCount: 0,
+        orderNum: idx,
       })),
     };
     polls.push(newPoll);
@@ -152,6 +165,7 @@ export const handlers = [
         pollId: p.id,
         content,
         voteCount: 0,
+        orderNum: idx,
       }));
     }
     return HttpResponse.json({ poll: p });

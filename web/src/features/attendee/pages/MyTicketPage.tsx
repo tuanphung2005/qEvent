@@ -103,7 +103,8 @@ export function MyTicketPage() {
               <QrImage value={qr.data.qrToken} size={248} />
               <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
                 <Clock3 className="size-4" aria-hidden="true" />
-                Mã đổi sau {qr.data.expiresIn} giây. Chỉ đưa mã cho nhân sự ở cổng.
+                Mã hết hạn sau {qr.data.expiresIn} giây; bấm Hiện mã QR để lấy mã mới. Chỉ đưa mã
+                cho nhân sự ở cổng.
               </p>
             </>
           ) : (

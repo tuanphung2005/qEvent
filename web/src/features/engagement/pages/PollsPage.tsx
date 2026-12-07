@@ -274,10 +274,10 @@ export function PollsPage() {
 
             return (
               <Card key={poll.id} className="bg-card shadow-sm">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 sm:p-6 pb-2">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <CardTitle className="text-base font-semibold text-foreground">
+                <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0 p-4 sm:p-6 pb-2">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CardTitle className="break-words text-base font-semibold text-foreground">
                         {poll.title}
                       </CardTitle>
                       {poll.isActive ? (

@@ -62,6 +62,8 @@ export function useRealtime(target: RealtimeTarget | null, options: Options = {}
 
     let socket: WebSocket | null = null;
     let heartbeat: ReturnType<typeof setInterval> | undefined;
+    let watchdog: ReturnType<typeof setInterval> | undefined;
+    let lastFrameAt = 0;
     let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
@@ -76,7 +78,11 @@ export function useRealtime(target: RealtimeTarget | null, options: Options = {}
         return;
       }
 
-      setStatus(hadConnection ? "reconnecting" : "connecting");
+      // Once the fallback signal is up, retries must not overwrite it with
+      // "connecting": screens only poll while the status is fallback/offline.
+      setStatus((current) =>
+        current === "fallback" ? current : hadConnection ? "reconnecting" : "connecting",
+      );
       socket = new WebSocket(url);
 
       socket.onopen = () => {
@@ -96,14 +102,26 @@ export function useRealtime(target: RealtimeTarget | null, options: Options = {}
               : { type: "JOIN_GAME", gameId: targetId },
           ),
         );
+        lastFrameAt = Date.now();
         heartbeat = setInterval(() => {
           if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "PING" }));
         }, HEARTBEAT_MS);
+        // A half-open TCP socket never fires onclose. PONG frames keep this
+        // clock fresh; silence for 60s forces a reconnect and polling fallback.
+        watchdog = setInterval(() => {
+          if (socket?.readyState === WebSocket.OPEN && Date.now() - lastFrameAt > 60_000) {
+            socket.close();
+          }
+        }, 10_000);
       };
 
       socket.onmessage = (event) => {
+        lastFrameAt = Date.now();
         try {
-          messageRef.current?.(JSON.parse(String(event.data)));
+          const message = JSON.parse(String(event.data)) as { type?: unknown } | null;
+          // PONG only keeps the watchdog alive; refetching on it is noise.
+          if (message?.type === "PONG") return;
+          messageRef.current?.(message);
         } catch {
           // Non-JSON frames carry nothing the console can act on.
         }
@@ -111,6 +129,7 @@ export function useRealtime(target: RealtimeTarget | null, options: Options = {}
 
       socket.onclose = (event) => {
         if (heartbeat) clearInterval(heartbeat);
+        if (watchdog) clearInterval(watchdog);
         if (disposed) return;
         // 4401 = the gateway rejected the JWT; retrying cannot fix that.
         if (event.code === 4401) {
@@ -133,6 +152,7 @@ export function useRealtime(target: RealtimeTarget | null, options: Options = {}
     return () => {
       disposed = true;
       if (heartbeat) clearInterval(heartbeat);
+      if (watchdog) clearInterval(watchdog);
       if (fallbackTimer) clearTimeout(fallbackTimer);
       if (retryTimer) clearTimeout(retryTimer);
       socket?.close();

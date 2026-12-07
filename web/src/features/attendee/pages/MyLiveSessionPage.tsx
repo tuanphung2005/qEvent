@@ -2,7 +2,13 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,6 +26,7 @@ import {
 } from "@/features/engagement/api";
 import type { GameQuestion } from "@/features/engagement/types";
 import { toApiError } from "@/lib/api/errors";
+import { useEventContext } from "@/lib/event-context";
 import { routes } from "@/lib/routes";
 import {
   ArrowLeft,
@@ -96,7 +103,7 @@ function QaPanel({ sessionId }: { sessionId: string }) {
               </Button>
             </div>
           </Field>
-          {actionError ? <p className="text-sm text-destructive-strong">{actionError}</p> : null}
+          {actionError ? <p className="text-sm text-destructive">{actionError}</p> : null}
         </CardContent>
       </Card>
 
@@ -193,7 +200,7 @@ function PollsPanel({ sessionId }: { sessionId: string }) {
 
   return (
     <div className="flex flex-col gap-3">
-      {actionError ? <p className="text-sm text-destructive-strong">{actionError}</p> : null}
+      {actionError ? <p className="text-sm text-destructive">{actionError}</p> : null}
       {rows.map((poll) => {
         const total = poll.options.reduce((sum, option) => sum + option.voteCount, 0);
         return (
@@ -328,7 +335,7 @@ function QuizPanel({ sessionId }: { sessionId: string }) {
         ) : null}
       </div>
 
-      {actionError ? <p className="text-sm text-destructive-strong">{actionError}</p> : null}
+      {actionError ? <p className="text-sm text-destructive">{actionError}</p> : null}
 
       {question ? (
         <Card>
@@ -339,6 +346,7 @@ function QuizPanel({ sessionId }: { sessionId: string }) {
             {question.options.map((option, index) => {
               const isSelected = selected === index;
               const isCorrect = revealed && question.correctOption === index;
+              const isWrong = revealed && isSelected && question.correctOption !== index;
               return (
                 <Button
                   key={`${question.id}-${index}`}
@@ -369,7 +377,13 @@ function QuizPanel({ sessionId }: { sessionId: string }) {
                   </span>
                   <span className="flex-1">{option}</span>
                   {isCorrect ? (
-                    <CheckCircle2 className="size-4 text-success" aria-hidden="true" />
+                    <span className="flex items-center gap-1 text-xs font-medium text-success">
+                      <CheckCircle2 className="size-4" aria-hidden="true" />
+                      Đúng
+                    </span>
+                  ) : null}
+                  {isWrong ? (
+                    <span className="text-xs font-medium text-destructive">Sai</span>
                   ) : null}
                 </Button>
               );
@@ -429,6 +443,10 @@ export function MyLiveSessionPage() {
   const [params] = useSearchParams();
   const tab = (params.get("tab") ?? "qa") as Tab;
   const title = tab === "qa" ? "Hỏi đáp" : tab === "polls" ? "Bình chọn" : "Quiz";
+  const { events, isLoading: eventsLoading } = useEventContext();
+  const knownSession =
+    !sessionId ||
+    events.some((event) => event.sessions.some((session) => session.id === sessionId));
 
   if (!sessionId) {
     return (
@@ -438,6 +456,26 @@ export function MyLiveSessionPage() {
             <EmptyTitle>Thiếu phiên live</EmptyTitle>
             <EmptyDescription>Mở lại từ danh sách phiên đang diễn ra.</EmptyDescription>
           </EmptyHeader>
+        </Empty>
+      </Card>
+    );
+  }
+
+  if (!eventsLoading && !knownSession) {
+    return (
+      <Card>
+        <Empty className="p-8">
+          <EmptyHeader>
+            <EmptyTitle>Không tìm thấy phiên</EmptyTitle>
+            <EmptyDescription>
+              Phiên này không tồn tại hoặc đã kết thúc. Quay lại danh sách phiên đang diễn ra.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button asChild variant="secondary">
+              <Link to={routes.myLive()}>Về danh sách phiên</Link>
+            </Button>
+          </EmptyContent>
         </Empty>
       </Card>
     );
