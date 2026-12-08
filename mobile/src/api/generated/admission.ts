@@ -505,6 +505,11 @@ export interface components {
             ticketTypeId: string;
             /** @example Khách của BTC */
             label: string | null;
+            /**
+             * @description Raw invite code so the share link can be reopened.
+             * @example QE-INV-7F3A91C2
+             */
+            code: string | null;
             /** @example 10 */
             maxUses: number;
             /** @example 3 */
@@ -522,7 +527,7 @@ export interface components {
         };
         InviteCreateResponse: {
             invite: components["schemas"]["EventInvite"];
-            /** @description Raw invite code. Returned once; only its hash is stored. */
+            /** @description Raw invite code; also stored for later display. */
             code: string;
         };
         InviteListResponse: {
@@ -2124,6 +2129,7 @@ export interface operations {
                      *           "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *           "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
                      *           "label": "Khách của BTC",
+                     *           "code": "QE-INV-7F3A91C2",
                      *           "maxUses": 10,
                      *           "usedCount": 3,
                      *           "remainingUses": 7,
@@ -2192,6 +2198,7 @@ export interface operations {
                      *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
                      *         "label": "Khách của BTC",
+                     *         "code": "QE-INV-7F3A91C2",
                      *         "maxUses": 10,
                      *         "usedCount": 3,
                      *         "remainingUses": 7,
@@ -2287,6 +2294,7 @@ export interface operations {
                      *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
                      *         "label": "Khách của BTC",
+                     *         "code": "QE-INV-7F3A91C2",
                      *         "maxUses": 10,
                      *         "usedCount": 3,
                      *         "remainingUses": 7,

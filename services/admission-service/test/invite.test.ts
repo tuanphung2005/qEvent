@@ -44,7 +44,7 @@ async function createInvite(
 }
 
 describe("invite creation", () => {
-  it("returns the raw code once and stores only a hash", async () => {
+  it("returns the raw code and stores it with a hash for lookup", async () => {
     const { app } = makeInviteApp();
     const organizer = await registerOrganizer(app);
     const result = await createInvite(app, organizer.token, { maxUses: 5, label: "Khách BTC" });
@@ -53,12 +53,26 @@ describe("invite creation", () => {
     expect(result.data.code).toBeString();
     expect(result.data.invite.status).toBe("ACTIVE");
     expect(result.data.invite.remainingUses).toBe(5);
+    expect(result.data.invite.code).toBe(result.data.code);
 
     const stored = await prisma.eventInvite.findUniqueOrThrow({
       where: { id: result.data.invite.id },
     });
+    expect(stored.code).toBe(result.data.code);
     expect(stored.codeHash).not.toBe(result.data.code);
     expect(stored.codeHash).toHaveLength(64);
+  });
+
+  it("lists the raw code back to organizers", async () => {
+    const { app } = makeInviteApp();
+    const organizer = await registerOrganizer(app);
+    const created = await createInvite(app, organizer.token);
+
+    const list = await call(app, `/api/invites?eventId=${EVENT_ID}`, {
+      token: organizer.token,
+    });
+    expect(list.status).toBe(200);
+    expect(list.data.invites[0].code).toBe(created.data.code);
   });
 
   it("rejects a paid ticket type", async () => {

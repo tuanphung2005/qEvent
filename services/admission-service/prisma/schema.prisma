@@ -101,6 +101,7 @@ model EventInvite {
   createdBy      String
   label          String?
   codeHash       String             @unique
+  code           String?
   maxUses        Int                @default(1)
   usedCount      Int                @default(0)
   expiresAt      DateTime?

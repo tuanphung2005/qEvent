@@ -98,6 +98,11 @@ const schemas: Record<string, JsonSchema> = {
     eventId: uuid,
     ticketTypeId: uuid,
     label: str({ nullable: true, example: "Khách của BTC" }),
+    code: str({
+      nullable: true,
+      description: "Raw invite code so the share link can be reopened.",
+      example: "QE-INV-7F3A91C2",
+    }),
     maxUses: int({ minimum: 1, example: 10 }),
     usedCount: int({ minimum: 0, example: 3 }),
     remainingUses: int({ minimum: 0, example: 7 }),
@@ -108,7 +113,7 @@ const schemas: Record<string, JsonSchema> = {
   }),
   InviteCreateResponse: obj({
     invite: ref("EventInvite"),
-    code: str({ description: "Raw invite code. Returned once; only its hash is stored." }),
+    code: str({ description: "Raw invite code; also stored for later display." }),
   }),
   InviteListResponse: obj({ invites: arr(ref("EventInvite")) }),
   InviteResponse: obj({ invite: ref("EventInvite") }),

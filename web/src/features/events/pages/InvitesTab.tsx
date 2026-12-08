@@ -204,37 +204,70 @@ export function InvitesTab() {
             </Empty>
           ) : (
             <ul className="divide-y divide-card-border rounded-lg border border-card-border">
-              {invites.data?.invites.map((invite) => (
-                <li key={invite.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {invite.label ?? "Không nhãn"}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {invite.usedCount}/{invite.maxUses} lượt ·{" "}
-                      {invite.expiresAt
-                        ? `hết hạn ${formatDate(invite.expiresAt)}`
-                        : "không hết hạn"}
-                    </p>
-                  </div>
-                  <Badge variant="secondary">{statusLabel(invite)}</Badge>
-                  {invite.status === "ACTIVE" ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={revoke.isPending}
-                      onClick={() =>
-                        revoke.mutate(invite.id, {
-                          onSuccess: () => toast.success("Đã thu hồi lời mời"),
-                          onError: () => toast.error("Không thu hồi được lời mời"),
-                        })
-                      }
-                    >
-                      Thu hồi
-                    </Button>
-                  ) : null}
-                </li>
-              ))}
+              {invites.data?.invites.map((invite) => {
+                const code = invite.code;
+                const link = code ? `${window.location.origin}${routes.join(code)}` : null;
+                return (
+                  <li key={invite.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {invite.label ?? "Không nhãn"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {invite.usedCount}/{invite.maxUses} lượt ·{" "}
+                        {invite.expiresAt
+                          ? `hết hạn ${formatDate(invite.expiresAt)}`
+                          : "không hết hạn"}
+                      </p>
+                      {link ? (
+                        <p className="mt-1 break-all text-xs text-muted-foreground">{link}</p>
+                      ) : (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Mã cũ không xem lại được — tạo lời mời mới nếu cần chia sẻ lại.
+                        </p>
+                      )}
+                    </div>
+                    <Badge variant="secondary">{statusLabel(invite)}</Badge>
+                    {code ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="gap-1.5"
+                        onClick={() => void copy(code, "Đã copy mã mời")}
+                      >
+                        <Copy className="size-4" aria-hidden="true" />
+                        Copy mã
+                      </Button>
+                    ) : null}
+                    {link ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="gap-1.5"
+                        onClick={() => void copy(link, "Đã copy liên kết")}
+                      >
+                        <Link2 className="size-4" aria-hidden="true" />
+                        Copy link
+                      </Button>
+                    ) : null}
+                    {invite.status === "ACTIVE" ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={revoke.isPending}
+                        onClick={() =>
+                          revoke.mutate(invite.id, {
+                            onSuccess: () => toast.success("Đã thu hồi lời mời"),
+                            onError: () => toast.error("Không thu hồi được lời mời"),
+                          })
+                        }
+                      >
+                        Thu hồi
+                      </Button>
+                    ) : null}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </CardContent>
@@ -245,7 +278,7 @@ export function InvitesTab() {
           <DialogHeader>
             <DialogTitle>Lời mời đã sẵn sàng</DialogTitle>
             <DialogDescription>
-              Mã chỉ hiện một lần. Sao chép và gửi ngay cho khách.
+              Mã và liên kết vẫn xem lại được trong danh sách lời mời bên dưới.
             </DialogDescription>
           </DialogHeader>
           {created ? (
