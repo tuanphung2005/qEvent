@@ -175,7 +175,7 @@ export function EventDetailLayout() {
       */}
       <nav
         aria-label="Khu vực sự kiện"
-        className="flex h-8 w-fit max-w-full items-center justify-start overflow-x-auto border-b border-card-border"
+        className="flex h-8 w-fit max-w-full items-center justify-start overflow-x-auto overflow-y-hidden border-b border-card-border"
       >
         {tabs.map((item) => {
           const active = item.value === tab;
