@@ -36,7 +36,7 @@ import {
 import { useAuth } from "@/features/auth/auth-context";
 import { toApiError } from "@/lib/api/errors";
 import type { Session } from "@/lib/api/types";
-import { formatDateShort, formatTime } from "@/lib/format/date";
+import { formatRangeShort } from "@/lib/format/date";
 import { statusToneClass } from "@/lib/format/status-label";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertTriangle, Plus } from "lucide-react";
@@ -314,7 +314,7 @@ export function SessionsTab() {
                     <TableCell className="font-semibold text-foreground">{session.title}</TableCell>
                     <TableCell className="text-muted-foreground">{session.speaker}</TableCell>
                     <TableCell className="text-muted-foreground">
-                      {formatDateShort(session.startTime)} · {formatTime(session.endTime)}
+                      {formatRangeShort(session.startTime, session.endTime)}
                     </TableCell>
                     <TableCell>
                       <Badge

@@ -1,4 +1,4 @@
-import { formatDate, formatDateShort, formatTime } from "@/lib/format/date";
+import { formatDate, formatDateShort, formatRangeShort, formatTime } from "@/lib/format/date";
 import { formatMoney, formatNumber, formatPercent } from "@/lib/format/money";
 import { statusLabel, statusTone, statusToneClass } from "@/lib/format/status-label";
 import { formatTicketCode, shortCode } from "@/lib/format/ticket-code";
@@ -14,6 +14,16 @@ describe("date format", () => {
   it("shows an em dash for missing or invalid input", () => {
     expect(formatDate(null)).toBe("—");
     expect(formatDate("not-a-date")).toBe("—");
+  });
+
+  it("keeps the end date when the range crosses midnight", () => {
+    expect(formatRangeShort("2026-11-20T01:00:00.000Z", "2026-11-20T10:00:00.000Z")).toBe(
+      "20/11 · 08:00 – 17:00",
+    );
+    expect(formatRangeShort("2026-12-21T00:30:00.000Z", "2026-12-22T11:00:00.000Z")).toBe(
+      "21/12 · 07:30 – 22/12 · 18:00",
+    );
+    expect(formatRangeShort(null, "2026-11-20T10:00:00.000Z")).toBe("—");
   });
 });
 

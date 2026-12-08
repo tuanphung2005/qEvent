@@ -29,7 +29,7 @@ import {
 import { useAuth } from "@/features/auth/auth-context";
 import { toApiError } from "@/lib/api/errors";
 import { useEvents } from "@/lib/event-context";
-import { formatDateShort, formatTime } from "@/lib/format/date";
+import { formatRangeShort } from "@/lib/format/date";
 import { formatNumber, formatPercent } from "@/lib/format/money";
 import { statusToneClass } from "@/lib/format/status-label";
 import { routes } from "@/lib/routes";
@@ -275,12 +275,7 @@ export function EventsPage() {
                             </div>
                           </TableCell>
                           <TableCell className="text-muted-foreground">
-                            <div className="flex flex-col">
-                              <span>{formatDateShort(event.startTime)}</span>
-                              <span className="text-xs">
-                                {formatTime(event.startTime)} – {formatTime(event.endTime)}
-                              </span>
-                            </div>
+                            <span>{formatRangeShort(event.startTime, event.endTime)}</span>
                           </TableCell>
                           <TableCell>
                             <Badge

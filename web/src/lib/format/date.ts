@@ -58,6 +58,18 @@ export function formatTime(iso: string | null | undefined): string {
   return `${p.hour}:${p.minute}`;
 }
 
+/** Compact range for table cells: same day keeps one date, cross-day keeps both. */
+export function formatRangeShort(
+  startIso: string | null | undefined,
+  endIso: string | null | undefined,
+): string {
+  if (!startIso || !endIso) return EMPTY;
+  const sameDay = formatDay(startIso) === formatDay(endIso);
+  return sameDay
+    ? `${formatDateShort(startIso)} – ${formatTime(endIso)}`
+    : `${formatDateShort(startIso)} – ${formatDateShort(endIso)}`;
+}
+
 /** Long form for page headers: same day keeps one date, cross-day keeps both. */
 export function formatRange(
   startIso: string | null | undefined,
