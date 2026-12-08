@@ -1,7 +1,7 @@
 {
-  "name": "qEvent — Staff Console",
+  "name": "qEvent",
   "short_name": "qEvent",
-  "description": "Console vận hành sự kiện qEvent",
+  "description": "Sự kiện, vé và tương tác trực tiếp",
   "lang": "vi",
   "start_url": "/",
   "display": "standalone",

@@ -68,7 +68,6 @@ export function LoginPage() {
           />
           <div>
             <p className="text-sm font-semibold text-foreground">qEvent</p>
-            <p className="text-xs text-muted-foreground">Console vận hành sự kiện</p>
           </div>
         </div>
 
