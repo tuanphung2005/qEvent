@@ -87,7 +87,7 @@ export function MyTicketsPage() {
           </Empty>
         </Card>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <ul className="grid gap-3 sm:grid-cols-2">
           {tickets.data?.map((ticket) => {
             const event = events.byId.get(ticket.eventId);
             return (

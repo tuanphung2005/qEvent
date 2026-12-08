@@ -333,6 +333,12 @@ export function PresentPage() {
   const dark = settings.theme === "dark";
   const questionLimit = currentQuestion?.timeLimitSec ?? 30;
   const timeRatio = remaining === null ? 1 : remaining / questionLimit;
+  const realtimeLabel = realtimeDown
+    ? "Polling"
+    : qaRealtime.status === "open"
+      ? "Trực tiếp"
+      : "Đang kết nối";
+
   const pollTarget = polls[0] ? `poll:${polls[0].id}` : "polls-empty";
   const activeGroup =
     slide.key.startsWith("poll:") || slide.key === "polls-empty" ? pollTarget : slide.key;
@@ -507,6 +513,24 @@ export function PresentPage() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-1">
+          <Badge
+            variant="secondary"
+            className={session.isLive ? "bg-success-subtle text-success" : "text-muted-foreground"}
+          >
+            {session.isLive ? (
+              <span className="size-1.5 animate-pulse rounded-full bg-success" aria-hidden="true" />
+            ) : null}
+            {session.isLive ? "LIVE" : "Sắp diễn ra"}
+          </Badge>
+          <Badge
+            variant="secondary"
+            className={realtimeDown ? "text-warning" : "text-muted-foreground"}
+            title={
+              realtimeDown ? "Đang dùng chế độ làm mới định kỳ" : "Đang nhận cập nhật trực tiếp"
+            }
+          >
+            {realtimeDown ? "Polling" : realtimeLabel}
+          </Badge>
           <Button
             variant="ghost"
             size="icon"
@@ -663,9 +687,23 @@ export function PresentPage() {
                   {event.name} · {event.venue}
                 </p>
               </div>
-              <p className="mt-2 text-[0.8em] text-muted-foreground">
-                {questions.length} câu hỏi · {polls.length} bình chọn
-              </p>
+              <div className="mt-2 flex items-center gap-3">
+                <Badge
+                  variant="secondary"
+                  className={session.isLive ? "bg-success-subtle text-success" : ""}
+                >
+                  {session.isLive ? (
+                    <span
+                      className="size-1.5 animate-pulse rounded-full bg-success"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  {session.isLive ? "LIVE" : "Sắp bắt đầu"}
+                </Badge>
+                <span className="text-[0.8em] text-muted-foreground">
+                  {questions.length} câu hỏi · {polls.length} bình chọn
+                </span>
+              </div>
             </div>
           ) : null}
 
