@@ -100,7 +100,7 @@ export function MyTicketPage() {
         <CardContent className="flex flex-col items-center gap-4 py-2">
           {qr.data ? (
             <>
-              <QrImage value={qr.data.qrToken} size={248} />
+              <QrImage value={qr.data.qrToken} size={360} className="h-auto w-full max-w-[360px]" />
               <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
                 <Clock3 className="size-4" aria-hidden="true" />
                 Mã hết hạn sau {qr.data.expiresIn} giây; bấm Hiện mã QR để lấy mã mới. Chỉ đưa mã

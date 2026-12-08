@@ -15,7 +15,7 @@ import { formatTime } from "@/lib/format/date";
 import { formatTicketCode } from "@/lib/format/ticket-code";
 import { routes } from "@/lib/routes";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Camera, CameraOff } from "lucide-react";
+import { AlertTriangle, Camera, CameraOff, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useAdmissionStats, useCheckIn } from "../api";
@@ -196,10 +196,24 @@ export function ScanPage() {
       const { BrowserQRCodeReader } = await import("@zxing/browser");
       const video = videoRef.current;
       if (!video) throw new Error("Thiếu vùng hiển thị camera");
-      const reader = new BrowserQRCodeReader();
-      controlsRef.current = await reader.decodeFromVideoDevice(undefined, video, (scan) => {
-        if (scan) submit(scan.getText());
+      const reader = new BrowserQRCodeReader(undefined, {
+        delayBetweenScanAttempts: 100,
+        delayBetweenScanSuccess: 500,
       });
+      controlsRef.current = await reader.decodeFromConstraints(
+        {
+          audio: false,
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+        },
+        video,
+        (scan) => {
+          if (scan) submit(scan.getText());
+        },
+      );
       setCamera("on");
     } catch (error) {
       setCamera("error");
@@ -380,6 +394,15 @@ export function ScanPage() {
           aria-live="polite"
           className={`fixed inset-0 z-50 flex flex-col ${TONE_SURFACE[result.tone]}`}
         >
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Đóng kết quả quét"
+            onClick={dismiss}
+            className="absolute right-3 top-3 size-11 text-current hover:bg-black/10"
+          >
+            <X className="size-6" aria-hidden="true" />
+          </Button>
           <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
             <p className="text-display">{result.title}</p>
             <p className="text-headline font-bold">{result.detail}</p>
@@ -392,7 +415,7 @@ export function ScanPage() {
             >
               Quét tiếp
             </Button>
-            <p className="text-sm">Cổng {gate} · nhấn Esc để đóng</p>
+            <p className="hidden text-sm sm:block">Cổng {gate} · nhấn Esc để đóng</p>
           </div>
         </output>
       ) : null}

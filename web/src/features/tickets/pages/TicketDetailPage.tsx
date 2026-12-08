@@ -333,7 +333,11 @@ export function TicketDetailPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center gap-3">
-            <QrImage value={qr.data?.qrToken ?? ""} size={240} />
+            <QrImage
+              value={qr.data?.qrToken ?? ""}
+              size={360}
+              className="h-auto w-full max-w-[360px]"
+            />
             <p className="break-all rounded-lg bg-secondary p-3 font-mono text-xs text-foreground">
               {qr.data?.qrToken}
             </p>
