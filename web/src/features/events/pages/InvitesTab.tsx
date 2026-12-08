@@ -193,7 +193,7 @@ export function InvitesTab() {
               <Skeleton className="h-14 w-full" />
             </div>
           ) : invites.isError ? (
-            <p className="text-sm text-destructive-strong">{toApiError(invites.error).message}</p>
+            <p className="text-sm text-destructive">{toApiError(invites.error).message}</p>
           ) : (invites.data?.invites.length ?? 0) === 0 ? (
             <Empty className="border">
               <EmptyHeader>

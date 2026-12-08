@@ -9,7 +9,8 @@ export function formatTicketCode(id: string | null | undefined): string {
   if (!id) return EMPTY;
   const clean = compact(id);
   if (clean.length < 8) return `QE-${clean}`;
-  return `QE-${clean.slice(0, 4)}-${clean.slice(4, 8)}`;
+  // Seeded ids share long prefixes; the tail keeps codes distinct on a gate list.
+  return `QE-${clean.slice(-8, -4)}-${clean.slice(-4)}`;
 }
 
 /** "…91C2" — scan history where the full code does not fit. */

@@ -14,7 +14,7 @@ import { useInvitePreview, useRedeemInvite } from "../api";
 
 export function JoinPage() {
   const { code } = useParams<{ code: string }>();
-  const { status, user } = useAuth();
+  const { status, user, logout } = useAuth();
   const preview = useInvitePreview(code);
   const redeem = useRedeemInvite(code ?? "");
   const navigate = useNavigate();
@@ -134,13 +134,18 @@ export function JoinPage() {
                   {redeem.isPending ? "Đang nhận vé…" : "Nhận vé miễn phí"}
                 </Button>
               ) : status === "authenticated" ? (
-                <Alert>
-                  <AlertTitle>Đang đăng nhập bằng tài khoản nhân sự</AlertTitle>
-                  <AlertDescription>
-                    Lời mời chỉ dành cho tài khoản khách tham dự. Đăng xuất rồi đăng nhập hoặc đăng
-                    ký tài khoản khách.
-                  </AlertDescription>
-                </Alert>
+                <div className="flex flex-col gap-2">
+                  <Alert>
+                    <AlertTitle>Đang đăng nhập bằng tài khoản nhân sự</AlertTitle>
+                    <AlertDescription>
+                      Lời mời chỉ dành cho tài khoản khách tham dự. Đăng xuất rồi đăng nhập hoặc
+                      đăng ký tài khoản khách.
+                    </AlertDescription>
+                  </Alert>
+                  <Button variant="secondary" onClick={logout}>
+                    Đăng xuất để dùng tài khoản khách
+                  </Button>
+                </div>
               ) : (
                 <div className="flex flex-col gap-2">
                   <Button asChild size="lg">

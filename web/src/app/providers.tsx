@@ -13,7 +13,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <TooltipProvider delayDuration={300}>
         <AuthProvider>
           {children}
-          <Toaster position="bottom-right" visibleToasts={3} duration={4000} />
+          <Toaster position="top-right" visibleToasts={3} duration={4000} />
         </AuthProvider>
       </TooltipProvider>
     </QueryClientProvider>

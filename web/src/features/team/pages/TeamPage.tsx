@@ -1,3 +1,4 @@
+import { ForbiddenScreen } from "@/app/RequireRole";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/features/auth/auth-context";
 import { toApiError } from "@/lib/api/errors";
 import { routes } from "@/lib/routes";
 import { ScanLine, UserRoundPlus, UsersRound } from "lucide-react";
@@ -23,6 +25,7 @@ import { type ManagedUser, useCreateManagedUser, useTeamAccounts } from "../api"
 const ROLE_LABEL = { HOST: "Người dẫn", STAFF: "Nhân sự soát vé" } as const;
 
 export function TeamPage() {
+  const { user } = useAuth();
   const team = useTeamAccounts();
   const create = useCreateManagedUser();
   const [fullName, setFullName] = useState("");
@@ -54,6 +57,8 @@ export function TeamPage() {
       },
     );
   };
+
+  if (user?.role !== "ORGANIZER") return <ForbiddenScreen />;
 
   return (
     <div className="flex flex-col gap-4">
@@ -125,7 +130,7 @@ export function TeamPage() {
                 </Select>
               </Field>
             </FieldGroup>
-            {formError ? <p className="mt-3 text-sm text-destructive-strong">{formError}</p> : null}
+            {formError ? <p className="mt-3 text-sm text-destructive">{formError}</p> : null}
             <Button type="submit" className="mt-4 gap-1.5" disabled={create.isPending}>
               <UserRoundPlus className="size-4" aria-hidden="true" />
               {create.isPending ? "Đang tạo…" : "Tạo tài khoản"}

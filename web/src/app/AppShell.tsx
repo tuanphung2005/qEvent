@@ -71,8 +71,20 @@ export function AppShell() {
   const { user, logout } = useAuth();
   const { eventId, setEventId, events, isLoading: eventsLoading } = useEventContext();
   const items = visibleNav(user?.role);
+
+  const mobilePriority =
+    user?.role === "STAFF"
+      ? ["/scan", "/checkins"]
+      : user?.role === "ORGANIZER"
+        ? ["/dashboard", "/events"]
+        : [];
+  const mobileItems = [...items].sort((a, b) => {
+    const ai = mobilePriority.indexOf(a.to);
+    const bi = mobilePriority.indexOf(b.to);
+    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+  });
   const location = useLocation();
-  // DESIGN.md: 240px sidebar from 1280, 72px rail from 768, bottom nav below 768.
+
   const [wide] = useState(() => window.matchMedia("(min-width: 1280px)").matches);
 
   return (
@@ -198,7 +210,7 @@ export function AppShell() {
         </div>
 
         <MobileBottomNav
-          items={items.map((item) => ({
+          items={mobileItems.map((item) => ({
             to: item.to,
             label: item.label,
             icon: NAV_ICON[item.icon],
