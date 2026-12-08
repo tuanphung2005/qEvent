@@ -27,6 +27,29 @@ Ví dụ: `N01_RIPT1411-20261-01_LTWNC_CuoiKy`. Tên này chỉ ảnh hưởng l
 
 Yêu cầu: Ubuntu 22.04/24.04, 2 GB RAM trở lên, mở cổng 80 (và 443 nếu dùng HTTPS).
 
+### VPS 2 GB RAM có đủ không?
+
+Đủ cho đồ án/demo với lưu lượng thấp, vì **VPS không build image** — GitHub Actions build,
+VPS chỉ `docker compose pull` và chạy 3 Postgres + 3 Bun service + gateway + nginx.
+Nhưng 2 GB là mức sát; nên thêm swap 2 GB:
+
+```bash
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-qevent-swap.conf
+sudo sysctl --system
+free -h
+```
+
+- **2 GB + 2 GB swap:** chạy được demo, ít người dùng đồng thời.
+- **4 GB:** thoải mái hơn, không phải lo OOM khi seed hoặc nhiều trình duyệt.
+- Không chạy `bun run build`, Expo hay Playwright trên VPS.
+- Theo dõi bằng `docker stats` và `free -h`; log đã được giới hạn 10 MB × 3 file/container
+  trong `docker-compose.prod.yml`.
+
 ```bash
 # Docker Engine + Compose plugin
 curl -fsSL https://get.docker.com | sh
