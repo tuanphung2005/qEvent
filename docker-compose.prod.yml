@@ -8,7 +8,8 @@
 #
 # `.env` holds the secrets (JWT_SECRET, INTERNAL_SERVICE_TOKEN,
 # POSTGRES_PASSWORD, IMAGE_PREFIX). `.env.deploy` is rewritten by the workflow
-# to pin IMAGE_TAG on every deploy.
+# to pin IMAGE_TAG on every deploy. Web publishes WEB_PORT (default 80); the
+# domain's HTTPS proxy terminates TLS and forwards here.
 
 name: qevent
 

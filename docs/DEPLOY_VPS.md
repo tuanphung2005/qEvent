@@ -91,7 +91,8 @@ chmod 600 .env
 ```
 
 - `<github-owner-lowercase>` là username/tổ chức GitHub, **viết thường**.
-- Nếu đặt Caddy/nginx phía trước, dùng `WEB_PORT=127.0.0.1:8080` để chỉ mở nội bộ.
+- `WEB_PORT` là cổng origin mà lớp HTTPS của domain chuyển tiếp vào (mặc định 80).
+- Nếu cổng 80 đã bị service khác chiếm, đổi `WEB_PORT` (ví dụ `8080`) và trỏ proxy về đúng cổng đó.
 - Không commit `.env`.
 
 ## 3. Cấu hình GitHub Actions secrets
@@ -159,7 +160,7 @@ Workflow làm lần lượt:
 4. Chờ tối đa 3 phút: web `/healthz` trả `ok` và gateway báo cả 3 service `ok`.
    Nếu sai, workflow in `docker compose ps` + log gateway/web và fail.
 
-Sau khi xong, mở `http://<SSH_HOST>` (hoặc `WEB_PORT` đã đặt).
+Sau khi xong, mở `https://qevent.io.vn` (HTTPS do lớp proxy của domain đảm nhận).
 
 ## 5. Kiểm tra sau deploy
 
@@ -168,7 +169,7 @@ ssh <SSH_USER>@<SSH_HOST>
 cd /opt/qevent
 
 docker compose --env-file .env --env-file .env.deploy -f docker-compose.prod.yml ps
-curl -s http://127.0.0.1/health            # chỉ web mở cổng; WEB_PORT khác thì đổi URL
+curl -s https://qevent.io.vn/health        # đi qua proxy HTTPS → web → gateway
 docker compose --env-file .env --env-file .env.deploy -f docker-compose.prod.yml logs -f api-gateway
 ```
 
@@ -186,29 +187,20 @@ docker compose --env-file .env --env-file .env.deploy -f docker-compose.prod.yml
 `bun run demo:seed` gọi qua gateway, chạy từ máy có repo:
 
 ```bash
-GATEWAY_URL=http://<SSH_HOST> bun scripts/seed-demo-activity.ts
+GATEWAY_URL=https://qevent.io.vn bun scripts/seed-demo-activity.ts
 ```
 
-## 6. HTTPS (khuyến khích, tính điểm nâng cao)
+## 6. HTTPS
 
-Cách gọn nhất là Caddy làm reverse proxy, compose chỉ mở cổng nội bộ:
+Bản production dùng HTTPS của lớp proxy gắn với domain: `https://qevent.io.vn` có chứng chỉ
+Let's Encrypt `*.qevent.io.vn`, TLS kết thúc ở proxy rồi chuyển tiếp về VPS qua `WEB_PORT` (80).
+Nhờ vậy trình duyệt coi trang là secure context — camera quét QR, clipboard và
+`crypto.randomUUID` đều hoạt động.
 
-```bash
-# /opt/qevent/.env
-WEB_PORT=127.0.0.1:8080
-```
+Vì DNS của domain đang trỏ về proxy (không phải thẳng IP VPS), **không** cài Caddy/Let's Encrypt
+trên VPS: HTTP-01 sẽ không tới được origin. Nếu sau này trỏ A record thẳng về VPS, có thể tự dựng
+Caddy: đặt `WEB_PORT=127.0.0.1:8080`, thêm service Caddy và `reverse_proxy` về `web:80`.
 
-```bash
-sudo apt install -y caddy
-sudo tee /etc/caddy/Caddyfile >/dev/null <<'EOF'
-qevent.example.com {
-    reverse_proxy 127.0.0.1:8080
-}
-EOF
-sudo systemctl reload caddy
-```
-
-Caddy tự xin Let's Encrypt khi domain đã trỏ về VPS và mở cổng 443.
 Web app dùng same-origin `/api` + `/ws`, nên **không cần** đổi biến `VITE_*`.
 
 ## 7. Rollback và vận hành
@@ -269,7 +261,7 @@ Web app dùng same-origin `/api` + `/ws`, nên **không cần** đổi biến `V
 |---|---|---|
 | `permission denied` khi pull GHCR | Package private, chưa có token | Bật public package hoặc thêm `GHCR_PULL_TOKEN` + `GHCR_USER`. |
 | `Missing /opt/qevent/.env` | Chưa làm bước 2 | Tạo `.env` trên VPS. |
-| `port is already allocated` | Cổng 80 đã có nginx/Caddy | Đặt `WEB_PORT=127.0.0.1:8080` và reverse proxy. |
+| `port is already allocated` | Cổng 80 đã có service khác giữ | Đổi `WEB_PORT=8080` và trỏ proxy về cổng đó, hoặc dừng service đang chiếm cổng. |
 | Health fail, gateway log `ECONNREFUSED` | Service chưa lên kịp | Đợi 30–60 giây; nếu vẫn lỗi xem log service đó. |
 | Prisma `P1000` authentication failed | Đổi `POSTGRES_PASSWORD` sau khi DB đã tạo | Giữ nguyên mật khẩu cũ, hoặc xoá volume (mất dữ liệu) rồi deploy lại. |
 | VPS 1 GB RAM bị OOM | Build không chạy trên VPS, nhưng 3 Postgres + 3 Bun + nginx cần ~1.5 GB | Nâng lên 2 GB. |
