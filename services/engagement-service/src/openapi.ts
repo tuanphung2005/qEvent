@@ -81,6 +81,7 @@ const schemas: Record<string, JsonSchema> = {
     pollId: uuid,
     content: str({ example: "Very good" }),
     voteCount: int({ minimum: 0, example: 12 }),
+    orderNum: int({ minimum: 0, example: 0 }),
   }),
   Poll: obj({
     id: uuid,

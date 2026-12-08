@@ -574,7 +574,7 @@ export interface paths {
         put?: never;
         /**
          * Check in one ticket online
-         * @description Requires STAFF or ORGANIZER. Verifies the RSA signature and the 30-second TOTP before a compare-and-set update from PAID to CHECKED_IN. Concurrent scans accept exactly one request.
+         * @description Requires STAFF or ORGANIZER. Verifies the RSA signature and the 30-second TOTP before a compare-and-set update from PAID to CHECKED_IN. When `eventId` is sent, a ticket from another event is rejected with `EVENT_MISMATCH`. Concurrent scans accept exactly one request.
          */
         post: operations["checkIn"];
         delete?: never;
@@ -1639,6 +1639,8 @@ export interface components {
             qrToken: string;
             deviceId?: string;
             gate?: string;
+            /** @description Event selected on the gate screen. When present, a ticket from another event is rejected with EVENT_MISMATCH. */
+            eventId?: string;
         };
         CheckinTicket: {
             /** Format: uuid */
@@ -1942,6 +1944,8 @@ export interface components {
             content: string;
             /** @example 12 */
             voteCount: number;
+            /** @example 0 */
+            orderNum: number;
         };
         Poll: {
             /** Format: uuid */
@@ -4126,9 +4130,9 @@ export interface operations {
                      * @example {
                      *       "orders": [
                      *         {
-                     *           "id": "00000000-0000-4000-8000-000000000014",
+                     *           "id": "00000000-0000-4000-8000-000000000013",
                      *           "attendee": {
-                     *             "id": "00000000-0000-4000-8000-000000000015",
+                     *             "id": "00000000-0000-4000-8000-000000000014",
                      *             "email": "attendee@qevent.dev",
                      *             "fullName": "Nguyen Van A"
                      *           },
@@ -4198,7 +4202,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "order": {
-                     *         "id": "00000000-0000-4000-8000-000000000016",
+                     *         "id": "00000000-0000-4000-8000-000000000015",
                      *         "userId": "5f3b6e2a-1c4d-4a8e-9b7f-2d6c8a1e4b90",
                      *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
@@ -4209,7 +4213,7 @@ export interface operations {
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "tickets": [
                      *           {
-                     *             "id": "00000000-0000-4000-8000-000000000017",
+                     *             "id": "00000000-0000-4000-8000-000000000016",
                      *             "status": "PAID",
                      *             "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *             "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
@@ -4234,7 +4238,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "order": {
-                     *         "id": "00000000-0000-4000-8000-000000000018",
+                     *         "id": "00000000-0000-4000-8000-000000000017",
                      *         "userId": "5f3b6e2a-1c4d-4a8e-9b7f-2d6c8a1e4b90",
                      *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
@@ -4313,7 +4317,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "order": {
-                     *         "id": "00000000-0000-4000-8000-000000000020",
+                     *         "id": "00000000-0000-4000-8000-000000000019",
                      *         "userId": "5f3b6e2a-1c4d-4a8e-9b7f-2d6c8a1e4b90",
                      *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
@@ -4324,7 +4328,7 @@ export interface operations {
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "tickets": [
                      *           {
-                     *             "id": "00000000-0000-4000-8000-000000000021",
+                     *             "id": "00000000-0000-4000-8000-000000000020",
                      *             "status": "PAID",
                      *             "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *             "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
@@ -4383,17 +4387,17 @@ export interface operations {
                      * @example {
                      *       "tickets": [
                      *         {
-                     *           "id": "00000000-0000-4000-8000-000000000022",
+                     *           "id": "00000000-0000-4000-8000-000000000021",
                      *           "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *           "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
-                     *           "orderId": "00000000-0000-4000-8000-000000000023",
+                     *           "orderId": "00000000-0000-4000-8000-000000000022",
                      *           "status": "PENDING_PAYMENT",
                      *           "orderStatus": "CONFIRMED",
                      *           "checkedInAt": "2026-11-09T08:00:00.000Z",
                      *           "createdAt": "2026-11-09T08:00:00.000Z",
                      *           "updatedAt": "2026-11-09T08:00:00.000Z",
                      *           "attendee": {
-                     *             "id": "00000000-0000-4000-8000-000000000024",
+                     *             "id": "00000000-0000-4000-8000-000000000023",
                      *             "email": "attendee@qevent.dev",
                      *             "fullName": "Nguyen Van A"
                      *           }
@@ -4480,23 +4484,23 @@ export interface operations {
                     /**
                      * @example {
                      *       "ticket": {
-                     *         "id": "00000000-0000-4000-8000-000000000026",
+                     *         "id": "00000000-0000-4000-8000-000000000025",
                      *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
-                     *         "orderId": "00000000-0000-4000-8000-000000000027",
+                     *         "orderId": "00000000-0000-4000-8000-000000000026",
                      *         "status": "PENDING_PAYMENT",
                      *         "orderStatus": "CONFIRMED",
                      *         "checkedInAt": "2026-11-09T08:00:00.000Z",
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "updatedAt": "2026-11-09T08:00:00.000Z",
                      *         "attendee": {
-                     *           "id": "00000000-0000-4000-8000-000000000028",
+                     *           "id": "00000000-0000-4000-8000-000000000027",
                      *           "email": "attendee@qevent.dev",
                      *           "fullName": "Nguyen Van A"
                      *         }
                      *       },
                      *       "order": {
-                     *         "id": "00000000-0000-4000-8000-000000000029",
+                     *         "id": "00000000-0000-4000-8000-000000000028",
                      *         "status": "PENDING",
                      *         "quantity": 1,
                      *         "totalAmount": 50,
@@ -4504,8 +4508,8 @@ export interface operations {
                      *       },
                      *       "checkinLogs": [
                      *         {
-                     *           "id": "00000000-0000-4000-8000-000000000030",
-                     *           "scannedBy": "00000000-0000-4000-8000-000000000031",
+                     *           "id": "00000000-0000-4000-8000-000000000029",
+                     *           "scannedBy": "00000000-0000-4000-8000-000000000030",
                      *           "scannedAt": "2026-11-09T08:00:00.000Z",
                      *           "isOffline": true,
                      *           "deviceId": "gate-1",
@@ -4687,14 +4691,14 @@ export interface operations {
                      * @example {
                      *       "checkins": [
                      *         {
-                     *           "id": "00000000-0000-4000-8000-000000000032",
+                     *           "id": "00000000-0000-4000-8000-000000000031",
                      *           "ticketId": "1b4d7f9a-3c6e-4a2b-8d5f-7e9c1a3b5d20",
                      *           "scannedAt": "2026-11-09T08:00:00.000Z",
                      *           "isOffline": true,
                      *           "syncStatus": "SYNCED",
                      *           "deviceId": "gate-1",
                      *           "attendee": {
-                     *             "id": "00000000-0000-4000-8000-000000000033",
+                     *             "id": "00000000-0000-4000-8000-000000000032",
                      *             "email": "attendee@qevent.dev",
                      *             "fullName": "Nguyen Van A"
                      *           },
@@ -4753,7 +4757,8 @@ export interface operations {
                  * @example {
                  *       "qrToken": "eyJhbGciOiJSUzI1NiJ9.eyJ0aWQiOiIxYjRkN2Y5YSIsImVpZCI6IjdjMWU5YTNkIiwiY29kZSI6IjEyMzQ1NiJ9.signature",
                  *       "deviceId": "gate-1",
-                 *       "gate": "gate-a"
+                 *       "gate": "gate-a",
+                 *       "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60"
                  *     }
                  */
                 "application/json": components["schemas"]["CheckinRequest"];
@@ -4771,7 +4776,7 @@ export interface operations {
                      *       "status": "CHECKIN_SUCCESS",
                      *       "code": "CHECKIN_SUCCESS",
                      *       "ticket": {
-                     *         "id": "00000000-0000-4000-8000-000000000034",
+                     *         "id": "00000000-0000-4000-8000-000000000033",
                      *         "status": "CHECKED_IN",
                      *         "checkedInAt": "2026-11-09T08:00:00.000Z",
                      *         "attendeeName": "Nguyen Van A"
@@ -5325,31 +5330,6 @@ export interface operations {
                     "application/json": components["schemas"]["InviteRedeemResponse"];
                 };
             };
-            /** @description Reservation outcome is unknown; the order is pending reconciliation. */
-            202: {
-                headers: {
-                    /** @description Order status URL for polling. */
-                    Location?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "ticket": {
-                     *         "id": "00000000-0000-4000-8000-000000000013",
-                     *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
-                     *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
-                     *         "status": "PAID",
-                     *         "orderStatus": "CONFIRMED",
-                     *         "checkedInAt": null,
-                     *         "createdAt": "2026-11-09T08:00:00.000Z"
-                     *       },
-                     *       "alreadyRedeemed": false
-                     *     }
-                     */
-                    "application/json": components["schemas"]["InviteRedeemResponse"];
-                };
-            };
             401: components["responses"]["AdmissionUnauthorized"];
             /** @description Only attendee accounts can redeem invites. */
             403: {
@@ -5400,18 +5380,12 @@ export interface operations {
                 };
             };
             422: components["responses"]["AdmissionValidationFailed"];
-            /** @description The event service could not verify the event. */
+            /** @description The ticket is being issued asynchronously; retry the same link shortly. */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "code": "EVENT_SERVICE_UNAVAILABLE",
-                     *       "message": "Event service is unavailable"
-                     *     }
-                     */
                     "application/json": components["schemas"]["AdmissionErrorBody"];
                 };
             };
@@ -5815,7 +5789,8 @@ export interface operations {
                      *               "id": "00000000-0000-4000-8000-000000000019",
                      *               "pollId": "00000000-0000-4000-8000-000000000020",
                      *               "content": "Very good",
-                     *               "voteCount": 12
+                     *               "voteCount": 12,
+                     *               "orderNum": 0
                      *             }
                      *           ]
                      *         }
@@ -5876,7 +5851,8 @@ export interface operations {
                      *             "id": "00000000-0000-4000-8000-000000000024",
                      *             "pollId": "00000000-0000-4000-8000-000000000025",
                      *             "content": "Very good",
-                     *             "voteCount": 12
+                     *             "voteCount": 12,
+                     *             "orderNum": 0
                      *           }
                      *         ]
                      *       }
@@ -6066,7 +6042,8 @@ export interface operations {
                      *             "id": "00000000-0000-4000-8000-000000000031",
                      *             "pollId": "00000000-0000-4000-8000-000000000032",
                      *             "content": "Very good",
-                     *             "voteCount": 12
+                     *             "voteCount": 12,
+                     *             "orderNum": 0
                      *           }
                      *         ]
                      *       }
@@ -6140,7 +6117,8 @@ export interface operations {
                      *             "id": "00000000-0000-4000-8000-000000000035",
                      *             "pollId": "00000000-0000-4000-8000-000000000036",
                      *             "content": "Very good",
-                     *             "voteCount": 12
+                     *             "voteCount": 12,
+                     *             "orderNum": 0
                      *           }
                      *         ]
                      *       }

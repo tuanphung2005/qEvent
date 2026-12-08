@@ -18,8 +18,8 @@ const poll: Poll = {
   isActive: true,
   createdAt: '2026-11-28T12:00:00.000Z',
   options: [
-    { id: 'a', pollId: 'poll-1', content: 'Tốt', voteCount: 3 },
-    { id: 'b', pollId: 'poll-1', content: 'Chưa tốt', voteCount: 1 },
+    { id: 'a', pollId: 'poll-1', content: 'Tốt', voteCount: 3, orderNum: 0 },
+    { id: 'b', pollId: 'poll-1', content: 'Chưa tốt', voteCount: 1, orderNum: 1 },
   ],
 };
 

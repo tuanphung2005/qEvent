@@ -197,6 +197,11 @@ const schemas: Record<string, JsonSchema> = {
       qrToken: str({ minLength: 1 }),
       deviceId: str(),
       gate: str(),
+      eventId: str({
+        minLength: 1,
+        description:
+          "Event selected on the gate screen. When present, a ticket from another event is rejected with EVENT_MISMATCH.",
+      }),
     },
     ["qrToken"]
   ),
@@ -817,21 +822,6 @@ const paths = {
         "200": ok("This attendee already redeemed the invite.", "InviteRedeemResponse", {
           alreadyRedeemed: true,
         }),
-        "202": {
-          ...ok(
-            "Reservation outcome is unknown; the order is pending reconciliation.",
-            "InviteRedeemResponse",
-            {
-              alreadyRedeemed: false,
-            }
-          ),
-          headers: {
-            Location: {
-              description: "Order status URL for polling.",
-              schema: { type: "string" },
-            },
-          },
-        },
         "401": unauthorized,
         "403": fail(
           "Only attendee accounts can redeem invites.",
@@ -848,10 +838,19 @@ const paths = {
           exhausted: { code: "INVITE_EXHAUSTED", message: "Invite has no uses left" },
         }),
         "422": validationFailed,
-        "503": fail(
-          "The event service could not verify the event.",
-          "EVENT_SERVICE_UNAVAILABLE",
-          "Event service is unavailable"
+        "503": examples(
+          "The ticket is being issued asynchronously; retry the same link shortly.",
+          ref("ErrorBody"),
+          {
+            orderPending: {
+              code: "ORDER_PENDING",
+              message: "Ticket is being issued. Try again in a few seconds.",
+            },
+            eventUnavailable: {
+              code: "EVENT_SERVICE_UNAVAILABLE",
+              message: "Event service is unavailable",
+            },
+          }
         ),
       },
     },
@@ -1192,7 +1191,7 @@ const paths = {
       tags: ["checkins"],
       summary: "Check in one ticket online",
       description:
-        "Requires STAFF or ORGANIZER. Verifies the RSA signature and the 30-second TOTP before a compare-and-set update from PAID to CHECKED_IN. Concurrent scans accept exactly one request.",
+        "Requires STAFF or ORGANIZER. Verifies the RSA signature and the 30-second TOTP before a compare-and-set update from PAID to CHECKED_IN. When `eventId` is sent, a ticket from another event is rejected with `EVENT_MISMATCH`. Concurrent scans accept exactly one request.",
       operationId: "checkIn",
       security: bearer,
       requestBody: body("CheckinRequest"),
@@ -1209,6 +1208,10 @@ const paths = {
             invalidTicketStatus: {
               code: "INVALID_TICKET_STATUS",
               message: "Ticket status is CANCELLED",
+            },
+            eventMismatch: {
+              code: "EVENT_MISMATCH",
+              message: "Ticket belongs to a different event",
             },
           }
         ),

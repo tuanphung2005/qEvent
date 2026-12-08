@@ -523,6 +523,8 @@ export interface components {
             content: string;
             /** @example 12 */
             voteCount: number;
+            /** @example 0 */
+            orderNum: number;
         };
         Poll: {
             /** Format: uuid */
@@ -1210,7 +1212,8 @@ export interface operations {
                      *               "id": "00000000-0000-4000-8000-000000000019",
                      *               "pollId": "00000000-0000-4000-8000-000000000020",
                      *               "content": "Very good",
-                     *               "voteCount": 12
+                     *               "voteCount": 12,
+                     *               "orderNum": 0
                      *             }
                      *           ]
                      *         }
@@ -1271,7 +1274,8 @@ export interface operations {
                      *             "id": "00000000-0000-4000-8000-000000000024",
                      *             "pollId": "00000000-0000-4000-8000-000000000025",
                      *             "content": "Very good",
-                     *             "voteCount": 12
+                     *             "voteCount": 12,
+                     *             "orderNum": 0
                      *           }
                      *         ]
                      *       }
@@ -1461,7 +1465,8 @@ export interface operations {
                      *             "id": "00000000-0000-4000-8000-000000000031",
                      *             "pollId": "00000000-0000-4000-8000-000000000032",
                      *             "content": "Very good",
-                     *             "voteCount": 12
+                     *             "voteCount": 12,
+                     *             "orderNum": 0
                      *           }
                      *         ]
                      *       }
@@ -1535,7 +1540,8 @@ export interface operations {
                      *             "id": "00000000-0000-4000-8000-000000000035",
                      *             "pollId": "00000000-0000-4000-8000-000000000036",
                      *             "content": "Very good",
-                     *             "voteCount": 12
+                     *             "voteCount": 12,
+                     *             "orderNum": 0
                      *           }
                      *         ]
                      *       }
