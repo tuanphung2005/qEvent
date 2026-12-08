@@ -218,7 +218,48 @@ Web app dùng same-origin `/api` + `/ws`, nên **không cần** đổi biến `V
 - **Rollback nhanh không build:** sửa `.env.deploy` trên VPS thành `IMAGE_TAG=<tag-cũ>`
   rồi `docker compose ... up -d`. Tag cũ vẫn còn trên GHCR.
 - **Xem log:** `docker compose ... logs -f --tail=200`.
-- **Dọn image cũ:** workflow đã chạy `docker image prune -f --filter "until=168h"`.
+- **Dọn image cũ:** mỗi lần deploy, workflow chạy `docker container prune -f` và
+  `docker image prune -af --filter "until=168h"` — xoá container đã dừng và mọi image
+  không dùng cũ hơn 7 ngày, kể cả image còn tag (mỗi deploy tạo một tag `:<sha>` mới).
+  Không bao giờ dùng `--volumes`: volume chứa 3 database.
+- **Dọn định kỳ trên VPS:** cài timer dưới đây một lần, mỗi tuần dọn image cũ hơn 14 ngày,
+  nên VPS 20 GB cũng không bị đầy đĩa:
+
+  ```bash
+  sudo tee /usr/local/bin/qevent-prune >/dev/null <<'EOF'
+  #!/bin/sh
+  # Never prunes volumes: they hold the event/admission/engagement databases.
+  docker container prune -f
+  docker image prune -af --filter "until=336h"
+  docker builder prune -af --filter "until=336h"
+  EOF
+  sudo chmod 755 /usr/local/bin/qevent-prune
+
+  sudo tee /etc/systemd/system/qevent-prune.service >/dev/null <<'EOF'
+  [Unit]
+  Description=Prune old qEvent Docker images
+
+  [Service]
+  Type=oneshot
+  ExecStart=/usr/local/bin/qevent-prune
+  EOF
+
+  sudo tee /etc/systemd/system/qevent-prune.timer >/dev/null <<'EOF'
+  [Unit]
+  Description=Weekly qEvent Docker prune
+
+  [Timer]
+  OnCalendar=weekly
+  Persistent=true
+
+  [Install]
+  WantedBy=timers.target
+  EOF
+
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now qevent-prune.timer
+  systemctl list-timers qevent-prune.timer
+  ```
 - **Không chạy `docker compose down -v`** trên production: `-v` xoá cả 3 database và
   khoá RSA của Admission.
 

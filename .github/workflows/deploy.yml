@@ -185,7 +185,13 @@ jobs:
           compose=(docker compose --env-file .env --env-file .env.deploy -f docker-compose.prod.yml)
           "${compose[@]}" pull
           "${compose[@]}" up -d --remove-orphans
-          docker image prune -f --filter "until=168h" >/dev/null
+
+          # Keep disk usage flat across deploys: drop containers left over from
+          # removed services and every unused image older than 7 days. Tagged
+          # images count because every deploy pushes a new :<sha> tag.
+          # Volumes are never pruned here — they hold the three databases.
+          docker container prune -f >/dev/null
+          docker image prune -af --filter "until=168h" >/dev/null
 
           # The web image is the only public entry point: probe it from inside.
           for _ in $(seq 1 36); do
