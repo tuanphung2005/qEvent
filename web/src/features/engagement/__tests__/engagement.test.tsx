@@ -279,6 +279,21 @@ describe("Polls Feature (G3)", () => {
 });
 
 describe("Quiz Game Feature (G4)", () => {
+  it("cho phep khoi tao game khi phien chua co quiz", async () => {
+    server.use(
+      http.get("/api/sessions/:sessionId/game", () =>
+        HttpResponse.json(
+          { code: "GAME_NOT_FOUND", message: "No quiz game found for this session" },
+          { status: 404 },
+        ),
+      ),
+    );
+    renderQuiz();
+
+    expect(await screen.findByText("Chưa có Quiz Game nào")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Khởi tạo Game mới" })).toBeInTheDocument();
+  });
+
   it("hien thi Quiz Game dang o trang thai WAITING va danh sach cau hoi", async () => {
     const { container } = renderQuiz();
 

@@ -25,6 +25,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/features/auth/auth-context";
+import { toApiError } from "@/lib/api/errors";
 import { newId } from "@/lib/id";
 import { useRealtime } from "@/lib/realtime/useRealtime";
 import { useQueryClient } from "@tanstack/react-query";
@@ -80,6 +81,8 @@ export function QuizPage() {
   const { data: gameData, isLoading, error } = useSessionGame(sessionId, pollingInterval);
   const game = gameData?.game ?? null;
   const deletedQuestions = gameData?.deletedQuestions ?? [];
+  // A session without a quiz is a normal state, not a load failure.
+  const gameError = error ? toApiError(error) : null;
 
   // Leaderboard query
   const { data: lbData } = useGameLeaderboard(game?.id, pollingInterval);
@@ -200,7 +203,7 @@ export function QuizPage() {
     );
   }
 
-  if (error) {
+  if (gameError && gameError.code !== "GAME_NOT_FOUND") {
     return (
       <Alert variant="destructive">
         <AlertTriangle />
