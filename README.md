@@ -238,6 +238,7 @@ Màn trình chiếu: đăng nhập bằng tài khoản Host rồi mở `/present
 | Deploy VPS bằng GitHub Actions | `docs/DEPLOY_VPS.md` — build image trên CI, đẩy GHCR, SSH pull về VPS |
 | Compose production | `docker-compose.prod.yml` — chỉ pull image, không build trên VPS |
 | Workflow | `.github/workflows/deploy.yml` — chạy **thủ công** (`workflow_dispatch`) |
+| **Bản chạy thật (VPS)** | **http://180.93.117.188** — Ubuntu 24.04, image kéo từ GHCR, deploy lại bằng workflow `deploy-vps` |
 
 
 ---
