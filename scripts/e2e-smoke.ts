@@ -86,7 +86,7 @@ async function main() {
   check("attendee registration", attendee.status === 201);
   const attendeeToken = attendee.data.token as string;
 
-  const events = await req("/api/events");
+  const events = await req("/api/events", { token: organizer.data.token });
   check("list events", events.status === 200);
   const event = events.data.events[0];
   if (!event) throw new Error("no seeded event");
@@ -315,7 +315,8 @@ async function main() {
       ws.close();
       resolve("timeout");
     }, 3000);
-    ws.onopen = () => ws.send(JSON.stringify({ type: "JOIN_SESSION", sessionId: "e2e" }));
+    ws.onopen = () =>
+      ws.send(JSON.stringify({ type: "JOIN_SESSION", sessionId: session?.id ?? "e2e" }));
     ws.onmessage = (event) => {
       clearTimeout(timer);
       ws.close();

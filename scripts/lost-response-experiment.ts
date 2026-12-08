@@ -89,7 +89,7 @@ async function main() {
   if (registration.status !== 201) throw new Error("register failed");
   const token = registration.data.token as string;
 
-  const events = await req("/api/events");
+  const events = await req("/api/events", { token });
   const event = events.data.events[0];
   const ticketType = event.ticketTypes[0];
   const baseline = { reservedCount: event.reservedCount, soldCount: ticketType.soldCount };
@@ -157,7 +157,7 @@ async function main() {
     });
   }
 
-  const after = await req(`/api/events/${event.id}`);
+  const after = await req(`/api/events/${event.id}`, { token });
   const afterEvent = after.data.event;
   const afterTicketType = afterEvent.ticketTypes.find((t: Json) => t.id === ticketType.id);
   const ticketIds = resolved.flatMap((order) => order.ticketIds);

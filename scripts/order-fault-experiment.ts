@@ -87,7 +87,7 @@ async function main() {
   }
   const token = registration.data.token as string;
 
-  const events = await req("/api/events");
+  const events = await req("/api/events", { token });
   const event = events.data.events[0];
   if (!event) throw new Error("no seeded event");
   const ticketType = event.ticketTypes[0];
@@ -163,7 +163,7 @@ async function main() {
     });
   }
 
-  const after = await req(`/api/events/${event.id}`);
+  const after = await req(`/api/events/${event.id}`, { token });
   const afterEvent = after.data.event;
   const afterTicketType = afterEvent.ticketTypes.find((t: Json) => t.id === ticketType.id);
 
