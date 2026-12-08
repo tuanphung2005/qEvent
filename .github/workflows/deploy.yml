@@ -40,7 +40,7 @@ jobs:
     steps:
       # Resolve the tag from the requested ref, not from the branch that holds
       # the workflow file.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref }}
 
@@ -77,7 +77,7 @@ jobs:
           - image: qevent-web
             context: ./web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref }}
 
@@ -106,7 +106,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref }}
 
