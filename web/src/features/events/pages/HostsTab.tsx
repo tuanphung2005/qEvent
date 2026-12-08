@@ -58,12 +58,12 @@ export function HostsTab() {
   const [staffToRemove, setStaffToRemove] = useState<string | null>(null);
 
   const hosts = hostsQuery.data?.hosts ?? [];
-  const accounts = accountsQuery.data?.users ?? [];
+  const accounts = accountsQuery.data ?? [];
   const byId = new Map(accounts.map((account) => [account.id, account]));
   const available = accounts.filter((account) => !hosts.some((host) => host.userId === account.id));
 
   const staff = staffQuery.data?.staff ?? [];
-  const staffAccounts = staffAccountsQuery.data?.users ?? [];
+  const staffAccounts = staffAccountsQuery.data ?? [];
   const staffById = new Map(staffAccounts.map((account) => [account.id, account]));
   const availableStaff = staffAccounts.filter(
     (account) => !staff.some((member) => member.userId === account.id),

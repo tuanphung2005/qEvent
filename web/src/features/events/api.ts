@@ -168,9 +168,10 @@ export function useEventHosts(eventId: string) {
 /** Organizer picker: only HOST accounts can be assigned to an event. */
 export function useHostAccounts(enabled = true) {
   return useQuery({
+    // Same key + shape as team/api.ts: the cache is shared by both screens.
     queryKey: ["users", "HOST"],
     queryFn: async () =>
-      unwrap(await api.GET("/api/users", { params: { query: { role: "HOST" } } })),
+      unwrap(await api.GET("/api/users", { params: { query: { role: "HOST" } } })).users,
     enabled,
     staleTime: 60_000,
   });
@@ -223,9 +224,10 @@ export function useEventStaff(eventId: string) {
 
 export function useStaffAccounts(enabled = true) {
   return useQuery({
+    // Same key + shape as team/api.ts: the cache is shared by both screens.
     queryKey: ["users", "STAFF"],
     queryFn: async () =>
-      unwrap(await api.GET("/api/users", { params: { query: { role: "STAFF" } } })),
+      unwrap(await api.GET("/api/users", { params: { query: { role: "STAFF" } } })).users,
     enabled,
     staleTime: 60_000,
   });
