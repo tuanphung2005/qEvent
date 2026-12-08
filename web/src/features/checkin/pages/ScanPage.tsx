@@ -19,6 +19,7 @@ import { AlertTriangle, Camera, CameraOff } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useAdmissionStats, useCheckIn } from "../api";
+import { cameraErrorMessage, cameraSupport } from "../camera";
 import { type ScanFeedback, type ScanTone, describeCheckin } from "../scan-result";
 
 /** Gates we always offer, even before an event has any check-in. */
@@ -182,6 +183,13 @@ export function ScanPage() {
   );
 
   const startCamera = useCallback(async () => {
+    const support = cameraSupport();
+    if (!support.supported) {
+      setCamera("error");
+      setCameraError(support.message);
+      return;
+    }
+
     setCamera("starting");
     setCameraError(null);
     try {
@@ -193,11 +201,9 @@ export function ScanPage() {
         if (scan) submit(scan.getText());
       });
       setCamera("on");
-    } catch {
+    } catch (error) {
       setCamera("error");
-      setCameraError(
-        "Không mở được camera. Cấp quyền camera cho trình duyệt hoặc dán nội dung mã QR vào ô bên dưới.",
-      );
+      setCameraError(cameraErrorMessage(error));
     }
   }, [submit]);
 
@@ -217,6 +223,8 @@ export function ScanPage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [result, dismiss]);
+
+  const cameraSupported = cameraSupport().supported;
 
   return (
     <div className="flex flex-col gap-4">
@@ -263,10 +271,16 @@ export function ScanPage() {
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-primary-foreground">
               <Camera className="size-10" aria-hidden="true" />
               <p className="text-title">
-                {camera === "starting" ? "Đang mở camera…" : "Camera đang tắt"}
+                {camera === "starting"
+                  ? "Đang mở camera…"
+                  : cameraSupported
+                    ? "Camera đang tắt"
+                    : "Camera cần HTTPS"}
               </p>
               <p className="max-w-[36ch] text-sm">
-                Bật camera để quét mã QR trên vé, hoặc dán nội dung mã vào ô bên dưới.
+                {cameraSupported
+                  ? "Bật camera để quét mã QR trên vé, hoặc dán nội dung mã vào ô bên dưới."
+                  : "Trình duyệt chặn camera trên trang HTTP. Dán nội dung mã QR vào ô bên dưới, hoặc mở trang qua tên miền HTTPS."}
               </p>
             </div>
           ) : null}
