@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/table";
 import { useEvent } from "@/features/events/api";
 import { toApiError } from "@/lib/api/errors";
+import { copyText } from "@/lib/clipboard";
 import { useEventContext } from "@/lib/event-context";
 import { formatDate, formatDateShort } from "@/lib/format/date";
 import { formatMoney, formatNumber } from "@/lib/format/money";
@@ -34,7 +35,7 @@ import { useOrder } from "../api";
 
 async function copyId(id: string) {
   try {
-    await navigator.clipboard.writeText(id);
+    await copyText(id);
     toast.success("Đã copy mã đơn");
   } catch {
     toast.error("Không copy được. Chọn mã và copy tay.");

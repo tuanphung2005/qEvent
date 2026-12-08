@@ -25,6 +25,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/features/auth/auth-context";
+import { newId } from "@/lib/id";
 import { useRealtime } from "@/lib/realtime/useRealtime";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -66,7 +67,7 @@ type OutletCtx = {
 
 type DraftOption = { id: string; value: string };
 
-const newOption = (value = ""): DraftOption => ({ id: crypto.randomUUID(), value });
+const newOption = (value = ""): DraftOption => ({ id: newId(), value });
 
 export function QuizPage() {
   const { sessionId } = useParams<{ sessionId: string }>();

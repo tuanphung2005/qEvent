@@ -27,6 +27,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toApiError } from "@/lib/api/errors";
+import { copyText } from "@/lib/clipboard";
 import { useEventContext } from "@/lib/event-context";
 import { formatDateShort } from "@/lib/format/date";
 import { formatMoney, formatNumber } from "@/lib/format/money";
@@ -60,7 +61,7 @@ const SKELETON_ROWS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 async function copyId(id: string) {
   try {
-    await navigator.clipboard.writeText(id);
+    await copyText(id);
     toast.success("Đã copy mã đơn");
   } catch {
     toast.error("Không copy được. Chọn mã và copy tay.");

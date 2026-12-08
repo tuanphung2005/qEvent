@@ -27,6 +27,7 @@ import {
   useRevokeInvite,
 } from "@/features/invites/api";
 import { toApiError } from "@/lib/api/errors";
+import { copyText } from "@/lib/clipboard";
 import { formatDate } from "@/lib/format/date";
 import { routes } from "@/lib/routes";
 import { Copy, Link2, TicketPlus } from "lucide-react";
@@ -86,7 +87,7 @@ export function InvitesTab() {
 
   const copy = async (value: string, message: string) => {
     try {
-      await navigator.clipboard.writeText(value);
+      await copyText(value);
       toast.success(message);
     } catch {
       toast.error("Không copy được. Chọn nội dung và copy tay.");

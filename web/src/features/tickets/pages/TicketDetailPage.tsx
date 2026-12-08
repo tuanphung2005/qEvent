@@ -28,6 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toApiError } from "@/lib/api/errors";
+import { copyText } from "@/lib/clipboard";
 import { useEventContext } from "@/lib/event-context";
 import { formatDate, formatDateShort } from "@/lib/format/date";
 import { formatMoney, formatNumber } from "@/lib/format/money";
@@ -84,7 +85,7 @@ export function TicketDetailPage() {
 
   const copyToken = async (token: string) => {
     try {
-      await navigator.clipboard.writeText(token);
+      await copyText(token);
       toast.success("Đã copy mã QR");
     } catch {
       toast.error("Không copy được. Chọn mã và copy tay.");
