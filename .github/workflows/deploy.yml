@@ -1,0 +1,208 @@
+name: deploy-vps
+
+# Manual only: Actions → deploy-vps → Run workflow.
+# Builds the five images, pushes them to GHCR, then pulls and restarts the
+# stack on the VPS over SSH. Secrets setup: docs/DEPLOY_VPS.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref to deploy (branch, tag, or commit SHA)
+        required: true
+        default: main
+        type: string
+      image_tag:
+        description: "Image tag to publish (default: first 12 characters of the commit SHA)"
+        required: false
+        default: ""
+        type: string
+      deploy:
+        description: Pull and restart the stack on the VPS after the build
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      prefix: ${{ steps.meta.outputs.prefix }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      # Resolve the tag from the requested ref, not from the branch that holds
+      # the workflow file.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Resolve image prefix and tag
+        id: meta
+        env:
+          OWNER: ${{ github.repository_owner }}
+          INPUT_TAG: ${{ inputs.image_tag }}
+        run: |
+          set -euo pipefail
+          # GHCR requires a lowercase repository path.
+          owner="$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          tag="$INPUT_TAG"
+          if [ -z "$tag" ]; then tag="$(git rev-parse --short=12 HEAD)"; fi
+          echo "prefix=ghcr.io/${owner}/qevent" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "Building ghcr.io/${owner}/qevent/*:${tag} (+ :latest)"
+
+  build:
+    needs: meta
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - image: qevent-gateway
+            context: ./gateway
+          - image: qevent-event
+            context: ./services/event-service
+          - image: qevent-admission
+            context: ./services/admission-service
+          - image: qevent-engagement
+            context: ./services/engagement-service
+          - image: qevent-web
+            context: ./web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          platforms: linux/amd64
+          tags: |
+            ${{ needs.meta.outputs.prefix }}/${{ matrix.image }}:${{ needs.meta.outputs.tag }}
+            ${{ needs.meta.outputs.prefix }}/${{ matrix.image }}:latest
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  deploy:
+    needs: [meta, build]
+    if: ${{ inputs.deploy }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Prepare SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          : "${SSH_HOST:?SSH_HOST secret is not set}"
+          : "${SSH_PRIVATE_KEY:?SSH_PRIVATE_KEY secret is not set}"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
+
+      - name: Upload compose file and pin the image tag
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/opt/qevent' }}
+          IMAGE_PREFIX: ${{ needs.meta.outputs.prefix }}
+          IMAGE_TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          ssh_opts=(-i ~/.ssh/id_ed25519 -p "$SSH_PORT" -o StrictHostKeyChecking=yes)
+          # scp uses -P (uppercase) for the port.
+          scp_opts=(-i ~/.ssh/id_ed25519 -P "$SSH_PORT" -o StrictHostKeyChecking=yes)
+          ssh "${ssh_opts[@]}" "$SSH_USER@$SSH_HOST" "mkdir -p '$DEPLOY_PATH'"
+          scp "${scp_opts[@]}" docker-compose.prod.yml \
+            "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/docker-compose.prod.yml"
+          {
+            echo "IMAGE_PREFIX=$IMAGE_PREFIX"
+            echo "IMAGE_TAG=$IMAGE_TAG"
+          } | ssh "${ssh_opts[@]}" "$SSH_USER@$SSH_HOST" \
+            "cat > '$DEPLOY_PATH/.env.deploy'"
+          echo "Deploying $IMAGE_PREFIX/*:$IMAGE_TAG to $SSH_HOST:$DEPLOY_PATH"
+
+      - name: Registry login on VPS (optional)
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+          GHCR_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
+          GHCR_USER: ${{ secrets.GHCR_USER }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GHCR_TOKEN" ]; then
+            echo "GHCR_PULL_TOKEN is not set; assuming the GHCR packages are public."
+            exit 0
+          fi
+          : "${GHCR_USER:?GHCR_USER is required when GHCR_PULL_TOKEN is set}"
+          ssh_opts=(-i ~/.ssh/id_ed25519 -p "$SSH_PORT" -o StrictHostKeyChecking=yes)
+          printf '%s' "$GHCR_TOKEN" | ssh "${ssh_opts[@]}" "$SSH_USER@$SSH_HOST" \
+            "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
+
+      - name: Pull and restart
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/opt/qevent' }}
+        run: |
+          set -euo pipefail
+          ssh_opts=(-i ~/.ssh/id_ed25519 -p "$SSH_PORT" -o StrictHostKeyChecking=yes)
+          ssh "${ssh_opts[@]}" "$SSH_USER@$SSH_HOST" \
+            "DEPLOY_PATH='$DEPLOY_PATH' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd "$DEPLOY_PATH"
+          if [ ! -f .env ]; then
+            echo "Missing $DEPLOY_PATH/.env — create it once from docs/DEPLOY_VPS.md." >&2
+            exit 1
+          fi
+          compose=(docker compose --env-file .env --env-file .env.deploy -f docker-compose.prod.yml)
+          "${compose[@]}" pull
+          "${compose[@]}" up -d --remove-orphans
+          docker image prune -f --filter "until=168h" >/dev/null
+
+          # The web image is the only public entry point: probe it from inside.
+          for _ in $(seq 1 36); do
+            if "${compose[@]}" exec -T web wget -qO- http://127.0.0.1/healthz 2>/dev/null | grep -q '^ok'; then
+              health="$("${compose[@]}" exec -T web wget -qO- http://127.0.0.1/health 2>/dev/null || true)"
+              if printf '%s' "$health" | grep -q '"event":"ok"' &&
+                printf '%s' "$health" | grep -q '"admission":"ok"' &&
+                printf '%s' "$health" | grep -q '"engagement":"ok"'; then
+                echo "Deploy healthy: web + gateway + all three services."
+                exit 0
+              fi
+            fi
+            sleep 5
+          done
+
+          echo "Health check failed after 3 minutes." >&2
+          "${compose[@]}" ps >&2
+          "${compose[@]}" logs --tail=80 api-gateway web >&2
+          exit 1
+          REMOTE
