@@ -19,9 +19,14 @@ export class FakeEventClient implements EventClient {
   createCalls: ReservationRequest[] = [];
   releaseCalls: string[] = [];
   accessCalls: Array<{ eventId: string; userId: string; role: string }> = [];
+  assignmentCalls: string[] = [];
+  clearAssignmentCalls: string[] = [];
   accessAllowed = true;
   eventBody: unknown = { event: { id: "event-1", ticketTypes: [] } };
   accessError: Error | null = null;
+  assignmentStatus = 200;
+  assignmentBody: unknown = { assignments: [] };
+  clearAssignmentStatus = 200;
 
   constructor(
     private readonly create: (
@@ -57,6 +62,16 @@ export class FakeEventClient implements EventClient {
     this.accessCalls.push(input);
     if (this.accessError) throw this.accessError;
     return { status: 200, body: { allowed: this.accessAllowed } };
+  }
+
+  async listUserAssignments(userId: string): Promise<DownstreamResponse> {
+    this.assignmentCalls.push(userId);
+    return { status: this.assignmentStatus, body: this.assignmentBody };
+  }
+
+  async clearUserAssignments(userId: string): Promise<DownstreamResponse> {
+    this.clearAssignmentCalls.push(userId);
+    return { status: this.clearAssignmentStatus, body: { removed: 0 } };
   }
 }
 

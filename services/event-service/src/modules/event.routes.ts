@@ -8,6 +8,7 @@ import {
   assignEventHost,
   assignEventStaff,
   createEvent,
+  deleteEvent,
   getEvent,
   listEventHosts,
   listEventStaff,
@@ -121,6 +122,17 @@ export function eventRoutes(deps: Deps) {
         return result.body;
       },
       { body: eventUpdateBody, params: idParams }
+    )
+    .delete(
+      "/api/events/:id",
+      async ({ headers, params, set }) => {
+        const denied = requireOrganizer(headers, set);
+        if (denied) return denied;
+        const result = await deleteEvent(deps, params.id);
+        set.status = result.status;
+        return result.body;
+      },
+      { params: idParams }
     )
     .patch(
       "/api/events/:id/rooms/:roomId",

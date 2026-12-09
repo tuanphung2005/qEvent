@@ -56,7 +56,11 @@ export interface paths {
         get: operations["getEvent"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete an event
+         * @description Requires the ORGANIZER role. Rooms, sessions, ticket types, reservations and assignments are removed with the event. Refused with 409 when any ticket was sold or any seat is still held, because admission orders and tickets reference the event.
+         */
+        delete: operations["deleteEvent"];
         options?: never;
         head?: never;
         /**
@@ -338,6 +342,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/users/{userId}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the events a HOST or STAFF is assigned to
+         * @description Admission calls this before deleting a managed account so the organizer can be warned.
+         */
+        get: operations["listUserAssignments"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove every event assignment for a user
+         * @description Called by admission before it deletes a managed HOST or STAFF account.
+         */
+        delete: operations["clearUserAssignments"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -482,6 +510,21 @@ export interface components {
             /** @enum {string} */
             role: "HOST" | "STAFF" | "ORGANIZER";
             allowed: boolean;
+        };
+        UserAssignment: {
+            /** Format: uuid */
+            eventId: string;
+            /** @example Tech Summit Vietnam 2026 */
+            eventName: string;
+            /** @enum {string} */
+            role: "HOST" | "STAFF";
+        };
+        UserAssignmentListResponse: {
+            assignments: components["schemas"]["UserAssignment"][];
+        };
+        UserAssignmentsRemovedResponse: {
+            /** @example 2 */
+            removed: number;
         };
         RoomRequest: {
             name: string;
@@ -970,6 +1013,61 @@ export interface operations {
                      * @example {
                      *       "code": "EVENT_NOT_FOUND",
                      *       "message": "Event was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    deleteEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Forwarded by the API Gateway after JWT verification. The service rejects other roles with 403. */
+                "x-user-role": "ORGANIZER";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Event deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The event does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "EVENT_NOT_FOUND",
+                     *       "message": "Event was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The event has sold tickets or held seats. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "EVENT_HAS_SALES",
+                     *       "message": "Event has sold tickets or reserved seats and cannot be deleted"
                      *     }
                      */
                     "application/json": components["schemas"]["ErrorBody"];
@@ -2176,6 +2274,68 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+        };
+    };
+    listUserAssignments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assignments for the user, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "assignments": [
+                     *         {
+                     *           "eventId": "00000000-0000-4000-8000-000000000049",
+                     *           "eventName": "Tech Summit Vietnam 2026",
+                     *           "role": "HOST"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["UserAssignmentListResponse"];
+                };
+            };
+            401: components["responses"]["ServiceUnauthorized"];
+        };
+    };
+    clearUserAssignments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assignments removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "removed": 2
+                     *     }
+                     */
+                    "application/json": components["schemas"]["UserAssignmentsRemovedResponse"];
+                };
+            };
+            401: components["responses"]["ServiceUnauthorized"];
         };
     };
 }

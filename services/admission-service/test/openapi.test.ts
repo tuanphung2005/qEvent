@@ -10,6 +10,8 @@ const expectedOperations: Record<string, string[]> = {
   "/api/auth/login": ["post"],
   "/api/auth/me": ["get"],
   "/api/users": ["get", "post"],
+  "/api/users/{id}": ["delete"],
+  "/api/users/{id}/assignments": ["get"],
   "/api/invites": ["get", "post"],
   "/api/invites/{id}": ["delete"],
   "/api/invites/{code}": ["get"],
@@ -31,6 +33,8 @@ const protectedOperations: Array<[string, string, "bearerAuth" | "serviceToken"]
   ["/api/auth/me", "get", "bearerAuth"],
   ["/api/users", "get", "bearerAuth"],
   ["/api/users", "post", "bearerAuth"],
+  ["/api/users/{id}", "delete", "bearerAuth"],
+  ["/api/users/{id}/assignments", "get", "bearerAuth"],
   ["/api/invites", "get", "bearerAuth"],
   ["/api/invites", "post", "bearerAuth"],
   ["/api/invites/{id}", "delete", "bearerAuth"],
@@ -194,7 +198,12 @@ describe("openapi contract", () => {
           const response = deref(operation.responses[code]);
           expect(response.description).toBeString();
           const media = response.content?.["application/json"];
-          expect(media?.schema).toBeDefined();
+          if (!media) {
+            // 204 has no payload by contract.
+            expect(code).toBe("204");
+            continue;
+          }
+          expect(media.schema).toBeDefined();
           const examples = examplesOf(operation.responses[code]);
           expect(examples.length).toBeGreaterThan(0);
           for (const example of examples) {

@@ -55,7 +55,11 @@ export interface paths {
         get: operations["getEvent"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete an event
+         * @description Requires the ORGANIZER role. Rooms, sessions, ticket types, reservations and assignments are removed with the event. Refused with 409 when any ticket was sold or any seat is still held, because admission orders and tickets reference the event.
+         */
+        delete: operations["deleteEvent"];
         options?: never;
         head?: never;
         /**
@@ -337,6 +341,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/users/{userId}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the events a HOST or STAFF is assigned to
+         * @description Admission calls this before deleting a managed account so the organizer can be warned.
+         */
+        get: operations["listUserAssignments"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove every event assignment for a user
+         * @description Called by admission before it deletes a managed HOST or STAFF account.
+         */
+        delete: operations["clearUserAssignments"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/me": {
         parameters: {
             query?: never;
@@ -413,6 +441,46 @@ export interface paths {
          */
         post: operations["createManagedUser"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/{id}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the events a managed account is assigned to
+         * @description Requires ORGANIZER. Proxies event-service assignment data so the console can warn before deleting the account.
+         */
+        get: operations["listManagedUserAssignments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a managed HOST or STAFF account
+         * @description Requires ORGANIZER. Event assignments are cleared first. Accounts that own orders or tickets are refused with 409 so financial history is never deleted.
+         */
+        delete: operations["deleteManagedUser"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1288,6 +1356,21 @@ export interface components {
             role: "HOST" | "STAFF" | "ORGANIZER";
             allowed: boolean;
         };
+        UserAssignment: {
+            /** Format: uuid */
+            eventId: string;
+            /** @example Tech Summit Vietnam 2026 */
+            eventName: string;
+            /** @enum {string} */
+            role: "HOST" | "STAFF";
+        };
+        UserAssignmentListResponse: {
+            assignments: components["schemas"]["UserAssignment"][];
+        };
+        UserAssignmentsRemovedResponse: {
+            /** @example 2 */
+            removed: number;
+        };
         RoomRequest: {
             name: string;
             capacity: number;
@@ -1471,6 +1554,17 @@ export interface components {
         };
         UserResponse: {
             user: components["schemas"]["User"];
+        };
+        ManagedUserAssignment: {
+            /** Format: uuid */
+            eventId: string;
+            /** @example Tech Summit Vietnam 2026 */
+            eventName: string;
+            /** @enum {string} */
+            role: "HOST" | "STAFF";
+        };
+        ManagedUserAssignmentListResponse: {
+            assignments: components["schemas"]["ManagedUserAssignment"][];
         };
         ManagedUserRequest: {
             /** Format: email */
@@ -2631,6 +2725,61 @@ export interface operations {
                      * @example {
                      *       "code": "EVENT_NOT_FOUND",
                      *       "message": "Event was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    deleteEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Forwarded by the API Gateway after JWT verification. The service rejects other roles with 403. */
+                "x-user-role": "ORGANIZER";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Event deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The event does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "EVENT_NOT_FOUND",
+                     *       "message": "Event was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The event has sold tickets or held seats. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "EVENT_HAS_SALES",
+                     *       "message": "Event has sold tickets or reserved seats and cannot be deleted"
                      *     }
                      */
                     "application/json": components["schemas"]["ErrorBody"];
@@ -3839,6 +3988,68 @@ export interface operations {
             };
         };
     };
+    listUserAssignments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assignments for the user, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "assignments": [
+                     *         {
+                     *           "eventId": "00000000-0000-4000-8000-000000000049",
+                     *           "eventName": "Tech Summit Vietnam 2026",
+                     *           "role": "HOST"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["UserAssignmentListResponse"];
+                };
+            };
+            401: components["responses"]["ServiceUnauthorized"];
+        };
+    };
+    clearUserAssignments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assignments removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "removed": 2
+                     *     }
+                     */
+                    "application/json": components["schemas"]["UserAssignmentsRemovedResponse"];
+                };
+            };
+            401: components["responses"]["ServiceUnauthorized"];
+        };
+    };
     getCurrentUser: {
         parameters: {
             query?: never;
@@ -4108,6 +4319,166 @@ export interface operations {
                 };
             };
             422: components["responses"]["AdmissionValidationFailed"];
+        };
+    };
+    listManagedUserAssignments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assignments for the managed account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "assignments": [
+                     *         {
+                     *           "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
+                     *           "eventName": "Tech Summit Vietnam 2026",
+                     *           "role": "HOST"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ManagedUserAssignmentListResponse"];
+                };
+            };
+            401: components["responses"]["AdmissionUnauthorized"];
+            /** @description Only HOST or STAFF accounts can be removed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "Only HOST or STAFF accounts can be removed"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+            /** @description The user does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "USER_NOT_FOUND",
+                     *       "message": "User was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+            /** @description Event assignments could not be loaded. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "USER_ASSIGNMENTS_UNAVAILABLE",
+                     *       "message": "Event assignments could not be loaded"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+        };
+    };
+    deleteManagedUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AdmissionUnauthorized"];
+            /** @description Only HOST or STAFF accounts can be removed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "Only HOST or STAFF accounts can be removed"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+            /** @description The user does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "USER_NOT_FOUND",
+                     *       "message": "User was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+            /** @description The account owns orders or tickets. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "USER_HAS_ACTIVITY",
+                     *       "message": "Account has orders or tickets and cannot be deleted"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+            /** @description Event assignments could not be cleared. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "USER_ASSIGNMENTS_UNAVAILABLE",
+                     *       "message": "Event assignments could not be cleared"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
         };
     };
     listOrders: {

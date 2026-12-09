@@ -474,6 +474,58 @@
           }
         }
       },
+      "UserAssignment": {
+        "type": "object",
+        "required": [
+          "eventId",
+          "eventName",
+          "role"
+        ],
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventName": {
+            "type": "string",
+            "example": "Tech Summit Vietnam 2026"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "HOST",
+              "STAFF"
+            ]
+          }
+        }
+      },
+      "UserAssignmentListResponse": {
+        "type": "object",
+        "required": [
+          "assignments"
+        ],
+        "properties": {
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserAssignment"
+            }
+          }
+        }
+      },
+      "UserAssignmentsRemovedResponse": {
+        "type": "object",
+        "required": [
+          "removed"
+        ],
+        "properties": {
+          "removed": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 2
+          }
+        }
+      },
       "RoomRequest": {
         "type": "object",
         "required": [
@@ -1437,6 +1489,81 @@
                 "example": {
                   "code": "INVALID_EVENT_TIME",
                   "message": "Start time must be before end time"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Delete an event",
+        "description": "Requires the ORGANIZER role. Rooms, sessions, ticket types, reservations and assignments are removed with the event. Refused with 409 when any ticket was sold or any seat is still held, because admission orders and tickets reference the event.",
+        "operationId": "deleteEvent",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "x-user-role",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ORGANIZER"
+              ]
+            },
+            "description": "Forwarded by the API Gateway after JWT verification. The service rejects other roles with 403."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Event deleted."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "The event does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "code": "EVENT_NOT_FOUND",
+                  "message": "Event was not found"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The event has sold tickets or held seats.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "code": "EVENT_HAS_SALES",
+                  "message": "Event has sold tickets or reserved seats and cannot be deleted"
                 }
               }
             }
@@ -3012,6 +3139,98 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/internal/users/{userId}/assignments": {
+      "get": {
+        "tags": [
+          "internal"
+        ],
+        "summary": "List the events a HOST or STAFF is assigned to",
+        "description": "Admission calls this before deleting a managed account so the organizer can be warned.",
+        "operationId": "listUserAssignments",
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Assignments for the user, oldest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserAssignmentListResponse"
+                },
+                "example": {
+                  "assignments": [
+                    {
+                      "eventId": "00000000-0000-4000-8000-000000000049",
+                      "eventName": "Tech Summit Vietnam 2026",
+                      "role": "HOST"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ServiceUnauthorized"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "internal"
+        ],
+        "summary": "Remove every event assignment for a user",
+        "description": "Called by admission before it deletes a managed HOST or STAFF account.",
+        "operationId": "clearUserAssignments",
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Assignments removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserAssignmentsRemovedResponse"
+                },
+                "example": {
+                  "removed": 2
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ServiceUnauthorized"
           }
         }
       }

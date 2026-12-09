@@ -48,6 +48,20 @@ export function useCreateEvent() {
   });
 }
 
+export function useDeleteEvent() {
+  const invalidate = useInvalidateEvents();
+  return useMutation({
+    mutationFn: async (eventId: string) => {
+      unwrap(
+        await api.DELETE("/api/events/{id}", {
+          params: { path: { id: eventId }, header: ORGANIZER },
+        }),
+      );
+    },
+    onSuccess: () => void invalidate(),
+  });
+}
+
 export function useUpdateEvent(eventId: string) {
   const invalidate = useInvalidateEvents();
   return useMutation({

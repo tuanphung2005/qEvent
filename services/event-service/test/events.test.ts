@@ -470,3 +470,112 @@ describe("event staff assignment and scope", () => {
     expect(unauthorized.status).toBe(401);
   });
 });
+
+describe("event deletion and user assignments", () => {
+  it("deletes an event with its relations and assignments", async () => {
+    const { app } = makeTestApp();
+    const event = await createEventViaApi(app);
+    const userId = crypto.randomUUID();
+
+    await call(app, `/api/events/${event.id}/hosts/${userId}`, {
+      method: "PUT",
+      headers: organizerHeaders(),
+    });
+    await call(app, `/api/events/${event.id}/staff/${userId}`, {
+      method: "PUT",
+      headers: organizerHeaders(),
+    });
+
+    const denied = await call(app, `/api/events/${event.id}`, {
+      method: "DELETE",
+      headers: { "x-user-role": "STAFF" },
+    });
+    expect(denied.status).toBe(403);
+
+    const deleted = await call(app, `/api/events/${event.id}`, {
+      method: "DELETE",
+      headers: organizerHeaders(),
+    });
+    expect(deleted.status).toBe(204);
+
+    expect((await call(app, `/api/events/${event.id}`)).status).toBe(404);
+    expect(await prisma.eventHost.count({ where: { eventId: event.id } })).toBe(0);
+    expect(await prisma.eventStaff.count({ where: { eventId: event.id } })).toBe(0);
+    expect(await prisma.room.count({ where: { eventId: event.id } })).toBe(0);
+    expect(await prisma.session.count({ where: { eventId: event.id } })).toBe(0);
+    expect(await prisma.ticketType.count({ where: { eventId: event.id } })).toBe(0);
+  });
+
+  it("refuses to delete an event with sold tickets or held seats", async () => {
+    const { app } = makeTestApp();
+    const sold = await createEventWithTicketType();
+    await prisma.ticketType.update({
+      where: { id: sold.ticketType.id },
+      data: { soldCount: 1 },
+    });
+
+    const soldResult = await call(app, `/api/events/${sold.event.id}`, {
+      method: "DELETE",
+      headers: organizerHeaders(),
+    });
+    expect(soldResult.status).toBe(409);
+    expect(soldResult.data.code).toBe("EVENT_HAS_SALES");
+
+    const held = await createEventWithTicketType();
+    await prisma.event.update({ where: { id: held.event.id }, data: { reservedCount: 1 } });
+    const heldResult = await call(app, `/api/events/${held.event.id}`, {
+      method: "DELETE",
+      headers: organizerHeaders(),
+    });
+    expect(heldResult.status).toBe(409);
+    expect(heldResult.data.code).toBe("EVENT_HAS_SALES");
+  });
+
+  it("lists and clears every assignment for one user", async () => {
+    const { app } = makeTestApp();
+    const hosted = await createEventViaApi(app);
+    const staffed = await createEventViaApi(app);
+    const userId = crypto.randomUUID();
+
+    await call(app, `/api/events/${hosted.id}/hosts/${userId}`, {
+      method: "PUT",
+      headers: organizerHeaders(),
+    });
+    await call(app, `/api/events/${staffed.id}/staff/${userId}`, {
+      method: "PUT",
+      headers: organizerHeaders(),
+    });
+
+    const listed = await call(app, `/internal/users/${userId}/assignments`, {
+      headers: serviceHeaders(),
+    });
+    expect(listed.status).toBe(200);
+    expect(listed.data.assignments).toHaveLength(2);
+    expect(
+      listed.data.assignments.map((item: { eventId: string; role: string }) => [
+        item.eventId,
+        item.role,
+      ])
+    ).toEqual(
+      expect.arrayContaining([
+        [hosted.id, "HOST"],
+        [staffed.id, "STAFF"],
+      ])
+    );
+
+    const cleared = await call(app, `/internal/users/${userId}/assignments`, {
+      method: "DELETE",
+      headers: serviceHeaders(),
+    });
+    expect(cleared.status).toBe(200);
+    expect(cleared.data.removed).toBe(2);
+
+    const after = await call(app, `/internal/users/${userId}/assignments`, {
+      headers: serviceHeaders(),
+    });
+    expect(after.data.assignments).toEqual([]);
+
+    const unauthorized = await call(app, `/internal/users/${userId}/assignments`);
+    expect(unauthorized.status).toBe(401);
+  });
+});

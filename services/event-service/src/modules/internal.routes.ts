@@ -1,7 +1,7 @@
 import { Elysia, t } from "elysia";
 import type { Deps } from "../deps";
 import { requireServiceToken } from "../lib/auth";
-import { getInternalEvent, getInternalSession, canAccessEvent } from "../services/event.service";
+import { getInternalEvent, getInternalSession, canAccessEvent, clearUserAssignments, listUserAssignments } from "../services/event.service";
 import { createReservation, releaseReservation } from "../services/reservation.service";
 
 const reservationBody = t.Object({
@@ -13,6 +13,7 @@ const reservationBody = t.Object({
 
 const operationParams = t.Object({ operationId: t.String({ minLength: 1 }) });
 const idParams = t.Object({ id: t.String({ minLength: 1 }) });
+const userParams = t.Object({ userId: t.String({ minLength: 1 }) });
 
 export function internalRoutes(deps: Deps) {
   return new Elysia({ tags: ["internal"] })
@@ -86,5 +87,27 @@ export function internalRoutes(deps: Deps) {
         params: idParams,
         query: t.Object({ userId: t.Optional(t.String({ minLength: 1 })) }),
       }
+    )
+    .get(
+      "/internal/users/:userId/assignments",
+      async ({ headers, params, set }) => {
+        const denied = requireServiceToken(headers, set, deps.internalToken);
+        if (denied) return denied;
+        const result = await listUserAssignments(deps, params.userId);
+        set.status = result.status;
+        return result.body;
+      },
+      { params: userParams }
+    )
+    .delete(
+      "/internal/users/:userId/assignments",
+      async ({ headers, params, set }) => {
+        const denied = requireServiceToken(headers, set, deps.internalToken);
+        if (denied) return denied;
+        const result = await clearUserAssignments(deps, params.userId);
+        set.status = result.status;
+        return result.body;
+      },
+      { params: userParams }
     );
 }

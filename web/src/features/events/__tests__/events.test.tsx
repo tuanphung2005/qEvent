@@ -10,7 +10,6 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eventFixture } from "../../../../test/msw/fixtures";
 import { server } from "../../../../test/msw/server";
-
 // The api client builds `new Request("/api/...")`; Node's Request needs an absolute
 // URL and jsdom only supplies the origin. openapi-fetch captures Request at module
 // load, so patch the global before importing the pages.
@@ -121,6 +120,47 @@ describe("EventsPage", () => {
     });
     // Filtering is client-side because GET /api/events has no query contract.
     expect(calls).toBe(1);
+  });
+
+  it("chặn xoá sự kiện đã có vé bán hoặc ghế đang giữ", async () => {
+    renderAt("/events", <EventsPage />);
+    await screen.findByRole("table", { name: "Danh sách sự kiện" });
+    await screen.findByRole("link", { name: "Tạo sự kiện" });
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Xoá" }));
+
+    expect(await screen.findByText("Sự kiện đã có vé bán hoặc ghế đang giữ")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xoá sự kiện" })).toBeDisabled();
+  });
+
+  it("xoá sự kiện chưa phát sinh vé và đóng hộp thoại", async () => {
+    const clean: EventSummary = {
+      ...eventFixture,
+      reservedCount: 0,
+      ticketTypes: eventFixture.ticketTypes.map((ticketType) => ({
+        ...ticketType,
+        soldCount: 0,
+        available: ticketType.quota,
+      })),
+    };
+    let deletedId: string | null = null;
+    server.use(
+      http.get("/api/events", () => HttpResponse.json({ events: [clean] })),
+      http.delete("/api/events/:eventId", ({ params }) => {
+        deletedId = String(params.eventId);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderAt("/events", <EventsPage />);
+    await screen.findByRole("table", { name: "Danh sách sự kiện" });
+    await screen.findByRole("link", { name: "Tạo sự kiện" });
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Xoá" }));
+    await user.click(await screen.findByRole("button", { name: "Xoá sự kiện" }));
+
+    await waitFor(() => expect(deletedId).toBe(clean.id));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   });
 });
 

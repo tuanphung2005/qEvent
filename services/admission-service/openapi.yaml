@@ -172,6 +172,33 @@ components:
       properties:
         user:
           $ref: "#/components/schemas/User"
+    ManagedUserAssignment:
+      type: object
+      required:
+        - eventId
+        - eventName
+        - role
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        eventName:
+          type: string
+          example: Tech Summit Vietnam 2026
+        role:
+          type: string
+          enum:
+            - HOST
+            - STAFF
+    ManagedUserAssignmentListResponse:
+      type: object
+      required:
+        - assignments
+      properties:
+        assignments:
+          type: array
+          items:
+            $ref: "#/components/schemas/ManagedUserAssignment"
     ManagedUserRequest:
       type: object
       required:
@@ -1400,6 +1427,120 @@ paths:
                 message: Email is already registered
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  "/api/users/{id}/assignments":
+    get:
+      tags:
+        - users
+      summary: List the events a managed account is assigned to
+      description: Requires ORGANIZER. Proxies event-service assignment data so the console can warn before deleting the account.
+      operationId: listManagedUserAssignments
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Assignments for the managed account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedUserAssignmentListResponse"
+              example:
+                assignments:
+                  - eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
+                    eventName: Tech Summit Vietnam 2026
+                    role: HOST
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Only HOST or STAFF accounts can be removed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: FORBIDDEN
+                message: Only HOST or STAFF accounts can be removed
+        "404":
+          description: The user does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: USER_NOT_FOUND
+                message: User was not found
+        "503":
+          description: Event assignments could not be loaded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: USER_ASSIGNMENTS_UNAVAILABLE
+                message: Event assignments could not be loaded
+  "/api/users/{id}":
+    delete:
+      tags:
+        - users
+      summary: Delete a managed HOST or STAFF account
+      description: Requires ORGANIZER. Event assignments are cleared first. Accounts that own orders or tickets are refused with 409 so financial history is never deleted.
+      operationId: deleteManagedUser
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Account deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Only HOST or STAFF accounts can be removed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: FORBIDDEN
+                message: Only HOST or STAFF accounts can be removed
+        "404":
+          description: The user does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: USER_NOT_FOUND
+                message: User was not found
+        "409":
+          description: The account owns orders or tickets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: USER_HAS_ACTIVITY
+                message: Account has orders or tickets and cannot be deleted
+        "503":
+          description: Event assignments could not be cleared.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: USER_ASSIGNMENTS_UNAVAILABLE
+                message: Event assignments could not be cleared
   /api/orders:
     get:
       tags:

@@ -81,6 +81,7 @@ export const handlers = [
   ),
   http.delete("/api/events/:eventId/hosts/:userId", () => new HttpResponse(null, { status: 204 })),
   http.get("/api/events/:eventId", () => HttpResponse.json({ event: eventFixture })),
+  http.delete("/api/events/:eventId", () => new HttpResponse(null, { status: 204 })),
   http.post("/api/events", async ({ request }) => {
     const body = (await request.json()) as EventBody;
     return HttpResponse.json({ event: withRelations(body) }, { status: 201 });

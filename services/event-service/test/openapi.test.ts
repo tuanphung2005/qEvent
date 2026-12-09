@@ -7,7 +7,7 @@ const { app } = makeTestApp();
 const expectedOperations: Record<string, string[]> = {
   "/health": ["get"],
   "/api/events": ["get", "post"],
-  "/api/events/{id}": ["get", "patch"],
+  "/api/events/{id}": ["get", "patch", "delete"],
   "/api/events/{id}/hosts": ["get"],
   "/api/events/{id}/hosts/{userId}": ["put", "delete"],
   "/api/events/{id}/staff": ["get"],
@@ -23,11 +23,13 @@ const expectedOperations: Record<string, string[]> = {
   "/internal/events/{id}": ["get"],
   "/internal/events/{id}/access": ["get"],
   "/internal/sessions/{id}": ["get"],
+  "/internal/users/{userId}/assignments": ["get", "delete"],
 };
 
 const protectedOperations: Array<[string, string, "bearerAuth" | "serviceToken"]> = [
   ["/api/events", "post", "bearerAuth"],
   ["/api/events/{id}", "patch", "bearerAuth"],
+  ["/api/events/{id}", "delete", "bearerAuth"],
   ["/api/events/{id}/hosts", "get", "bearerAuth"],
   ["/api/events/{id}/hosts/{userId}", "put", "bearerAuth"],
   ["/api/events/{id}/hosts/{userId}", "delete", "bearerAuth"],
@@ -45,6 +47,8 @@ const protectedOperations: Array<[string, string, "bearerAuth" | "serviceToken"]
   ["/internal/events/{id}", "get", "serviceToken"],
   ["/internal/events/{id}/access", "get", "serviceToken"],
   ["/internal/sessions/{id}", "get", "serviceToken"],
+  ["/internal/users/{userId}/assignments", "get", "serviceToken"],
+  ["/internal/users/{userId}/assignments", "delete", "serviceToken"],
 ];
 
 async function loadSpec(): Promise<any> {

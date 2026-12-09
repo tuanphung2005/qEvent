@@ -113,6 +113,17 @@ const schemas: Record<string, JsonSchema> = {
     role: en("HOST", "STAFF", "ORGANIZER"),
     allowed: bool(),
   }),
+  UserAssignment: obj({
+    eventId: uuid,
+    eventName: str({ example: "Tech Summit Vietnam 2026" }),
+    role: en("HOST", "STAFF"),
+  }),
+  UserAssignmentListResponse: obj({
+    assignments: arr(ref("UserAssignment")),
+  }),
+  UserAssignmentsRemovedResponse: obj({
+    removed: int({ minimum: 0, example: 2 }),
+  }),
   RoomRequest: obj({
     name: str({ minLength: 1 }),
     capacity: int({ minimum: 1 }),
@@ -479,6 +490,26 @@ const paths = {
           "The event time is invalid.",
           "INVALID_EVENT_TIME",
           "Start time must be before end time"
+        ),
+      },
+    },
+    delete: {
+      tags: ["events"],
+      summary: "Delete an event",
+      description:
+        "Requires the ORGANIZER role. Rooms, sessions, ticket types, reservations and assignments are removed with the event. Refused with 409 when any ticket was sold or any seat is still held, because admission orders and tickets reference the event.",
+      operationId: "deleteEvent",
+      security: bearer,
+      parameters: [idParameter, organizerHeader],
+      responses: {
+        "204": { description: "Event deleted." },
+        "401": unauthorized,
+        "403": forbidden,
+        "404": fail("The event does not exist.", "EVENT_NOT_FOUND", "Event was not found"),
+        "409": fail(
+          "The event has sold tickets or held seats.",
+          "EVENT_HAS_SALES",
+          "Event has sold tickets or reserved seats and cannot be deleted"
         ),
       },
     },
@@ -876,6 +907,46 @@ const paths = {
           "SESSION_NOT_FOUND",
           "Session was not found"
         ),
+      },
+    },
+  },
+  "/internal/users/{userId}/assignments": {
+    get: {
+      tags: ["internal"],
+      summary: "List the events a HOST or STAFF is assigned to",
+      description: "Admission calls this before deleting a managed account so the organizer can be warned.",
+      operationId: "listUserAssignments",
+      security: serviceAuth,
+      parameters: [
+        {
+          name: "userId",
+          in: "path",
+          required: true,
+          schema: { type: "string", format: "uuid" },
+        },
+      ],
+      responses: {
+        "200": ok("Assignments for the user, oldest first.", "UserAssignmentListResponse"),
+        "401": serviceUnauthorized,
+      },
+    },
+    delete: {
+      tags: ["internal"],
+      summary: "Remove every event assignment for a user",
+      description: "Called by admission before it deletes a managed HOST or STAFF account.",
+      operationId: "clearUserAssignments",
+      security: serviceAuth,
+      parameters: [
+        {
+          name: "userId",
+          in: "path",
+          required: true,
+          schema: { type: "string", format: "uuid" },
+        },
+      ],
+      responses: {
+        "200": ok("Assignments removed.", "UserAssignmentsRemovedResponse"),
+        "401": serviceUnauthorized,
       },
     },
   },

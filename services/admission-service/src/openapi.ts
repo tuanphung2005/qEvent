@@ -74,6 +74,14 @@ const schemas: Record<string, JsonSchema> = {
   }),
   UserListResponse: obj({ users: arr(ref("User")) }),
   UserResponse: obj({ user: ref("User") }),
+  ManagedUserAssignment: obj({
+    eventId: uuid,
+    eventName: str({ example: "Tech Summit Vietnam 2026" }),
+    role: en("HOST", "STAFF"),
+  }),
+  ManagedUserAssignmentListResponse: obj({
+    assignments: arr(ref("ManagedUserAssignment")),
+  }),
   ManagedUserRequest: obj(
     {
       email: str({ format: "email", minLength: 3 }),
@@ -683,6 +691,77 @@ const paths = {
         "403": fail("Organizer role is required.", "FORBIDDEN", "Organizer role is required"),
         "409": fail("The email is already registered.", "EMAIL_TAKEN", "Email is already registered"),
         "422": validationFailed,
+      },
+    },
+  },
+  "/api/users/{id}/assignments": {
+    get: {
+      tags: ["users"],
+      summary: "List the events a managed account is assigned to",
+      description:
+        "Requires ORGANIZER. Proxies event-service assignment data so the console can warn before deleting the account.",
+      operationId: "listManagedUserAssignments",
+      security: bearer,
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          schema: { type: "string", format: "uuid" },
+        },
+      ],
+      responses: {
+        "200": ok("Assignments for the managed account.", "ManagedUserAssignmentListResponse"),
+        "401": unauthorized,
+        "403": fail(
+          "Only HOST or STAFF accounts can be removed.",
+          "FORBIDDEN",
+          "Only HOST or STAFF accounts can be removed"
+        ),
+        "404": fail("The user does not exist.", "USER_NOT_FOUND", "User was not found"),
+        "503": fail(
+          "Event assignments could not be loaded.",
+          "USER_ASSIGNMENTS_UNAVAILABLE",
+          "Event assignments could not be loaded"
+        ),
+      },
+    },
+  },
+  "/api/users/{id}": {
+    delete: {
+      tags: ["users"],
+      summary: "Delete a managed HOST or STAFF account",
+      description:
+        "Requires ORGANIZER. Event assignments are cleared first. Accounts that own orders or tickets are refused with 409 so financial history is never deleted.",
+      operationId: "deleteManagedUser",
+      security: bearer,
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          schema: { type: "string", format: "uuid" },
+        },
+      ],
+      responses: {
+        "204": { description: "Account deleted." },
+        "401": unauthorized,
+        "403": fail(
+          "Only HOST or STAFF accounts can be removed.",
+          "FORBIDDEN",
+          "Only HOST or STAFF accounts can be removed"
+        ),
+        "404": fail("The user does not exist.", "USER_NOT_FOUND", "User was not found"),
+        "409": fail(
+          "The account owns orders or tickets.",
+          "USER_HAS_ACTIVITY",
+          "Account has orders or tickets and cannot be deleted"
+        ),
+        "503": fail(
+          "Event assignments could not be cleared.",
+          "USER_ASSIGNMENTS_UNAVAILABLE",
+          "Event assignments could not be cleared"
+        ),
       },
     },
   },

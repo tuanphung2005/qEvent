@@ -1,4 +1,14 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -28,6 +38,7 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/features/auth/auth-context";
 import { toApiError } from "@/lib/api/errors";
+import type { EventSummary } from "@/lib/api/types";
 import { useEvents } from "@/lib/event-context";
 import { formatRangeShort } from "@/lib/format/date";
 import { formatNumber, formatPercent } from "@/lib/format/money";
@@ -36,6 +47,8 @@ import { routes } from "@/lib/routes";
 import { AlertTriangle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { toast } from "sonner";
+import { useDeleteEvent } from "../api";
 import { EVENT_PHASE, type EventPhase, eventPhase } from "../types";
 
 type Column = { key: string; label: string; className?: string };
@@ -66,6 +79,8 @@ export function EventsPage() {
   const phaseFilter = PHASES.find((item) => item === phaseParam);
   const [search, setSearch] = useState(query);
   const searchRef = useRef<HTMLInputElement>(null);
+  const deleteEvent = useDeleteEvent();
+  const [eventToDelete, setEventToDelete] = useState<EventSummary | null>(null);
 
   useEffect(() => {
     setSearch(query);
@@ -109,6 +124,10 @@ export function EventsPage() {
   const error = listQuery.isError ? toApiError(listQuery.error) : null;
   const filtering = Boolean(query || phaseFilter);
   const canCreate = user?.role === "ORGANIZER";
+  const deleteBlocked = eventToDelete
+    ? eventToDelete.reservedCount > 0 ||
+      eventToDelete.ticketTypes.some((ticketType) => ticketType.soldCount > 0)
+    : false;
 
   const setPhase = (value: string) => {
     const next = new URLSearchParams(params);
@@ -304,9 +323,21 @@ export function EventsPage() {
                             </div>
                           </TableCell>
                           <TableCell className="text-right">
-                            <Button asChild variant="ghost" size="sm">
-                              <Link to={routes.event(event.id, { eventId: event.id })}>Xem</Link>
-                            </Button>
+                            <div className="flex justify-end gap-1">
+                              <Button asChild variant="ghost" size="sm">
+                                <Link to={routes.event(event.id, { eventId: event.id })}>Xem</Link>
+                              </Button>
+                              {canCreate ? (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-muted-foreground hover:bg-destructive-subtle hover:text-destructive"
+                                  onClick={() => setEventToDelete(event)}
+                                >
+                                  Xoá
+                                </Button>
+                              ) : null}
+                            </div>
                           </TableCell>
                         </TableRow>
                       );
@@ -323,6 +354,55 @@ export function EventsPage() {
           ? `Hiển thị ${formatNumber(filtered.length)} sự kiện`
           : "Chưa có sự kiện để hiển thị"}
       </p>
+
+      <AlertDialog
+        open={Boolean(eventToDelete)}
+        onOpenChange={(open) => {
+          if (!open) setEventToDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xoá sự kiện?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {eventToDelete
+                ? `${eventToDelete.name} cùng phòng, phiên, loại vé và phân công đội ngũ sẽ bị xoá. Không thể hoàn tác.`
+                : null}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {deleteBlocked ? (
+            <Alert variant="destructive">
+              <AlertTriangle />
+              <AlertTitle>Sự kiện đã có vé bán hoặc ghế đang giữ</AlertTitle>
+              <AlertDescription>
+                Không thể xoá vì đơn vé bên dịch vụ soát vé vẫn tham chiếu sự kiện này.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          <AlertDialogFooter>
+            <AlertDialogCancel className="h-8">Huỷ</AlertDialogCancel>
+            <AlertDialogAction
+              className="h-8 bg-destructive text-primary-foreground hover:bg-destructive/90"
+              disabled={deleteBlocked || deleteEvent.isPending}
+              onClick={(clickEvent) => {
+                clickEvent.preventDefault();
+                if (!eventToDelete) return;
+                deleteEvent.mutate(eventToDelete.id, {
+                  onSuccess: () => {
+                    toast.success("Đã xoá sự kiện");
+                    setEventToDelete(null);
+                  },
+                  onError: (error) => toast.error(toApiError(error).message),
+                });
+              }}
+            >
+              {deleteEvent.isPending ? "Đang xoá…" : "Xoá sự kiện"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

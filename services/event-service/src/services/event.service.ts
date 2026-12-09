@@ -236,6 +236,31 @@ export async function updateEvent(
   return { status: 200, body: { event: serializeEvent(event) } };
 }
 
+/**
+ * Hard-deletes an event and its rooms, sessions, ticket types, reservations and
+ * assignments. Events with any sold ticket or held seat are refused: the
+ * admission database keeps orders/tickets keyed by eventId and would orphan them.
+ */
+export async function deleteEvent(deps: Deps, id: string): Promise<ServiceResult> {
+  const deleted = await deps.prisma.event.deleteMany({
+    where: {
+      id,
+      reservedCount: 0,
+      ticketTypes: { none: { soldCount: { gt: 0 } } },
+    },
+  });
+  if (deleted.count === 1) return { status: 204, body: null };
+
+  if (!(await eventExists(deps, id))) return eventNotFound();
+  return {
+    status: 409,
+    body: {
+      code: "EVENT_HAS_SALES",
+      message: "Event has sold tickets or reserved seats and cannot be deleted",
+    },
+  };
+}
+
 async function eventExists(deps: Deps, id: string): Promise<boolean> {
   const found = await deps.prisma.event.findUnique({ where: { id }, select: { id: true } });
   return Boolean(found);
@@ -511,4 +536,42 @@ export async function unassignEventStaff(
   if (!event) return eventNotFound();
   await deps.prisma.eventStaff.deleteMany({ where: { eventId, userId } });
   return { status: 204, body: null };
+}
+
+/** Admission asks this before deleting a managed HOST/STAFF account. */
+export async function listUserAssignments(deps: Deps, userId: string): Promise<ServiceResult> {
+  const [hosts, staff] = await Promise.all([
+    deps.prisma.eventHost.findMany({
+      where: { userId },
+      include: { event: { select: { id: true, name: true } } },
+      orderBy: { createdAt: "asc" },
+    }),
+    deps.prisma.eventStaff.findMany({
+      where: { userId },
+      include: { event: { select: { id: true, name: true } } },
+      orderBy: { createdAt: "asc" },
+    }),
+  ]);
+  const assignments = [
+    ...hosts.map((row) => ({
+      eventId: row.event.id,
+      eventName: row.event.name,
+      role: "HOST" as const,
+    })),
+    ...staff.map((row) => ({
+      eventId: row.event.id,
+      eventName: row.event.name,
+      role: "STAFF" as const,
+    })),
+  ];
+  return { status: 200, body: { assignments } };
+}
+
+/** Deletes every event assignment for a user so the admission account can be removed. */
+export async function clearUserAssignments(deps: Deps, userId: string): Promise<ServiceResult> {
+  const [hosts, staff] = await deps.prisma.$transaction([
+    deps.prisma.eventHost.deleteMany({ where: { userId } }),
+    deps.prisma.eventStaff.deleteMany({ where: { userId } }),
+  ]);
+  return { status: 200, body: { removed: hosts.count + staff.count } };
 }

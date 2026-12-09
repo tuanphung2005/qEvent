@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export type ManagedUser = components["schemas"]["User"];
 export type CreateManagedUserInput = components["schemas"]["ManagedUserRequest"];
+export type ManagedUserAssignment = components["schemas"]["ManagedUserAssignment"];
 
 function useAccounts(role: "HOST" | "STAFF") {
   return useQuery({
@@ -35,6 +36,33 @@ export function useCreateManagedUser() {
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: ["users", variables.role] });
       void queryClient.invalidateQueries({ queryKey: ["users"] });
+    },
+  });
+}
+
+export function useManagedUserAssignments(userId: string | null) {
+  return useQuery({
+    queryKey: ["users", "assignments", userId],
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/users/{id}/assignments", {
+          params: { path: { id: userId ?? "" } },
+        }),
+      ).assignments as ManagedUserAssignment[],
+    enabled: Boolean(userId),
+  });
+}
+
+export function useDeleteManagedUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (userId: string) => {
+      unwrap(await api.DELETE("/api/users/{id}", { params: { path: { id: userId } } }));
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["users"] });
+      // Event assignment lists and the events list both change.
+      void queryClient.invalidateQueries({ queryKey: ["events"] });
     },
   });
 }

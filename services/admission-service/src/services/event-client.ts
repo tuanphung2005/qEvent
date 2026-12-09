@@ -20,6 +20,8 @@ export interface EventClient {
   releaseReservation(operationId: string): Promise<DownstreamResponse>;
   getEvent(eventId: string): Promise<DownstreamResponse>;
   checkEventAccess(input: EventAccessRequest): Promise<DownstreamResponse>;
+  listUserAssignments(userId: string): Promise<DownstreamResponse>;
+  clearUserAssignments(userId: string): Promise<DownstreamResponse>;
 }
 
 export class HttpEventClient implements EventClient {
@@ -81,6 +83,22 @@ export class HttpEventClient implements EventClient {
       this.accessCache.set(key, { expiresAt: Date.now() + 60_000, response });
     }
     return response;
+  }
+
+  listUserAssignments(userId: string): Promise<DownstreamResponse> {
+    return resilientFetch(
+      `${this.baseUrl}/internal/users/${encodeURIComponent(userId)}/assignments`,
+      { headers: this.headers() },
+      this.options
+    );
+  }
+
+  clearUserAssignments(userId: string): Promise<DownstreamResponse> {
+    return resilientFetch(
+      `${this.baseUrl}/internal/users/${encodeURIComponent(userId)}/assignments`,
+      { method: "DELETE", headers: this.headers() },
+      this.options
+    );
   }
 }
 
