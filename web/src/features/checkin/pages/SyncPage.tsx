@@ -59,25 +59,12 @@ export function SyncPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-title">Vì sao web chỉ soát online</CardTitle>
+          <CardTitle className="text-title">Coming soon</CardTitle>
           <CardDescription>
-            Quyết định của MVP: web không quyết định kết quả soát khi chưa có máy chủ xác nhận.
+            Coming soon
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ul className="flex list-disc flex-col gap-2 pl-5 text-sm text-muted-foreground">
-            <li>
-              Vé chỉ được đánh dấu đã soát khi máy chủ trả về kết quả, nên hai cổng không soát
-              trùng.
-            </li>
-            <li>
-              Mất mạng thì không kết luận xanh: màn hình quét báo "cần mạng" thay vì đoán kết quả.
-            </li>
-            <li>
-              Soát ngoại tuyến có hàng đợi thuộc ứng dụng mobile, nơi có lưu trữ cục bộ và đối soát
-              khi có mạng.
-            </li>
-          </ul>
         </CardContent>
       </Card>
 
