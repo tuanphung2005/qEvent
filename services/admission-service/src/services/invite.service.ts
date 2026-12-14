@@ -147,7 +147,7 @@ export async function createInvite(
   }
 
   const event = await loadEvent(deps, input.eventId);
-  if (!event || "status" in event) {
+  if (!event || "body" in event) {
     return event ?? {
       status: 404,
       body: { code: "EVENT_NOT_FOUND", message: "Event was not found" },
@@ -273,7 +273,7 @@ export async function previewInvite(deps: Deps, rawCode: string): Promise<Servic
   }
 
   const event = await loadEvent(deps, invite.eventId);
-  if (!event || "status" in event) {
+  if (!event || "body" in event) {
     return event ?? {
       status: 404,
       body: { code: "EVENT_NOT_FOUND", message: "Event was not found" },

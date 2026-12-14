@@ -20,6 +20,7 @@ function eventBody(price = 0) {
       venue: "Main Hall",
       startTime: new Date(Date.now() + 86_400_000).toISOString(),
       endTime: new Date(Date.now() + 90_000_000).toISOString(),
+      status: "PUBLISHED",
       ticketTypes: [{ id: TICKET_TYPE_ID, name: "Khách mời", price }],
     },
   };

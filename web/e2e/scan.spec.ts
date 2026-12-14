@@ -97,12 +97,15 @@ test.describe("quét vé", () => {
 
   test("vé PAID: xanh, rồi vàng khi quét lại cùng vé", async ({ page }) => {
     const { staffToken, attendeeToken } = await seedBase();
-    const events = await api<{ events: Array<{ id: string }> }>("/api/events", staffToken);
+    const events = await api<{ events: Array<{ id: string; startTime: string }> }>(
+      "/api/events",
+      staffToken,
+    );
     if (!events?.events.length) {
       throw new Error("Chưa có sự kiện trong DB seed — chạy `bun run seed`.");
     }
     let eventId: string | null = null;
-    for (const event of events.events) {
+    for (const event of events.events.filter((item) => Date.parse(item.startTime) > Date.now())) {
       const detail = await api<EventDetail>(`/api/events/${event.id}`, staffToken);
       if (detail?.event.ticketTypes.some((type) => type.price === 0)) {
         eventId = event.id;
