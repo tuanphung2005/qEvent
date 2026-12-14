@@ -90,11 +90,10 @@ jobs:
         working-directory: .
 
       - name: Seed database
-        run: |
-          docker compose exec -T event-service bunx prisma db push --skip-generate
-          docker compose exec -T admission-service bunx prisma db push --skip-generate
-          docker compose exec -T engagement-service bunx prisma db push --skip-generate
-          bun run seed
+        # Each service runs `prisma migrate deploy` at container start. The
+        # separate `db push` calls were redundant and repeatedly OOM-killed the
+        # runner (exit 137); the seeds are enough.
+        run: bun run seed
         working-directory: .
 
       - name: Install web dependencies
