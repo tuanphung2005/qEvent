@@ -75,7 +75,9 @@ jobs:
           PAYOS_WEBHOOK_URL: http://localhost:8000/api/payments/payos/webhook
         run: |
           cp .env.example .env
-          docker compose up -d --build
+          # Playwright starts the web app with Vite; the Docker web image is not
+          # used by e2e and its build is what pushed the runner into OOM.
+          docker compose up -d --build event-service admission-service engagement-service api-gateway
         working-directory: .
 
       - name: Wait for gateway health
