@@ -4,6 +4,7 @@ import type { Deps } from "../deps";
 import { InfraError } from "../lib/resilient-fetch";
 import type { ServiceResult } from "../lib/result";
 import type { NormalizedIpn, PaymentProvider, RefundResult } from "./payment-gateway";
+import { normalizeAttendees } from "./attendees";
 import { issueTicketsInTx, type OrderWithTickets } from "./ticket-issuer";
 
 type TransactionRow = PaymentTransaction;
@@ -102,6 +103,9 @@ export async function startPayment(
     throw new Error("ORDER_NOT_PAYABLE");
   }
 
+  const parsedAttendees = normalizeAttendees(existing.attendees);
+  const attendees = parsedAttendees === "invalid" ? null : parsedAttendees;
+
   // PayOS requires a numeric orderCode; other providers accept alphanumeric
   // references. A time-based number stays below Number.MAX_SAFE_INTEGER.
   const transactionId =
@@ -140,6 +144,7 @@ export async function startPayment(
       where: { orderId, status: { not: "CANCELLED" } },
     });
     for (let index = existingTickets; index < existing.quantity; index++) {
+      const holder = attendees?.[index];
       await tx.ticket.create({
         data: {
           orderId,
@@ -148,6 +153,8 @@ export async function startPayment(
           ticketTypeId: existing.ticketTypeId,
           status: "PENDING_PAYMENT",
           qrSecret: crypto.randomBytes(20).toString("hex"),
+          holderName: holder?.name ?? null,
+          holderEmail: holder?.email ?? null,
         },
       });
     }
@@ -771,10 +778,20 @@ export async function cancelOrder(
   };
 }
 
+export type ApproveRefundInput = {
+  reference?: string;
+  note?: string;
+  approvedBy?: string;
+};
+
 export async function approveRefund(
   deps: Deps,
-  orderId: string
+  orderId: string,
+  input: ApproveRefundInput = {}
 ): Promise<ServiceResult> {
+  const reference = input.reference?.trim() ?? "";
+  const note = input.note?.trim() ?? "";
+  const approvedBy = input.approvedBy?.trim() || "system";
   const order = await deps.prisma.order.findUnique({
     where: { id: orderId },
     include: {
@@ -814,6 +831,9 @@ export async function approveRefund(
           status: "REFUNDED",
           refundedAt: deps.now(),
           refundAmount: amount,
+          refundReference: reference || null,
+          refundNote: note || null,
+          refundApprovedBy: approvedBy,
           leaseUntil: null,
         },
         include: { tickets: true },
@@ -833,6 +853,15 @@ export async function approveRefund(
     ? deps.payments[transaction.provider as PaymentProvider]
     : undefined;
   const manualRefund = gateway?.refundMode === "manual";
+  if (manualRefund && transaction && amount > 0 && !reference) {
+    return {
+      status: 422,
+      body: {
+        code: "REFUND_REFERENCE_REQUIRED",
+        message: "A bank-transfer reference is required for a manual refund",
+      },
+    };
+  }
   if (transaction && !gateway) {
     return {
       status: 503,
@@ -890,6 +919,9 @@ export async function approveRefund(
           status: "REFUNDED",
           refundedAt: deps.now(),
           refundAmount: amount,
+          refundReference: reference,
+          refundNote: note || null,
+          refundApprovedBy: approvedBy,
           leaseUntil: null,
         },
       });
@@ -958,7 +990,15 @@ export async function approveRefund(
       });
       await tx.order.update({
         where: { id: order.id },
-        data: { status: "REFUNDED", refundedAt: deps.now(), refundAmount: amount, leaseUntil: null },
+        data: {
+          status: "REFUNDED",
+          refundedAt: deps.now(),
+          refundAmount: amount,
+          refundReference: reference || null,
+          refundNote: note || null,
+          refundApprovedBy: approvedBy,
+          leaseUntil: null,
+        },
       });
     });
   } else {
@@ -975,6 +1015,9 @@ export async function approveRefund(
           status: "REFUNDED",
           refundedAt: deps.now(),
           refundAmount: amount,
+          refundReference: reference || null,
+          refundNote: note || null,
+          refundApprovedBy: approvedBy,
           leaseUntil: null,
         },
       });

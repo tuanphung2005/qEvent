@@ -15,6 +15,16 @@ import { isPaymentProvider } from "../services/payment-gateway";
 import { listMyOrders, listOrders, placeOrder, serializeOrder } from "../services/order.service";
 
 const refundBody = t.Optional(t.Object({ reason: t.Optional(t.String({ maxLength: 500 })) }));
+const approveRefundBody = t.Optional(
+  t.Object({
+    reference: t.Optional(t.String({ maxLength: 120 })),
+    note: t.Optional(t.String({ maxLength: 500 })),
+  })
+);
+const attendeeSchema = t.Object({
+  name: t.String({ minLength: 1, maxLength: 120 }),
+  email: t.Optional(t.String({ format: "email", maxLength: 254 })),
+});
 
 export function orderRoutes(deps: Deps, secret: string) {
   return new Elysia({ prefix: "/api", tags: ["orders"] })
@@ -60,6 +70,7 @@ export function orderRoutes(deps: Deps, secret: string) {
           ticketTypeId: body.ticketTypeId,
           quantity: body.quantity ?? 1,
           paymentMethod,
+          attendees: body.attendees,
           clientIp,
         });
 
@@ -73,6 +84,7 @@ export function orderRoutes(deps: Deps, secret: string) {
           ticketTypeId: t.String({ minLength: 1 }),
           quantity: t.Optional(t.Integer({ minimum: 1, maximum: 10 })),
           paymentMethod: t.Optional(t.String({ minLength: 1 })),
+          attendees: t.Optional(t.Array(attendeeSchema, { maxItems: 10 })),
         }),
       }
     )
@@ -208,15 +220,23 @@ export function orderRoutes(deps: Deps, secret: string) {
       },
       { body: refundBody }
     )
-    .post("/orders/:id/approve-refund", async ({ params, currentUser, set }) => {
-      if (!currentUser) {
-        return fail(set, 401, "UNAUTHORIZED", "Authentication is required");
-      }
-      if (currentUser.role !== "ORGANIZER") {
-        return fail(set, 403, "FORBIDDEN", "Organizer role is required");
-      }
-      const result = await approveRefund(deps, params.id);
-      set.status = result.status as typeof set.status;
-      return result.body;
-    });
+    .post(
+      "/orders/:id/approve-refund",
+      async ({ params, body, currentUser, set }) => {
+        if (!currentUser) {
+          return fail(set, 401, "UNAUTHORIZED", "Authentication is required");
+        }
+        if (currentUser.role !== "ORGANIZER") {
+          return fail(set, 403, "FORBIDDEN", "Organizer role is required");
+        }
+        const result = await approveRefund(deps, params.id, {
+          reference: body?.reference,
+          note: body?.note,
+          approvedBy: currentUser.id,
+        });
+        set.status = result.status as typeof set.status;
+        return result.body;
+      },
+      { body: approveRefundBody }
+    );
 }

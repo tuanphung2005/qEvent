@@ -583,6 +583,26 @@
           }
         }
       },
+      "AttendeeDetails": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "example": "Nguyễn Văn An"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "nullable": true
+          }
+        }
+      },
       "PlaceOrderRequest": {
         "type": "object",
         "required": [
@@ -612,6 +632,29 @@
               "MOMO"
             ],
             "description": "Payment provider used for this purchase."
+          },
+          "attendees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendeeDetails"
+            },
+            "maxItems": 10,
+            "description": "Optional holder per ticket; when present, length must equal quantity."
+          }
+        }
+      },
+      "ApproveRefundRequest": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "reference": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Bank-transfer reference. Required for manual (PayOS) refunds."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
           }
         }
       },
@@ -622,6 +665,8 @@
           "status",
           "eventId",
           "ticketTypeId",
+          "holderName",
+          "holderEmail",
           "checkedInAt",
           "createdAt"
         ],
@@ -646,6 +691,16 @@
           "ticketTypeId": {
             "type": "string",
             "format": "uuid"
+          },
+          "holderName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Nguyễn Văn An"
+          },
+          "holderEmail": {
+            "type": "string",
+            "nullable": true,
+            "format": "email"
           },
           "checkedInAt": {
             "type": "string",
@@ -673,6 +728,9 @@
           "expiresAt",
           "refundAmount",
           "refundedAt",
+          "refundReference",
+          "refundNote",
+          "refundApprovedBy",
           "failureCode",
           "createdAt",
           "tickets"
@@ -746,6 +804,21 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "refundReference": {
+            "type": "string",
+            "nullable": true,
+            "example": "VCB-123456"
+          },
+          "refundNote": {
+            "type": "string",
+            "nullable": true,
+            "example": "Đã chuyển khoản cho khách"
+          },
+          "refundApprovedBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "Organizer user id"
           },
           "failureCode": {
             "type": "string",
@@ -1379,6 +1452,8 @@
           "ticketTypeId",
           "status",
           "orderStatus",
+          "holderName",
+          "holderEmail",
           "checkedInAt",
           "createdAt"
         ],
@@ -1407,6 +1482,16 @@
           "orderStatus": {
             "type": "string",
             "example": "CONFIRMED"
+          },
+          "holderName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Nguyễn Văn An"
+          },
+          "holderEmail": {
+            "type": "string",
+            "nullable": true,
+            "format": "email"
           },
           "checkedInAt": {
             "type": "string",
@@ -1904,6 +1989,8 @@
           "orderId",
           "status",
           "orderStatus",
+          "holderName",
+          "holderEmail",
           "checkedInAt",
           "createdAt",
           "updatedAt",
@@ -1938,6 +2025,16 @@
           "orderStatus": {
             "type": "string",
             "example": "CONFIRMED"
+          },
+          "holderName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Nguyễn Văn An"
+          },
+          "holderEmail": {
+            "type": "string",
+            "nullable": true,
+            "format": "email"
           },
           "checkedInAt": {
             "type": "string",
@@ -3024,7 +3121,13 @@
                 "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                 "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
                 "quantity": 1,
-                "paymentMethod": "PAYOS"
+                "paymentMethod": "PAYOS",
+                "attendees": [
+                  {
+                    "name": "Nguyễn Văn An",
+                    "email": "attendee@qevent.dev"
+                  }
+                ]
               }
             }
           }
@@ -3051,6 +3154,9 @@
                     "expiresAt": "2026-11-09T08:00:00.000Z",
                     "refundAmount": 250000,
                     "refundedAt": "2026-11-09T08:00:00.000Z",
+                    "refundReference": "VCB-123456",
+                    "refundNote": "Đã chuyển khoản cho khách",
+                    "refundApprovedBy": "string",
                     "failureCode": null,
                     "createdAt": "2026-11-09T08:00:00.000Z",
                     "tickets": []
@@ -3088,6 +3194,9 @@
                     "expiresAt": "2026-11-09T08:00:00.000Z",
                     "refundAmount": 250000,
                     "refundedAt": "2026-11-09T08:00:00.000Z",
+                    "refundReference": "VCB-123456",
+                    "refundNote": "Đã chuyển khoản cho khách",
+                    "refundApprovedBy": "string",
                     "failureCode": null,
                     "createdAt": "2026-11-09T08:00:00.000Z",
                     "tickets": []
@@ -3294,6 +3403,9 @@
                     "expiresAt": "2026-11-09T08:00:00.000Z",
                     "refundAmount": 250000,
                     "refundedAt": "2026-11-09T08:00:00.000Z",
+                    "refundReference": "VCB-123456",
+                    "refundNote": "Đã chuyển khoản cho khách",
+                    "refundApprovedBy": "string",
                     "failureCode": null,
                     "createdAt": "2026-11-09T08:00:00.000Z",
                     "tickets": [
@@ -3302,6 +3414,8 @@
                         "status": "PAID",
                         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                        "holderName": "Nguyễn Văn An",
+                        "holderEmail": "attendee@qevent.dev",
                         "checkedInAt": null,
                         "createdAt": "2026-11-09T08:00:00.000Z"
                       }
@@ -3526,6 +3640,9 @@
                     "expiresAt": "2026-11-09T08:00:00.000Z",
                     "refundAmount": 250000,
                     "refundedAt": "2026-11-09T08:00:00.000Z",
+                    "refundReference": "VCB-123456",
+                    "refundNote": "Đã chuyển khoản cho khách",
+                    "refundApprovedBy": "string",
                     "failureCode": null,
                     "createdAt": "2026-11-09T08:00:00.000Z",
                     "tickets": [
@@ -3534,6 +3651,8 @@
                         "status": "PAID",
                         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                        "holderName": "Nguyễn Văn An",
+                        "holderEmail": "attendee@qevent.dev",
                         "checkedInAt": null,
                         "createdAt": "2026-11-09T08:00:00.000Z"
                       }
@@ -3630,6 +3749,20 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRefundRequest"
+              },
+              "example": {
+                "reference": "string",
+                "note": "string"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Refund approved and recorded.",
@@ -3652,6 +3785,9 @@
                     "expiresAt": "2026-11-09T08:00:00.000Z",
                     "refundAmount": 250000,
                     "refundedAt": "2026-11-09T08:00:00.000Z",
+                    "refundReference": "VCB-123456",
+                    "refundNote": "Đã chuyển khoản cho khách",
+                    "refundApprovedBy": "string",
                     "failureCode": null,
                     "createdAt": "2026-11-09T08:00:00.000Z",
                     "tickets": [
@@ -3660,6 +3796,8 @@
                         "status": "PAID",
                         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                        "holderName": "Nguyễn Văn An",
+                        "holderEmail": "attendee@qevent.dev",
                         "checkedInAt": null,
                         "createdAt": "2026-11-09T08:00:00.000Z"
                       }
@@ -3718,6 +3856,20 @@
                 "example": {
                   "code": "ORDER_NOT_REFUND_PENDING",
                   "message": "Order has no pending refund"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A manual refund needs a bank reference.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "code": "REFUND_REFERENCE_REQUIRED",
+                  "message": "A bank-transfer reference is required for a manual refund"
                 }
               }
             }
@@ -3826,6 +3978,9 @@
                     "expiresAt": "2026-11-09T08:00:00.000Z",
                     "refundAmount": 250000,
                     "refundedAt": "2026-11-09T08:00:00.000Z",
+                    "refundReference": "VCB-123456",
+                    "refundNote": "Đã chuyển khoản cho khách",
+                    "refundApprovedBy": "string",
                     "failureCode": null,
                     "createdAt": "2026-11-09T08:00:00.000Z",
                     "tickets": [
@@ -3834,6 +3989,8 @@
                         "status": "PAID",
                         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                        "holderName": "Nguyễn Văn An",
+                        "holderEmail": "attendee@qevent.dev",
                         "checkedInAt": null,
                         "createdAt": "2026-11-09T08:00:00.000Z"
                       }
@@ -4085,6 +4242,8 @@
                       "orderId": "00000000-0000-4000-8000-000000000030",
                       "status": "PENDING_PAYMENT",
                       "orderStatus": "CONFIRMED",
+                      "holderName": "Nguyễn Văn An",
+                      "holderEmail": "attendee@qevent.dev",
                       "checkedInAt": "2026-11-09T08:00:00.000Z",
                       "createdAt": "2026-11-09T08:00:00.000Z",
                       "updatedAt": "2026-11-09T08:00:00.000Z",
@@ -4151,6 +4310,8 @@
                       "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
                       "status": "CHECKED_IN",
                       "orderStatus": "CONFIRMED",
+                      "holderName": "Nguyễn Văn An",
+                      "holderEmail": "attendee@qevent.dev",
                       "checkedInAt": "2026-11-09T09:15:00.000Z",
                       "createdAt": "2026-11-09T08:00:00.000Z"
                     }
@@ -4205,6 +4366,8 @@
                     "orderId": "00000000-0000-4000-8000-000000000034",
                     "status": "PENDING_PAYMENT",
                     "orderStatus": "CONFIRMED",
+                    "holderName": "Nguyễn Văn An",
+                    "holderEmail": "attendee@qevent.dev",
                     "checkedInAt": "2026-11-09T08:00:00.000Z",
                     "createdAt": "2026-11-09T08:00:00.000Z",
                     "updatedAt": "2026-11-09T08:00:00.000Z",
@@ -5272,6 +5435,8 @@
                     "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
                     "status": "PAID",
                     "orderStatus": "CONFIRMED",
+                    "holderName": "Nguyễn Văn An",
+                    "holderEmail": "attendee@qevent.dev",
                     "checkedInAt": null,
                     "createdAt": "2026-11-09T08:00:00.000Z"
                   },
@@ -5294,6 +5459,8 @@
                     "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
                     "status": "PAID",
                     "orderStatus": "CONFIRMED",
+                    "holderName": "Nguyễn Văn An",
+                    "holderEmail": "attendee@qevent.dev",
                     "checkedInAt": null,
                     "createdAt": "2026-11-09T08:00:00.000Z"
                   },

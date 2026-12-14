@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import type { Prisma } from "@prisma/client";
+import { normalizeAttendees } from "./attendees";
 
 export class InviteUnavailableError extends Error {
   constructor(readonly code: "INVITE_EXHAUSTED" | "INVITE_REVOKED" | "INVITE_EXPIRED") {
@@ -102,7 +103,10 @@ export async function issueTicketsInTx(
 
   let firstTicketId: string | null = usable[0]?.id ?? null;
   const missing = Math.max(order.quantity - usable.length, 0);
+  const parsedAttendees = normalizeAttendees(order.attendees);
+  const attendees = parsedAttendees === "invalid" ? null : parsedAttendees;
   for (let index = 0; index < missing; index++) {
+    const holder = attendees?.[usable.length + index];
     const ticket = await tx.ticket.create({
       data: {
         orderId: order.id,
@@ -111,6 +115,8 @@ export async function issueTicketsInTx(
         ticketTypeId: order.ticketTypeId,
         status: "PAID",
         qrSecret: crypto.randomBytes(20).toString("hex"),
+        holderName: holder?.name ?? null,
+        holderEmail: holder?.email ?? null,
       },
     });
     firstTicketId ??= ticket.id;

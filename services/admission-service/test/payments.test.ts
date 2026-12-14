@@ -394,9 +394,22 @@ describe("ticket payment lifecycle", () => {
     });
     expect(pending.transactions[0].status).toBe("REFUND_PENDING");
 
+    const missingReference = await call(
+      app,
+      `/api/orders/${created.order.id}/approve-refund`,
+      {
+        method: "POST",
+        token: organizer.token,
+        body: {},
+      }
+    );
+    expect(missingReference.status).toBe(422);
+    expect(missingReference.data.code).toBe("REFUND_REFERENCE_REQUIRED");
+
     const approved = await call(app, `/api/orders/${created.order.id}/approve-refund`, {
       method: "POST",
       token: organizer.token,
+      body: { reference: "VCB-123456", note: "Đã chuyển khoản cho khách" },
     });
     expect(approved.status).toBe(200);
     expect(approved.data.order.status).toBe("REFUNDED");
@@ -406,6 +419,9 @@ describe("ticket payment lifecycle", () => {
       include: { transactions: true },
     });
     expect(stored.status).toBe("REFUNDED");
+    expect(stored.refundReference).toBe("VCB-123456");
+    expect(stored.refundNote).toBe("Đã chuyển khoản cho khách");
+    expect(stored.refundApprovedBy).toBe(organizer.userId);
     expect(stored.transactions[0].status).toBe("REFUNDED");
   });
 

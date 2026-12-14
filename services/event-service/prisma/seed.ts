@@ -337,6 +337,7 @@ async function main() {
         endTime: event.endTime,
         maxCapacity: event.maxCapacity,
         reservedCount: event.reservedCount,
+        status: "PUBLISHED",
       },
     });
 

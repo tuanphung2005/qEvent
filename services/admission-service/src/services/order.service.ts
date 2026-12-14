@@ -7,6 +7,7 @@ import type { CurrentUser } from "../lib/auth";
 import type { ServiceResult } from "../lib/result";
 import { startPayment } from "./payment.service";
 import type { PaymentProvider } from "./payment-gateway";
+import { normalizeAttendees, type AttendeeInput } from "./attendees";
 import {
   INVITE_MESSAGES,
   InviteUnavailableError,
@@ -19,6 +20,7 @@ export type OrderInput = {
   ticketTypeId: string;
   quantity: number;
   paymentMethod?: PaymentProvider;
+  attendees?: AttendeeInput[];
   /** Client IP forwarded to the provider checkout (VNPay requires it). */
   clientIp?: string;
   /** Internal only: public order routes never accept these fields. */
@@ -39,12 +41,13 @@ function sha256(value: string): string {
   return crypto.createHash("sha256").update(value).digest("hex");
 }
 
-function fingerprintOf(input: OrderInput): string {
+function fingerprintOf(input: OrderInput, attendees: AttendeeInput[] | null): string {
   return sha256(
     JSON.stringify({
       eventId: input.eventId,
       ticketTypeId: input.ticketTypeId,
       quantity: input.quantity,
+      attendees: attendees ?? null,
       source: input.source ?? "PURCHASE",
       inviteId: input.inviteId ?? null,
     })
@@ -65,6 +68,9 @@ export function serializeOrder(order: OrderWithTickets) {
     expiresAt: order.expiresAt,
     refundAmount: order.refundAmount,
     refundedAt: order.refundedAt,
+    refundReference: order.refundReference,
+    refundNote: order.refundNote,
+    refundApprovedBy: order.refundApprovedBy,
     failureCode: order.failureCode,
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
@@ -73,6 +79,8 @@ export function serializeOrder(order: OrderWithTickets) {
       status: ticket.status,
       eventId: ticket.eventId,
       ticketTypeId: ticket.ticketTypeId,
+      holderName: ticket.holderName,
+      holderEmail: ticket.holderEmail,
       checkedInAt: ticket.checkedInAt,
       createdAt: ticket.createdAt,
     })),
@@ -113,7 +121,27 @@ export async function placeOrder(
     };
   }
 
-  const fingerprint = fingerprintOf(input);
+  const attendees = normalizeAttendees(input.attendees);
+  if (attendees === "invalid") {
+    return {
+      status: 422,
+      body: {
+        code: "ATTENDEE_DETAILS_INVALID",
+        message: "Each ticket holder needs a name of at most 120 characters",
+      },
+    };
+  }
+  if (attendees && attendees.length !== input.quantity) {
+    return {
+      status: 422,
+      body: {
+        code: "ATTENDEE_DETAILS_MISMATCH",
+        message: "Attendee details must match the ticket quantity",
+      },
+    };
+  }
+
+  const fingerprint = fingerprintOf(input, attendees);
   const existing = await deps.prisma.idempotencyLog.findUnique({
     where: { userId_key: { userId: user.id, key } },
     include: { order: { include: includeTickets } },
@@ -136,6 +164,7 @@ export async function placeOrder(
           source: input.source ?? "PURCHASE",
           inviteId: input.inviteId ?? null,
           paymentMethod: input.paymentMethod ?? null,
+          attendees: attendees ?? undefined,
         },
       });
       await tx.idempotencyLog.create({

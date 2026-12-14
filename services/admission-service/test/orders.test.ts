@@ -59,8 +59,54 @@ describe("ticket ordering saga", () => {
     expect(stored.idempotency?.status).toBe("COMPLETED");
   });
 
-  it("replays the same key and payload without a second reservation", async () => {
+  it("assigns one holder per ticket and rejects a mismatched holder count", async () => {
     const fake = new FakeEventClient();
+    const { app } = makeTestApp({ eventClient: fake });
+    const buyer = await registerAttendee(app);
+
+    const created = await call(app, "/api/orders", {
+      method: "POST",
+      token: buyer.token,
+      headers: { "idempotency-key": crypto.randomUUID() },
+      body: {
+        ...orderBody(2),
+        attendees: [
+          { name: "Nguyễn Văn An", email: "an@example.com" },
+          { name: "Trần Bình" },
+        ],
+      },
+    });
+
+    expect(created.status).toBe(201);
+    expect(created.data.order.tickets).toHaveLength(2);
+    expect(created.data.order.tickets[0].holderName).toBe("Nguyễn Văn An");
+    expect(created.data.order.tickets[0].holderEmail).toBe("an@example.com");
+    expect(created.data.order.tickets[1].holderName).toBe("Trần Bình");
+    expect(created.data.order.tickets[1].holderEmail).toBeNull();
+
+    const mismatch = await call(app, "/api/orders", {
+      method: "POST",
+      token: buyer.token,
+      headers: { "idempotency-key": crypto.randomUUID() },
+      body: {
+        ...orderBody(2),
+        attendees: [{ name: "Chỉ một người" }],
+      },
+    });
+    expect(mismatch.status).toBe(422);
+    expect(mismatch.data.code).toBe("ATTENDEE_DETAILS_MISMATCH");
+
+    const blank = await call(app, "/api/orders", {
+      method: "POST",
+      token: buyer.token,
+      headers: { "idempotency-key": crypto.randomUUID() },
+      body: { ...orderBody(1), attendees: [{ name: "   " }] },
+    });
+    expect(blank.status).toBe(422);
+    expect(blank.data.code).toBe("ATTENDEE_DETAILS_INVALID");
+  });
+
+  it("replays the same key and payload without a second reservation", async () => {    const fake = new FakeEventClient();
     const { app } = makeTestApp({ eventClient: fake });
     const buyer = await registerAttendee(app);
     const key = crypto.randomUUID();
@@ -102,6 +148,31 @@ describe("ticket ordering saga", () => {
       token: buyer.token,
       headers: { "idempotency-key": key },
       body: orderBody(2),
+    });
+
+    expect(conflict.status).toBe(409);
+    expect(conflict.data.code).toBe("IDEMPOTENCY_CONFLICT");
+    expect(fake.createCalls).toHaveLength(1);
+  });
+
+  it("rejects the same key when only the holder names change", async () => {
+    const fake = new FakeEventClient();
+    const { app } = makeTestApp({ eventClient: fake });
+    const buyer = await registerAttendee(app);
+    const key = crypto.randomUUID();
+
+    await call(app, "/api/orders", {
+      method: "POST",
+      token: buyer.token,
+      headers: { "idempotency-key": key },
+      body: { ...orderBody(1), attendees: [{ name: "Người A" }] },
+    });
+
+    const conflict = await call(app, "/api/orders", {
+      method: "POST",
+      token: buyer.token,
+      headers: { "idempotency-key": key },
+      body: { ...orderBody(1), attendees: [{ name: "Người B" }] },
     });
 
     expect(conflict.status).toBe(409);

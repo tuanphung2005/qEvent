@@ -54,6 +54,10 @@ model Order {
   cancelReason   String?
   leaseUntil     DateTime?
   attempts       Int                  @default(0)
+  attendees      Json?
+  refundReference String?
+  refundNote     String?
+  refundApprovedBy String?
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
   user           User                 @relation(fields: [userId], references: [id])
@@ -113,6 +117,8 @@ model Ticket {
   ticketTypeId String
   status       TicketStatus @default(PAID)
   qrSecret     String
+  holderName   String?
+  holderEmail  String?
   checkedInAt  DateTime?
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @default(now()) @updatedAt

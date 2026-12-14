@@ -150,6 +150,13 @@ const schemas: Record<string, JsonSchema> = {
     token: str({ description: "JWT valid for 12 hours." }),
     user: ref("User"),
   }),
+  AttendeeDetails: obj(
+    {
+      name: str({ minLength: 1, maxLength: 120, example: "Nguyễn Văn An" }),
+      email: str({ format: "email", maxLength: 254, nullable: true }),
+    },
+    ["name"]
+  ),
   PlaceOrderRequest: obj(
     {
       eventId: str({ minLength: 1 }),
@@ -159,14 +166,30 @@ const schemas: Record<string, JsonSchema> = {
         enum: ["PAYOS", "MOMO"],
         description: "Payment provider used for this purchase.",
       }),
+      attendees: arr(ref("AttendeeDetails"), {
+        maxItems: 10,
+        description: "Optional holder per ticket; when present, length must equal quantity.",
+      }),
     },
     ["eventId", "ticketTypeId", "paymentMethod"]
+  ),
+  ApproveRefundRequest: obj(
+    {
+      reference: str({
+        maxLength: 120,
+        description: "Bank-transfer reference. Required for manual (PayOS) refunds.",
+      }),
+      note: str({ maxLength: 500 }),
+    },
+    []
   ),
   OrderTicket: obj({
     id: uuid,
     status: en("PENDING_PAYMENT", "PAID", "CHECKED_IN", "CANCELLED"),
     eventId: uuid,
     ticketTypeId: uuid,
+    holderName: str({ nullable: true, example: "Nguyễn Văn An" }),
+    holderEmail: str({ nullable: true, format: "email" }),
     checkedInAt: nullableDateTime,
     createdAt: dateTime,
   }),
@@ -193,6 +216,9 @@ const schemas: Record<string, JsonSchema> = {
     expiresAt: nullableDateTime,
     refundAmount: num({ nullable: true, example: 250000 }),
     refundedAt: nullableDateTime,
+    refundReference: str({ nullable: true, example: "VCB-123456" }),
+    refundNote: str({ nullable: true, example: "Đã chuyển khoản cho khách" }),
+    refundApprovedBy: str({ nullable: true, description: "Organizer user id" }),
     failureCode: str({ nullable: true, example: "SOLD_OUT" }),
     createdAt: dateTime,
     tickets: arr(ref("OrderTicket")),
@@ -344,6 +370,8 @@ const schemas: Record<string, JsonSchema> = {
     ticketTypeId: uuid,
     status: en("PENDING_PAYMENT", "PAID", "CHECKED_IN", "CANCELLED"),
     orderStatus: str({ example: "CONFIRMED" }),
+    holderName: str({ nullable: true, example: "Nguyễn Văn An" }),
+    holderEmail: str({ nullable: true, format: "email" }),
     checkedInAt: nullableDateTime,
     createdAt: dateTime,
   }),
@@ -484,6 +512,8 @@ const schemas: Record<string, JsonSchema> = {
     orderId: uuid,
     status: en("PENDING_PAYMENT", "PAID", "CHECKED_IN", "CANCELLED"),
     orderStatus: str({ example: "CONFIRMED" }),
+    holderName: str({ nullable: true, example: "Nguyễn Văn An" }),
+    holderEmail: str({ nullable: true, format: "email" }),
     checkedInAt: nullableDateTime,
     createdAt: dateTime,
     updatedAt: dateTime,
@@ -1379,11 +1409,17 @@ const paths = {
       operationId: "approveRefund",
       security: bearer,
       parameters: [idParameter],
+      requestBody: body("ApproveRefundRequest"),
       responses: {
         "200": ok("Refund approved and recorded.", "OrderResponse"),
         "401": unauthorized,
         "403": fail("Organizer role is required.", "FORBIDDEN", "Organizer role is required"),
         "404": fail("Order was not found.", "ORDER_NOT_FOUND", "Order was not found"),
+        "422": fail(
+          "A manual refund needs a bank reference.",
+          "REFUND_REFERENCE_REQUIRED",
+          "A bank-transfer reference is required for a manual refund"
+        ),
         "409": fail(
           "Order has no pending refund.",
           "ORDER_NOT_REFUND_PENDING",

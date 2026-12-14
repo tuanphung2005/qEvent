@@ -20,6 +20,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List events that are currently on sale
+         * @description Anonymous catalogue. Returns only published, future events whose sales window is open.
+         */
+        get: operations["listPublicEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events": {
         parameters: {
             query?: never;
@@ -1456,6 +1476,15 @@ export interface components {
             maxCapacity: number;
             /** @example 12 */
             reservedCount: number;
+            /**
+             * @example PUBLISHED
+             * @enum {string}
+             */
+            status: "DRAFT" | "PUBLISHED" | "SALES_CLOSED";
+            /** Format: date-time */
+            salesStartAt: string | null;
+            /** Format: date-time */
+            salesEndAt: string | null;
             /** Format: date-time */
             createdAt: string;
             rooms: components["schemas"]["Room"][];
@@ -1563,9 +1592,18 @@ export interface components {
             /** Format: date-time */
             endTime: string;
             maxCapacity: number;
-            rooms: components["schemas"]["RoomRequest"][];
-            sessions: components["schemas"]["SessionRequest"][];
-            ticketTypes: components["schemas"]["TicketTypeRequest"][];
+            /**
+             * @example PUBLISHED
+             * @enum {string}
+             */
+            status?: "DRAFT" | "PUBLISHED" | "SALES_CLOSED";
+            /** Format: date-time */
+            salesStartAt?: string | null;
+            /** Format: date-time */
+            salesEndAt?: string | null;
+            rooms?: components["schemas"]["RoomRequest"][];
+            sessions?: components["schemas"]["SessionRequest"][];
+            ticketTypes?: components["schemas"]["TicketTypeRequest"][];
         };
         UpdateEventRequest: {
             name?: string;
@@ -1575,6 +1613,15 @@ export interface components {
             /** Format: date-time */
             endTime?: string;
             maxCapacity?: number;
+            /**
+             * @example PUBLISHED
+             * @enum {string}
+             */
+            status?: "DRAFT" | "PUBLISHED" | "SALES_CLOSED";
+            /** Format: date-time */
+            salesStartAt?: string | null;
+            /** Format: date-time */
+            salesEndAt?: string | null;
         };
         UpdateRoomRequest: {
             name?: string;
@@ -1817,6 +1864,12 @@ export interface components {
             token: string;
             user: components["schemas"]["User"];
         };
+        AttendeeDetails: {
+            /** @example Nguyễn Văn An */
+            name: string;
+            /** Format: email */
+            email?: string | null;
+        };
         PlaceOrderRequest: {
             eventId: string;
             ticketTypeId: string;
@@ -1827,6 +1880,13 @@ export interface components {
              * @enum {string}
              */
             paymentMethod: "PAYOS" | "MOMO";
+            /** @description Optional holder per ticket; when present, length must equal quantity. */
+            attendees?: components["schemas"]["AttendeeDetails"][];
+        };
+        ApproveRefundRequest: {
+            /** @description Bank-transfer reference. Required for manual (PayOS) refunds. */
+            reference?: string;
+            note?: string;
         };
         OrderTicket: {
             /** Format: uuid */
@@ -1837,6 +1897,10 @@ export interface components {
             eventId: string;
             /** Format: uuid */
             ticketTypeId: string;
+            /** @example Nguyễn Văn An */
+            holderName: string | null;
+            /** Format: email */
+            holderEmail: string | null;
             /** Format: date-time */
             checkedInAt: string | null;
             /** Format: date-time */
@@ -1866,6 +1930,12 @@ export interface components {
             refundAmount: number | null;
             /** Format: date-time */
             refundedAt: string | null;
+            /** @example VCB-123456 */
+            refundReference: string | null;
+            /** @example Đã chuyển khoản cho khách */
+            refundNote: string | null;
+            /** @description Organizer user id */
+            refundApprovedBy: string | null;
             /** @example SOLD_OUT */
             failureCode: string | null;
             /** Format: date-time */
@@ -2065,6 +2135,10 @@ export interface components {
             status: "PENDING_PAYMENT" | "PAID" | "CHECKED_IN" | "CANCELLED";
             /** @example CONFIRMED */
             orderStatus: string;
+            /** @example Nguyễn Văn An */
+            holderName: string | null;
+            /** Format: email */
+            holderEmail: string | null;
             /** Format: date-time */
             checkedInAt: string | null;
             /** Format: date-time */
@@ -2225,6 +2299,10 @@ export interface components {
             status: "PENDING_PAYMENT" | "PAID" | "CHECKED_IN" | "CANCELLED";
             /** @example CONFIRMED */
             orderStatus: string;
+            /** @example Nguyễn Văn An */
+            holderName: string | null;
+            /** Format: email */
+            holderEmail: string | null;
             /** Format: date-time */
             checkedInAt: string | null;
             /** Format: date-time */
@@ -2837,6 +2915,72 @@ export interface operations {
             };
         };
     };
+    listPublicEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events currently on sale. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "events": [
+                     *         {
+                     *           "id": "00000000-0000-4000-8000-000000000001",
+                     *           "name": "Tech Summit Vietnam 2026",
+                     *           "venue": "Saigon Exhibition and Convention Center",
+                     *           "startTime": "2026-11-09T08:00:00.000Z",
+                     *           "endTime": "2026-11-09T08:00:00.000Z",
+                     *           "maxCapacity": 500,
+                     *           "reservedCount": 12,
+                     *           "status": "PUBLISHED",
+                     *           "salesStartAt": "2026-11-09T08:00:00.000Z",
+                     *           "salesEndAt": "2026-11-09T08:00:00.000Z",
+                     *           "createdAt": "2026-11-09T08:00:00.000Z",
+                     *           "rooms": [
+                     *             {
+                     *               "id": "00000000-0000-4000-8000-000000000002",
+                     *               "name": "Main Hall",
+                     *               "capacity": 500
+                     *             }
+                     *           ],
+                     *           "sessions": [
+                     *             {
+                     *               "id": "00000000-0000-4000-8000-000000000003",
+                     *               "title": "Opening Keynote",
+                     *               "speaker": "Alex Nguyen",
+                     *               "startTime": "2026-11-09T08:00:00.000Z",
+                     *               "endTime": "2026-11-09T08:00:00.000Z",
+                     *               "isLive": true
+                     *             }
+                     *           ],
+                     *           "ticketTypes": [
+                     *             {
+                     *               "id": "44444444-4444-4444-8444-444444444444",
+                     *               "name": "Standard",
+                     *               "price": 25,
+                     *               "quota": 500,
+                     *               "soldCount": 12,
+                     *               "available": 488
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["EventListResponse"];
+                };
+            };
+        };
+    };
     listEvents: {
         parameters: {
             query?: never;
@@ -2856,24 +3000,27 @@ export interface operations {
                      * @example {
                      *       "events": [
                      *         {
-                     *           "id": "00000000-0000-4000-8000-000000000001",
+                     *           "id": "00000000-0000-4000-8000-000000000004",
                      *           "name": "Tech Summit Vietnam 2026",
                      *           "venue": "Saigon Exhibition and Convention Center",
                      *           "startTime": "2026-11-09T08:00:00.000Z",
                      *           "endTime": "2026-11-09T08:00:00.000Z",
                      *           "maxCapacity": 500,
                      *           "reservedCount": 12,
+                     *           "status": "PUBLISHED",
+                     *           "salesStartAt": "2026-11-09T08:00:00.000Z",
+                     *           "salesEndAt": "2026-11-09T08:00:00.000Z",
                      *           "createdAt": "2026-11-09T08:00:00.000Z",
                      *           "rooms": [
                      *             {
-                     *               "id": "00000000-0000-4000-8000-000000000002",
+                     *               "id": "00000000-0000-4000-8000-000000000005",
                      *               "name": "Main Hall",
                      *               "capacity": 500
                      *             }
                      *           ],
                      *           "sessions": [
                      *             {
-                     *               "id": "00000000-0000-4000-8000-000000000003",
+                     *               "id": "00000000-0000-4000-8000-000000000006",
                      *               "title": "Opening Keynote",
                      *               "speaker": "Alex Nguyen",
                      *               "startTime": "2026-11-09T08:00:00.000Z",
@@ -2919,6 +3066,9 @@ export interface operations {
                  *       "startTime": "2026-11-09T08:00:00.000Z",
                  *       "endTime": "2026-11-09T08:00:00.000Z",
                  *       "maxCapacity": 1,
+                 *       "status": "PUBLISHED",
+                 *       "salesStartAt": "2026-11-09T08:00:00.000Z",
+                 *       "salesEndAt": "2026-11-09T08:00:00.000Z",
                  *       "rooms": [
                  *         {
                  *           "name": "string",
@@ -2956,24 +3106,27 @@ export interface operations {
                     /**
                      * @example {
                      *       "event": {
-                     *         "id": "00000000-0000-4000-8000-000000000004",
+                     *         "id": "00000000-0000-4000-8000-000000000007",
                      *         "name": "Tech Summit Vietnam 2026",
                      *         "venue": "Saigon Exhibition and Convention Center",
                      *         "startTime": "2026-11-09T08:00:00.000Z",
                      *         "endTime": "2026-11-09T08:00:00.000Z",
                      *         "maxCapacity": 500,
                      *         "reservedCount": 12,
+                     *         "status": "PUBLISHED",
+                     *         "salesStartAt": "2026-11-09T08:00:00.000Z",
+                     *         "salesEndAt": "2026-11-09T08:00:00.000Z",
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "rooms": [
                      *           {
-                     *             "id": "00000000-0000-4000-8000-000000000005",
+                     *             "id": "00000000-0000-4000-8000-000000000008",
                      *             "name": "Main Hall",
                      *             "capacity": 500
                      *           }
                      *         ],
                      *         "sessions": [
                      *           {
-                     *             "id": "00000000-0000-4000-8000-000000000006",
+                     *             "id": "00000000-0000-4000-8000-000000000009",
                      *             "title": "Opening Keynote",
                      *             "speaker": "Alex Nguyen",
                      *             "startTime": "2026-11-09T08:00:00.000Z",
@@ -3030,24 +3183,27 @@ export interface operations {
                     /**
                      * @example {
                      *       "event": {
-                     *         "id": "00000000-0000-4000-8000-000000000007",
+                     *         "id": "00000000-0000-4000-8000-000000000010",
                      *         "name": "Tech Summit Vietnam 2026",
                      *         "venue": "Saigon Exhibition and Convention Center",
                      *         "startTime": "2026-11-09T08:00:00.000Z",
                      *         "endTime": "2026-11-09T08:00:00.000Z",
                      *         "maxCapacity": 500,
                      *         "reservedCount": 12,
+                     *         "status": "PUBLISHED",
+                     *         "salesStartAt": "2026-11-09T08:00:00.000Z",
+                     *         "salesEndAt": "2026-11-09T08:00:00.000Z",
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "rooms": [
                      *           {
-                     *             "id": "00000000-0000-4000-8000-000000000008",
+                     *             "id": "00000000-0000-4000-8000-000000000011",
                      *             "name": "Main Hall",
                      *             "capacity": 500
                      *           }
                      *         ],
                      *         "sessions": [
                      *           {
-                     *             "id": "00000000-0000-4000-8000-000000000009",
+                     *             "id": "00000000-0000-4000-8000-000000000012",
                      *             "title": "Opening Keynote",
                      *             "speaker": "Alex Nguyen",
                      *             "startTime": "2026-11-09T08:00:00.000Z",
@@ -3164,7 +3320,10 @@ export interface operations {
                  *       "venue": "string",
                  *       "startTime": "2026-11-09T08:00:00.000Z",
                  *       "endTime": "2026-11-09T08:00:00.000Z",
-                 *       "maxCapacity": 1
+                 *       "maxCapacity": 1,
+                 *       "status": "PUBLISHED",
+                 *       "salesStartAt": "2026-11-09T08:00:00.000Z",
+                 *       "salesEndAt": "2026-11-09T08:00:00.000Z"
                  *     }
                  */
                 "application/json": components["schemas"]["UpdateEventRequest"];
@@ -3180,24 +3339,27 @@ export interface operations {
                     /**
                      * @example {
                      *       "event": {
-                     *         "id": "00000000-0000-4000-8000-000000000010",
+                     *         "id": "00000000-0000-4000-8000-000000000013",
                      *         "name": "Tech Summit Vietnam 2026",
                      *         "venue": "Saigon Exhibition and Convention Center",
                      *         "startTime": "2026-11-09T08:00:00.000Z",
                      *         "endTime": "2026-11-09T08:00:00.000Z",
                      *         "maxCapacity": 500,
                      *         "reservedCount": 12,
+                     *         "status": "PUBLISHED",
+                     *         "salesStartAt": "2026-11-09T08:00:00.000Z",
+                     *         "salesEndAt": "2026-11-09T08:00:00.000Z",
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "rooms": [
                      *           {
-                     *             "id": "00000000-0000-4000-8000-000000000011",
+                     *             "id": "00000000-0000-4000-8000-000000000014",
                      *             "name": "Main Hall",
                      *             "capacity": 500
                      *           }
                      *         ],
                      *         "sessions": [
                      *           {
-                     *             "id": "00000000-0000-4000-8000-000000000012",
+                     *             "id": "00000000-0000-4000-8000-000000000015",
                      *             "title": "Opening Keynote",
                      *             "speaker": "Alex Nguyen",
                      *             "startTime": "2026-11-09T08:00:00.000Z",
@@ -3304,7 +3466,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "room": {
-                     *         "id": "00000000-0000-4000-8000-000000000030",
+                     *         "id": "00000000-0000-4000-8000-000000000033",
                      *         "name": "Main Hall",
                      *         "capacity": 500
                      *       }
@@ -3370,7 +3532,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "session": {
-                     *         "id": "00000000-0000-4000-8000-000000000031",
+                     *         "id": "00000000-0000-4000-8000-000000000034",
                      *         "title": "Opening Keynote",
                      *         "speaker": "Alex Nguyen",
                      *         "startTime": "2026-11-09T08:00:00.000Z",
@@ -3451,7 +3613,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "ticketType": {
-                     *         "id": "00000000-0000-4000-8000-000000000032",
+                     *         "id": "00000000-0000-4000-8000-000000000035",
                      *         "name": "Standard",
                      *         "price": 25,
                      *         "quota": 500,
@@ -3531,7 +3693,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "room": {
-                     *         "id": "00000000-0000-4000-8000-000000000027",
+                     *         "id": "00000000-0000-4000-8000-000000000030",
                      *         "name": "Main Hall",
                      *         "capacity": 500
                      *       }
@@ -3596,7 +3758,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "session": {
-                     *         "id": "00000000-0000-4000-8000-000000000028",
+                     *         "id": "00000000-0000-4000-8000-000000000031",
                      *         "title": "Opening Keynote",
                      *         "speaker": "Alex Nguyen",
                      *         "startTime": "2026-11-09T08:00:00.000Z",
@@ -3676,7 +3838,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "ticketType": {
-                     *         "id": "00000000-0000-4000-8000-000000000029",
+                     *         "id": "00000000-0000-4000-8000-000000000032",
                      *         "name": "Standard",
                      *         "price": 25,
                      *         "quota": 500,
@@ -3730,12 +3892,12 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "eventId": "00000000-0000-4000-8000-000000000013",
+                     *       "eventId": "00000000-0000-4000-8000-000000000016",
                      *       "hosts": [
                      *         {
-                     *           "id": "00000000-0000-4000-8000-000000000014",
-                     *           "eventId": "00000000-0000-4000-8000-000000000015",
-                     *           "userId": "00000000-0000-4000-8000-000000000016",
+                     *           "id": "00000000-0000-4000-8000-000000000017",
+                     *           "eventId": "00000000-0000-4000-8000-000000000018",
+                     *           "userId": "00000000-0000-4000-8000-000000000019",
                      *           "createdAt": "2026-11-09T08:00:00.000Z"
                      *         }
                      *       ]
@@ -3787,9 +3949,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "host": {
-                     *         "id": "00000000-0000-4000-8000-000000000017",
-                     *         "eventId": "00000000-0000-4000-8000-000000000018",
-                     *         "userId": "00000000-0000-4000-8000-000000000019",
+                     *         "id": "00000000-0000-4000-8000-000000000020",
+                     *         "eventId": "00000000-0000-4000-8000-000000000021",
+                     *         "userId": "00000000-0000-4000-8000-000000000022",
                      *         "createdAt": "2026-11-09T08:00:00.000Z"
                      *       }
                      *     }
@@ -3879,12 +4041,12 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "eventId": "00000000-0000-4000-8000-000000000020",
+                     *       "eventId": "00000000-0000-4000-8000-000000000023",
                      *       "staff": [
                      *         {
-                     *           "id": "00000000-0000-4000-8000-000000000021",
-                     *           "eventId": "00000000-0000-4000-8000-000000000022",
-                     *           "userId": "00000000-0000-4000-8000-000000000023",
+                     *           "id": "00000000-0000-4000-8000-000000000024",
+                     *           "eventId": "00000000-0000-4000-8000-000000000025",
+                     *           "userId": "00000000-0000-4000-8000-000000000026",
                      *           "createdAt": "2026-11-09T08:00:00.000Z"
                      *         }
                      *       ]
@@ -3936,9 +4098,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "staff": {
-                     *         "id": "00000000-0000-4000-8000-000000000024",
-                     *         "eventId": "00000000-0000-4000-8000-000000000025",
-                     *         "userId": "00000000-0000-4000-8000-000000000026",
+                     *         "id": "00000000-0000-4000-8000-000000000027",
+                     *         "eventId": "00000000-0000-4000-8000-000000000028",
+                     *         "userId": "00000000-0000-4000-8000-000000000029",
                      *         "createdAt": "2026-11-09T08:00:00.000Z"
                      *       }
                      *     }
@@ -4036,10 +4198,10 @@ export interface operations {
                     /**
                      * @example {
                      *       "reservation": {
-                     *         "id": "00000000-0000-4000-8000-000000000036",
+                     *         "id": "00000000-0000-4000-8000-000000000039",
                      *         "operationId": "3f6f2f0e-9b2a-4c6d-8e1a-2b3c4d5e6f70",
-                     *         "eventId": "00000000-0000-4000-8000-000000000037",
-                     *         "ticketTypeId": "00000000-0000-4000-8000-000000000038",
+                     *         "eventId": "00000000-0000-4000-8000-000000000040",
+                     *         "ticketTypeId": "00000000-0000-4000-8000-000000000041",
                      *         "quantity": 1,
                      *         "status": "CONFIRMED",
                      *         "expiresAt": "2026-11-09T08:00:00.000Z",
@@ -4060,10 +4222,10 @@ export interface operations {
                     /**
                      * @example {
                      *       "reservation": {
-                     *         "id": "00000000-0000-4000-8000-000000000033",
+                     *         "id": "00000000-0000-4000-8000-000000000036",
                      *         "operationId": "3f6f2f0e-9b2a-4c6d-8e1a-2b3c4d5e6f70",
-                     *         "eventId": "00000000-0000-4000-8000-000000000034",
-                     *         "ticketTypeId": "00000000-0000-4000-8000-000000000035",
+                     *         "eventId": "00000000-0000-4000-8000-000000000037",
+                     *         "ticketTypeId": "00000000-0000-4000-8000-000000000038",
                      *         "quantity": 1,
                      *         "status": "CONFIRMED",
                      *         "expiresAt": "2026-11-09T08:00:00.000Z",
@@ -4123,10 +4285,10 @@ export interface operations {
                     /**
                      * @example {
                      *       "reservation": {
-                     *         "id": "00000000-0000-4000-8000-000000000039",
+                     *         "id": "00000000-0000-4000-8000-000000000042",
                      *         "operationId": "3f6f2f0e-9b2a-4c6d-8e1a-2b3c4d5e6f70",
-                     *         "eventId": "00000000-0000-4000-8000-000000000040",
-                     *         "ticketTypeId": "00000000-0000-4000-8000-000000000041",
+                     *         "eventId": "00000000-0000-4000-8000-000000000043",
+                     *         "ticketTypeId": "00000000-0000-4000-8000-000000000044",
                      *         "quantity": 1,
                      *         "status": "CONFIRMED",
                      *         "expiresAt": "2026-11-09T08:00:00.000Z",
@@ -4176,24 +4338,27 @@ export interface operations {
                     /**
                      * @example {
                      *       "event": {
-                     *         "id": "00000000-0000-4000-8000-000000000042",
+                     *         "id": "00000000-0000-4000-8000-000000000045",
                      *         "name": "Tech Summit Vietnam 2026",
                      *         "venue": "Saigon Exhibition and Convention Center",
                      *         "startTime": "2026-11-09T08:00:00.000Z",
                      *         "endTime": "2026-11-09T08:00:00.000Z",
                      *         "maxCapacity": 500,
                      *         "reservedCount": 12,
+                     *         "status": "PUBLISHED",
+                     *         "salesStartAt": "2026-11-09T08:00:00.000Z",
+                     *         "salesEndAt": "2026-11-09T08:00:00.000Z",
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "rooms": [
                      *           {
-                     *             "id": "00000000-0000-4000-8000-000000000043",
+                     *             "id": "00000000-0000-4000-8000-000000000046",
                      *             "name": "Main Hall",
                      *             "capacity": 500
                      *           }
                      *         ],
                      *         "sessions": [
                      *           {
-                     *             "id": "00000000-0000-4000-8000-000000000044",
+                     *             "id": "00000000-0000-4000-8000-000000000047",
                      *             "title": "Opening Keynote",
                      *             "speaker": "Alex Nguyen",
                      *             "startTime": "2026-11-09T08:00:00.000Z",
@@ -4257,8 +4422,8 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "eventId": "00000000-0000-4000-8000-000000000045",
-                     *       "userId": "00000000-0000-4000-8000-000000000046",
+                     *       "eventId": "00000000-0000-4000-8000-000000000048",
+                     *       "userId": "00000000-0000-4000-8000-000000000049",
                      *       "role": "HOST",
                      *       "allowed": true
                      *     }
@@ -4308,7 +4473,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "session": {
-                     *         "id": "00000000-0000-4000-8000-000000000047",
+                     *         "id": "00000000-0000-4000-8000-000000000050",
                      *         "title": "Opening Keynote",
                      *         "speaker": "Alex Nguyen",
                      *         "startTime": "2026-11-09T08:00:00.000Z",
@@ -4316,7 +4481,7 @@ export interface operations {
                      *         "isLive": true,
                      *         "hostAssigned": true,
                      *         "event": {
-                     *           "id": "00000000-0000-4000-8000-000000000048",
+                     *           "id": "00000000-0000-4000-8000-000000000051",
                      *           "name": "Tech Summit Vietnam 2026",
                      *           "startTime": "2026-11-09T08:00:00.000Z",
                      *           "endTime": "2026-11-09T08:00:00.000Z"
@@ -4366,7 +4531,7 @@ export interface operations {
                      * @example {
                      *       "assignments": [
                      *         {
-                     *           "eventId": "00000000-0000-4000-8000-000000000049",
+                     *           "eventId": "00000000-0000-4000-8000-000000000052",
                      *           "eventName": "Tech Summit Vietnam 2026",
                      *           "role": "HOST"
                      *         }
@@ -4924,7 +5089,13 @@ export interface operations {
                  *       "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                  *       "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
                  *       "quantity": 1,
-                 *       "paymentMethod": "PAYOS"
+                 *       "paymentMethod": "PAYOS",
+                 *       "attendees": [
+                 *         {
+                 *           "name": "Nguyễn Văn An",
+                 *           "email": "attendee@qevent.dev"
+                 *         }
+                 *       ]
                  *     }
                  */
                 "application/json": components["schemas"]["PlaceOrderRequest"];
@@ -4952,6 +5123,9 @@ export interface operations {
                      *         "expiresAt": "2026-11-09T08:00:00.000Z",
                      *         "refundAmount": 250000,
                      *         "refundedAt": "2026-11-09T08:00:00.000Z",
+                     *         "refundReference": "VCB-123456",
+                     *         "refundNote": "Đã chuyển khoản cho khách",
+                     *         "refundApprovedBy": "string",
                      *         "failureCode": null,
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "tickets": []
@@ -4992,6 +5166,9 @@ export interface operations {
                      *         "expiresAt": "2026-11-09T08:00:00.000Z",
                      *         "refundAmount": 250000,
                      *         "refundedAt": "2026-11-09T08:00:00.000Z",
+                     *         "refundReference": "VCB-123456",
+                     *         "refundNote": "Đã chuyển khoản cho khách",
+                     *         "refundApprovedBy": "string",
                      *         "failureCode": null,
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "tickets": []
@@ -5133,6 +5310,9 @@ export interface operations {
                      *         "expiresAt": "2026-11-09T08:00:00.000Z",
                      *         "refundAmount": 250000,
                      *         "refundedAt": "2026-11-09T08:00:00.000Z",
+                     *         "refundReference": "VCB-123456",
+                     *         "refundNote": "Đã chuyển khoản cho khách",
+                     *         "refundApprovedBy": "string",
                      *         "failureCode": null,
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "tickets": [
@@ -5141,6 +5321,8 @@ export interface operations {
                      *             "status": "PAID",
                      *             "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *             "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *             "holderName": "Nguyễn Văn An",
+                     *             "holderEmail": "attendee@qevent.dev",
                      *             "checkedInAt": null,
                      *             "createdAt": "2026-11-09T08:00:00.000Z"
                      *           }
@@ -5317,6 +5499,9 @@ export interface operations {
                      *         "expiresAt": "2026-11-09T08:00:00.000Z",
                      *         "refundAmount": 250000,
                      *         "refundedAt": "2026-11-09T08:00:00.000Z",
+                     *         "refundReference": "VCB-123456",
+                     *         "refundNote": "Đã chuyển khoản cho khách",
+                     *         "refundApprovedBy": "string",
                      *         "failureCode": null,
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "tickets": [
@@ -5325,6 +5510,8 @@ export interface operations {
                      *             "status": "PAID",
                      *             "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *             "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *             "holderName": "Nguyễn Văn An",
+                     *             "holderEmail": "attendee@qevent.dev",
                      *             "checkedInAt": null,
                      *             "createdAt": "2026-11-09T08:00:00.000Z"
                      *           }
@@ -5392,7 +5579,17 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "reference": "string",
+                 *       "note": "string"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApproveRefundRequest"];
+            };
+        };
         responses: {
             /** @description Refund approved and recorded. */
             200: {
@@ -5415,6 +5612,9 @@ export interface operations {
                      *         "expiresAt": "2026-11-09T08:00:00.000Z",
                      *         "refundAmount": 250000,
                      *         "refundedAt": "2026-11-09T08:00:00.000Z",
+                     *         "refundReference": "VCB-123456",
+                     *         "refundNote": "Đã chuyển khoản cho khách",
+                     *         "refundApprovedBy": "string",
                      *         "failureCode": null,
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "tickets": [
@@ -5423,6 +5623,8 @@ export interface operations {
                      *             "status": "PAID",
                      *             "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *             "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *             "holderName": "Nguyễn Văn An",
+                     *             "holderEmail": "attendee@qevent.dev",
                      *             "checkedInAt": null,
                      *             "createdAt": "2026-11-09T08:00:00.000Z"
                      *           }
@@ -5482,6 +5684,21 @@ export interface operations {
                      * @example {
                      *       "code": "ORDER_NOT_REFUND_PENDING",
                      *       "message": "Order has no pending refund"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+            /** @description A manual refund needs a bank reference. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "REFUND_REFERENCE_REQUIRED",
+                     *       "message": "A bank-transfer reference is required for a manual refund"
                      *     }
                      */
                     "application/json": components["schemas"]["AdmissionErrorBody"];
@@ -5578,6 +5795,9 @@ export interface operations {
                      *         "expiresAt": "2026-11-09T08:00:00.000Z",
                      *         "refundAmount": 250000,
                      *         "refundedAt": "2026-11-09T08:00:00.000Z",
+                     *         "refundReference": "VCB-123456",
+                     *         "refundNote": "Đã chuyển khoản cho khách",
+                     *         "refundApprovedBy": "string",
                      *         "failureCode": null,
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "tickets": [
@@ -5586,6 +5806,8 @@ export interface operations {
                      *             "status": "PAID",
                      *             "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *             "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *             "holderName": "Nguyễn Văn An",
+                     *             "holderEmail": "attendee@qevent.dev",
                      *             "checkedInAt": null,
                      *             "createdAt": "2026-11-09T08:00:00.000Z"
                      *           }
@@ -5773,6 +5995,8 @@ export interface operations {
                      *           "orderId": "00000000-0000-4000-8000-000000000030",
                      *           "status": "PENDING_PAYMENT",
                      *           "orderStatus": "CONFIRMED",
+                     *           "holderName": "Nguyễn Văn An",
+                     *           "holderEmail": "attendee@qevent.dev",
                      *           "checkedInAt": "2026-11-09T08:00:00.000Z",
                      *           "createdAt": "2026-11-09T08:00:00.000Z",
                      *           "updatedAt": "2026-11-09T08:00:00.000Z",
@@ -5832,6 +6056,8 @@ export interface operations {
                      *           "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
                      *           "status": "CHECKED_IN",
                      *           "orderStatus": "CONFIRMED",
+                     *           "holderName": "Nguyễn Văn An",
+                     *           "holderEmail": "attendee@qevent.dev",
                      *           "checkedInAt": "2026-11-09T09:15:00.000Z",
                      *           "createdAt": "2026-11-09T08:00:00.000Z"
                      *         }
@@ -5870,6 +6096,8 @@ export interface operations {
                      *         "orderId": "00000000-0000-4000-8000-000000000034",
                      *         "status": "PENDING_PAYMENT",
                      *         "orderStatus": "CONFIRMED",
+                     *         "holderName": "Nguyễn Văn An",
+                     *         "holderEmail": "attendee@qevent.dev",
                      *         "checkedInAt": "2026-11-09T08:00:00.000Z",
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "updatedAt": "2026-11-09T08:00:00.000Z",
@@ -6681,6 +6909,8 @@ export interface operations {
                      *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
                      *         "status": "PAID",
                      *         "orderStatus": "CONFIRMED",
+                     *         "holderName": "Nguyễn Văn An",
+                     *         "holderEmail": "attendee@qevent.dev",
                      *         "checkedInAt": null,
                      *         "createdAt": "2026-11-09T08:00:00.000Z"
                      *       },
@@ -6704,6 +6934,8 @@ export interface operations {
                      *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
                      *         "status": "PAID",
                      *         "orderStatus": "CONFIRMED",
+                     *         "holderName": "Nguyễn Văn An",
+                     *         "holderEmail": "attendee@qevent.dev",
                      *         "checkedInAt": null,
                      *         "createdAt": "2026-11-09T08:00:00.000Z"
                      *       },
