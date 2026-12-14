@@ -15,6 +15,10 @@ type OrderBody = {
   order: { id: string; status: string; tickets: Array<{ id: string }> };
 };
 
+type EventDetail = {
+  event: { ticketTypes: Array<{ id: string; price: number }> };
+};
+
 async function post<T>(
   path: string,
   token: string,
@@ -40,32 +44,39 @@ async function post<T>(
   return { status: response.status, data };
 }
 
-/** Buys one fresh ticket through the real saga so the scan test is repeatable. */
-async function createPaidTicket(
+/**
+ * Buys one fresh 0đ ticket through the real saga. The paid path now requires a
+ * real provider redirect, which e2e cannot complete, so the scan spec uses the
+ * free ticket type the seed provides.
+ */
+async function createScannableTicket(
   attendeeToken: string,
   staffToken: string,
   eventId: string,
 ): Promise<string | null> {
-  const detail = await api<{ event: { ticketTypes: Array<{ id: string }> } }>(
-    `/api/events/${eventId}`,
-    staffToken,
-  );
-  const ticketTypeId = detail?.event.ticketTypes[0]?.id;
+  const detail = await api<EventDetail>(`/api/events/${eventId}`, staffToken);
+  const ticketTypeId = detail?.event.ticketTypes.find((type) => type.price === 0)?.id;
   if (!ticketTypeId) return null;
 
   const created = await post<OrderBody>(
     "/api/orders",
     attendeeToken,
-    { eventId, ticketTypeId, quantity: 1 },
+    { eventId, ticketTypeId, quantity: 1, paymentMethod: "PAYOS" },
     { "idempotency-key": `e2e-scan-${Date.now()}-${Math.floor(Math.random() * 1_000_000)}` },
   );
-  let order = created.data?.order;
+  let order: OrderBody["order"] | undefined = created.data?.order;
   if (created.status === 202 && order) {
+    const orderId = order.id;
     for (let attempt = 0; attempt < 20 && order.status === "PENDING"; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 500));
-      order = (await api<OrderBody>(`/api/orders/${order.id}`, attendeeToken))?.order ?? order;
+      const current: OrderBody | null = await api<OrderBody>(
+        `/api/orders/${orderId}`,
+        attendeeToken,
+      );
+      if (current?.order) order = current.order;
     }
   }
+
   return order?.status === "CONFIRMED" ? (order.tickets[0]?.id ?? null) : null;
 }
 
@@ -90,8 +101,17 @@ test.describe("quét vé", () => {
     if (!events?.events.length) {
       throw new Error("Chưa có sự kiện trong DB seed — chạy `bun run seed`.");
     }
-
-    const eventId = events.events[0].id;
+    let eventId: string | null = null;
+    for (const event of events.events) {
+      const detail = await api<EventDetail>(`/api/events/${event.id}`, staffToken);
+      if (detail?.event.ticketTypes.some((type) => type.price === 0)) {
+        eventId = event.id;
+        break;
+      }
+    }
+    if (!eventId) {
+      throw new Error("Seed cần một hạng vé 0đ để e2e quét vé không cần cổng thanh toán.");
+    }
     await signInWithToken(page, staffToken);
     await page.goto("/scan");
     await expect(page.getByRole("heading", { name: "Quét vé" })).toBeVisible();
@@ -102,9 +122,9 @@ test.describe("quét vé", () => {
     );
     expect(serious).toEqual([]);
 
-    const ticketId = await createPaidTicket(attendeeToken, staffToken, eventId);
+    const ticketId = await createScannableTicket(attendeeToken, staffToken, eventId);
     if (!ticketId) {
-      throw new Error("Không tạo được vé PAID qua API — kiểm tra quota và saga.");
+      throw new Error("Không tạo được vé miễn phí qua API — kiểm tra hạng vé 0đ.");
     }
 
     // Fetch the 30s token right before scanning so the second scan stays inside its window.

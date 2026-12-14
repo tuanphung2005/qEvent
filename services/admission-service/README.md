@@ -125,7 +125,14 @@ trỏ `EVENT_SERVICE_URL` tới `http://event-service:3001` và thêm service n�
 ## Giới hạn đã biết
 
 - `totalAmount` lấy `unitPrice`/`price` từ response reservation; nếu Event Service không trả
-  thì mặc định `0` (vé sandbox, chưa có Payment Service).
+  thì mặc định `0` (vé miễn phí, xác nhận ngay). Đơn trả phí đi qua PayOS hoặc MoMo thật:
+  `POST /api/orders` trả `checkoutUrl`, webhook/IPN server-to-server xác nhận đơn. Không có
+  sandbox hay fallback trong code; cấu hình bắt buộc `PAYOS_*` và `MOMO_*` (xem `.env.example`),
+  webhook/return URL phải public HTTPS.
+- PayOS là chuyển khoản VietQR: hoàn tiền không có API tự động. Đơn chuyển sang `REFUND_PENDING`,
+  ban tổ chức chuyển khoản cho khách rồi bấm duyệt để xác nhận (`REFUNDED`). MoMo vẫn hoàn qua API.
+- Trước khi huỷ một đơn `PENDING_PAYMENT` hết hạn, job expiry query provider; với PayOS còn gọi
+  API cancel link. Provider không phản hồi thì giữ đơn và thử lại, không nhả chỗ.
 - Chính sách offline: scan hợp lệ đầu tiên theo thời gian thắng; scan sau trên vé đã
   `CHECKED_IN` được ghi log `CONFLICT`, không đổi trạng thái.
 - Chưa có Gateway trong checkout này; service tự xác thực JWT để vẫn an toàn khi gọi trực tiếp.

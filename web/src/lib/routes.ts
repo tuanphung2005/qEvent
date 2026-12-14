@@ -21,6 +21,11 @@ export const routes = {
   join: (code: string) => `/join/${code}`,
   myTickets: () => "/my/tickets",
   myTicket: (ticketId: string) => `/my/tickets/${ticketId}`,
+  myEvents: () => "/my/events",
+  myEvent: (eventId: string) => `/my/events/${eventId}`,
+  myOrders: () => "/my/orders",
+  myOrder: (orderId: string) => `/my/orders/${orderId}`,
+  paymentReturn: () => "/payment/return",
   myLive: () => "/my/live",
   myLiveSession: (sessionId: string, tab: "qa" | "polls" | "quiz" = "qa") =>
     `/my/live/${sessionId}?tab=${tab}`,

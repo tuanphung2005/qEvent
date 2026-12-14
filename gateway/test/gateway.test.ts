@@ -45,6 +45,14 @@ describe("API Gateway (bun test)", () => {
           role: request.headers.get("x-user-role"),
         },
       }))
+      .post("/api/payments/:provider/ipn", ({ params }) => ({
+        received: true,
+        provider: params.provider,
+      }))
+      .get("/api/payments/:provider/ipn", ({ params }) => ({
+        received: true,
+        provider: params.provider,
+      }))
       .listen(0);
 
     mockEngagement = new Elysia()
@@ -167,6 +175,22 @@ describe("API Gateway (bun test)", () => {
     const body = (await res.json()) as any;
     expect(body.orderId).toBe("ord-1");
     expect(body.body.ticketTypeId).toBe("vip-1");
+  });
+
+  it("Proxies public payment IPN callbacks to Admission Service without a JWT", async () => {
+    const { app } = getTestApp();
+    const res = await app.handle(
+      new Request("http://localhost:8000/api/payments/VNPAY/ipn", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transactionId: "txn-1" }),
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any;
+    expect(body.received).toBe(true);
+    expect(body.provider).toBe("VNPAY");
   });
 
   it("Rejects invalid JWT with 401 UNAUTHORIZED", async () => {

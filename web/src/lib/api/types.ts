@@ -34,9 +34,16 @@ export type Session = Schemas["Session"];
 export type Room = Schemas["Room"];
 export type TicketType = Schemas["TicketType"];
 
+export type Order = Schemas["Order"];
 export type OrderListItem = Schemas["StaffOrder"];
 export type OrderDetail = Schemas["StaffOrderDetail"];
 export type OrderListResponse = Schemas["OrderListResponse"];
+export type MyOrder = Schemas["MyOrder"];
+export type MyOrderListResponse = Schemas["MyOrderListResponse"];
+export type PaymentSummary = Schemas["PaymentSummary"];
+export type PaymentTransaction = Schemas["PaymentTransaction"];
+export type RefundQuote = Schemas["RefundQuote"];
+export type CancelOrderResponse = Schemas["CancelOrderResponse"];
 export type TicketListItem = Schemas["StaffTicket"];
 export type TicketListResponse = Schemas["StaffTicketListResponse"];
 export type TicketDetailResponse = Schemas["TicketDetailResponse"];

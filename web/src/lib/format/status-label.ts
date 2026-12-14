@@ -8,6 +8,10 @@ const LABELS: Record<string, Entry> = {
   PENDING_RECONCILIATION: { label: "Đang đối soát", tone: "warning" },
   COMPENSATING: { label: "Đang hoàn vé", tone: "warning" },
   CONFIRMED: { label: "Đã xác nhận", tone: "success" },
+  REFUND_PENDING: { label: "Chờ hoàn tiền", tone: "warning" },
+  REFUND_PROCESSING: { label: "Đang hoàn tiền", tone: "warning" },
+  REFUNDED: { label: "Đã hoàn tiền", tone: "success" },
+  REFUND_FAILED: { label: "Hoàn tiền lỗi", tone: "error" },
   FAILED: { label: "Thất bại", tone: "error" },
   // Ticket
   PENDING_PAYMENT: { label: "Chờ thanh toán", tone: "info" },

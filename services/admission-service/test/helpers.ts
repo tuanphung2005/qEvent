@@ -3,16 +3,83 @@ import { createApp } from "../src/app";
 import type { Deps } from "../src/deps";
 import { prisma } from "../src/lib/prisma";
 import { generateTotp, signQrToken } from "../src/lib/qr";
+import type { ServiceResult } from "../src/lib/result";
 import type {
   DownstreamResponse,
   EventClient,
   ReservationRequest,
 } from "../src/services/event-client";
+import type {
+  CheckoutResult,
+  NormalizedIpn,
+  PaymentGateway,
+  PaymentProvider,
+  QueryResult,
+  RefundResult,
+} from "../src/services/payment-gateway";
 
 export { prisma };
 
+/** Test double: no network, no signatures. Production code has no such path. */
+export class FakePaymentGateway implements PaymentGateway {
+  refundCalls = 0;
+  refundOk = true;
+  queryStatus: QueryResult["status"] = "NOT_FOUND";
+  readonly refundMode: "provider" | "manual";
+
+  constructor(
+    readonly provider: PaymentProvider,
+    refundMode: "provider" | "manual" = "provider"
+  ) {
+    this.refundMode = refundMode;
+  }
+
+  async createCheckout(input: { transactionId: string }): Promise<CheckoutResult> {
+    return { checkoutUrl: `https://pay.test/${this.provider}/${input.transactionId}` };
+  }
+
+  parseIpn(input: { query?: Record<string, unknown>; body?: unknown }): NormalizedIpn | null {
+    const source = (input.body ?? input.query ?? {}) as Record<string, unknown>;
+    if (typeof source.transactionId !== "string" || source.amount === undefined) return null;
+    const amount = Number(source.amount);
+    if (!Number.isFinite(amount)) return null;
+    return {
+      transactionId: source.transactionId,
+      provider: this.provider,
+      status: source.status === "FAILED" ? "FAILED" : "SUCCESS",
+      amount,
+      providerTxnId: String(source.providerTxnId ?? `test-${source.transactionId}`),
+      resultCode: String(source.resultCode ?? "00"),
+      raw: source,
+    };
+  }
+
+  ipnResponse(result: ServiceResult): { status: number; body: unknown } {
+    if (this.provider === "PAYOS") {
+      return { status: 200, body: { success: result.status < 300 } };
+    }
+    if (result.status >= 200 && result.status < 300) return { status: 204, body: null };
+    return { status: result.status, body: result.body };
+  }
+
+  async refund(): Promise<RefundResult> {
+    this.refundCalls += 1;
+    return this.refundOk
+      ? { ok: true, providerRefundId: `fake-refund-${this.refundCalls}` }
+      : { ok: false, reason: "PROVIDER_DOWN" };
+  }
+
+  async query(): Promise<QueryResult> {
+    return { status: this.queryStatus };
+  }
+}
+
 export function makeTestApp(overrides: Partial<Deps> = {}) {
-  return createApp(overrides);
+  const payments = overrides.payments ?? {
+    PAYOS: new FakePaymentGateway("PAYOS"),
+    MOMO: new FakePaymentGateway("MOMO"),
+  };
+  return createApp({ ...overrides, payments });
 }
 
 export class FakeEventClient implements EventClient {
@@ -140,7 +207,12 @@ export function registerOrganizer(app: App) {
 export async function buyTicket(
   app: App,
   token: string,
-  input: { eventId?: string; ticketTypeId?: string; quantity?: number } = {}
+  input: {
+    eventId?: string;
+    ticketTypeId?: string;
+    quantity?: number;
+    paymentMethod?: PaymentProvider;
+  } = {}
 ) {
   const result = await call(app, "/api/orders", {
     method: "POST",
@@ -150,10 +222,37 @@ export async function buyTicket(
       eventId: input.eventId ?? "event-1",
       ticketTypeId: input.ticketTypeId ?? "ticket-type-1",
       quantity: input.quantity ?? 1,
+      paymentMethod: input.paymentMethod ?? "PAYOS",
     },
   });
   if (result.status !== 201) throw new Error(`order failed: ${JSON.stringify(result.data)}`);
   return result.data.order;
+}
+
+/** Completes a provider callback through the real IPN route and returns the order. */
+export async function payOrder(
+  app: App,
+  token: string,
+  payment: { transactionId: string; provider: string; amount: number },
+  orderId: string,
+  status: "SUCCESS" | "FAILED" = "SUCCESS"
+) {
+  const fields = {
+    transactionId: payment.transactionId,
+    amount: String(payment.amount),
+    status,
+    providerTxnId: `test-${payment.transactionId}`,
+  };
+  const result =
+    payment.provider === "PAYOS"
+      ? await call(app, "/api/payments/payos/webhook", { method: "POST", body: fields })
+      : await call(app, "/api/payments/momo/ipn", { method: "POST", body: fields });
+  if (result.status >= 300) {
+    throw new Error(`payment failed: ${JSON.stringify(result.data)}`);
+  }
+  const order = await call(app, `/api/orders/${orderId}`, { token });
+  if (order.status !== 200) throw new Error(`order failed: ${JSON.stringify(order.data)}`);
+  return order.data.order;
 }
 
 export function qrFor(

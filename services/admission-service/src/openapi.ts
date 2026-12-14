@@ -155,8 +155,12 @@ const schemas: Record<string, JsonSchema> = {
       eventId: str({ minLength: 1 }),
       ticketTypeId: str({ minLength: 1 }),
       quantity: int({ minimum: 1, maximum: 10, default: 1 }),
+      paymentMethod: str({
+        enum: ["PAYOS", "MOMO"],
+        description: "Payment provider used for this purchase.",
+      }),
     },
-    ["eventId", "ticketTypeId"]
+    ["eventId", "ticketTypeId", "paymentMethod"]
   ),
   OrderTicket: obj({
     id: uuid,
@@ -173,18 +177,167 @@ const schemas: Record<string, JsonSchema> = {
     ticketTypeId: uuid,
     status: en(
       "PENDING",
+      "PENDING_PAYMENT",
       "PENDING_RECONCILIATION",
       "COMPENSATING",
       "CONFIRMED",
+      "CANCELLED",
+      "REFUND_PENDING",
+      "REFUNDED",
       "FAILED"
     ),
+    source: en("PURCHASE", "INVITE"),
     quantity: int({ minimum: 1, maximum: 10 }),
     totalAmount: num({ example: 50 }),
+    paymentMethod: str({ enum: ["PAYOS", "MOMO"], nullable: true }),
+    expiresAt: nullableDateTime,
+    refundAmount: num({ nullable: true, example: 250000 }),
+    refundedAt: nullableDateTime,
     failureCode: str({ nullable: true, example: "SOLD_OUT" }),
     createdAt: dateTime,
     tickets: arr(ref("OrderTicket")),
   }),
-  OrderResponse: obj({ order: ref("Order") }),
+  OrderResponse: obj(
+    { order: ref("Order"), payment: ref("PaymentSummary") },
+    ["order"]
+  ),
+  OrderDetailResponse: obj(
+    {
+      order: ref("Order"),
+      attendee: ref("Attendee"),
+      payment: ref("PaymentSummary"),
+      transactions: arr(ref("PaymentTransaction")),
+    },
+    ["order"]
+  ),
+  PaymentSummary: obj({
+    transactionId: str({ minLength: 1, example: "1700000000000123" }),
+    provider: en("PAYOS", "MOMO"),
+    amount: num({ example: 500000 }),
+    status: en(
+      "PENDING",
+      "PAID",
+      "FAILED",
+      "CANCELLED",
+      "REFUND_PENDING",
+      "REFUND_PROCESSING",
+      "REFUNDED",
+      "REFUND_FAILED"
+    ),
+    checkoutUrl: str({ nullable: true, example: "https://pay.payos.vn/web/link-1" }),
+    expiresAt: nullableDateTime,
+  }),
+  PaymentTransaction: obj({
+    id: str({ minLength: 1, example: "1700000000000123" }),
+    provider: en("PAYOS", "MOMO"),
+    gatewayTxnId: str({ nullable: true }),
+    providerRequestId: str({ nullable: true }),
+    amount: num({ example: 500000 }),
+    status: en(
+      "PENDING",
+      "PAID",
+      "FAILED",
+      "CANCELLED",
+      "REFUND_PENDING",
+      "REFUND_PROCESSING",
+      "REFUNDED",
+      "REFUND_FAILED"
+    ),
+    paidAt: nullableDateTime,
+    refundedAt: nullableDateTime,
+    refundAmount: num({ nullable: true, example: 250000 }),
+    providerRefundId: str({ nullable: true }),
+    failureReason: str({ nullable: true }),
+    createdAt: dateTime,
+  }),
+  RefundQuote: obj({
+    refundable: bool(),
+    percent: { type: "integer", enum: [100, 50, 0], example: 50 },
+    amount: num({ example: 250000 }),
+    eventStartTime: dateTime,
+    policy: arr(
+      obj({
+        minDays: int({ minimum: 0, example: 7 }),
+        percent: { type: "integer", enum: [100, 50, 0] },
+      })
+    ),
+  }),
+  RefundQuoteResponse: obj({ refund: ref("RefundQuote") }),
+  CancelOrderRequest: obj({ reason: str({ maxLength: 500 }) }, []),
+  CancelOrderResponse: obj({
+    order: ref("Order"),
+    refund: obj({
+      refundable: bool(),
+      percent: { type: "integer", enum: [100, 50, 0] },
+      amount: num(),
+      pending: bool(),
+    }),
+  }),
+  MyOrder: obj({
+    id: uuid,
+    eventId: uuid,
+    ticketTypeId: uuid,
+    status: str({ example: "PENDING_PAYMENT" }),
+    source: en("PURCHASE", "INVITE"),
+    quantity: int({ minimum: 1, maximum: 10 }),
+    totalAmount: num({ example: 500000 }),
+    paymentMethod: str({ nullable: true, enum: ["PAYOS", "MOMO"] }),
+    paymentStatus: str({ nullable: true, example: "PENDING" }),
+    checkoutUrl: str({ nullable: true }),
+    expiresAt: nullableDateTime,
+    refundAmount: num({ nullable: true }),
+    failureCode: str({ nullable: true }),
+    createdAt: dateTime,
+    updatedAt: dateTime,
+    ticketsCount: int({ minimum: 0 }),
+  }),
+  MyOrderListResponse: obj({
+    orders: arr(ref("MyOrder")),
+    nextCursor: str({ nullable: true }),
+  }),
+  PaymentProvidersResponse: obj({
+    providers: arr(en("PAYOS", "MOMO")),
+  }),
+  PayosWebhookResponse: obj({
+    success: bool(),
+  }),
+  PayosWebhookRequest: obj({
+    code: str({ example: "00" }),
+    desc: str({ example: "success" }),
+    success: bool(),
+    data: obj({
+      orderCode: num({ example: 1700000000000123 }),
+      amount: num({ example: 500000 }),
+      description: str({ example: "QE0000123" }),
+      accountNumber: str({ example: "12345678" }),
+      reference: str({ example: "TF230204212323" }),
+      transactionDateTime: str({ example: "2026-12-14 10:00:00" }),
+      currency: str({ example: "VND" }),
+      paymentLinkId: str({ example: "link-1" }),
+      code: str({ example: "00" }),
+      desc: str({ example: "Success" }),
+    }),
+    signature: str({ example: "9f8e7d6c5b4a" }),
+  }),
+  MomoIpnRequest: obj({
+    partnerCode: str({ example: "MOMOBKUN20180529" }),
+    orderId: str({ minLength: 1, example: "txn-1" }),
+    requestId: str({ example: "a1b2c3d4e5f6" }),
+    amount: num({ example: 500000 }),
+    orderInfo: str({ example: "Thanh toan don hang" }),
+    orderType: str({ example: "momo_wallet" }),
+    transId: num({ example: 2400000001 }),
+    resultCode: int({ example: 0 }),
+    message: str({ example: "Successful." }),
+    payType: str({ example: "qr" }),
+    responseTime: num({ example: 1710000000000 }),
+    extraData: str({ example: "" }),
+    signature: str({ example: "9f8e7d6c5b4a" }),
+  }),
+  PaymentTransactionResponse: obj({
+    order: ref("Order"),
+    payment: ref("PaymentSummary"),
+  }),
   TicketSummary: obj({
     id: uuid,
     eventId: uuid,
@@ -299,10 +452,23 @@ const schemas: Record<string, JsonSchema> = {
   StaffOrder: obj({
     id: uuid,
     attendee: ref("Attendee"),
-    status: en("PENDING", "PENDING_RECONCILIATION", "COMPENSATING", "CONFIRMED", "FAILED"),
+    status: en(
+      "PENDING",
+      "PENDING_PAYMENT",
+      "PENDING_RECONCILIATION",
+      "COMPENSATING",
+      "CONFIRMED",
+      "CANCELLED",
+      "REFUND_PENDING",
+      "REFUNDED",
+      "FAILED"
+    ),
+    source: en("PURCHASE", "INVITE"),
     quantity: int({ minimum: 1, maximum: 10 }),
     totalAmount: num({ example: 50 }),
     failureCode: str({ nullable: true, example: "SOLD_OUT" }),
+    paymentStatus: str({ nullable: true, example: "PAID" }),
+    paymentProvider: str({ nullable: true, example: "PAYOS" }),
     createdAt: dateTime,
     updatedAt: dateTime,
     ticketsCount: int({ minimum: 0, example: 2 }),
@@ -329,7 +495,17 @@ const schemas: Record<string, JsonSchema> = {
   }),
   StaffOrderDetail: obj({
     id: uuid,
-    status: en("PENDING", "PENDING_RECONCILIATION", "COMPENSATING", "CONFIRMED", "FAILED"),
+    status: en(
+      "PENDING",
+      "PENDING_PAYMENT",
+      "PENDING_RECONCILIATION",
+      "COMPENSATING",
+      "CONFIRMED",
+      "CANCELLED",
+      "REFUND_PENDING",
+      "REFUNDED",
+      "FAILED"
+    ),
     quantity: int({ minimum: 1 }),
     totalAmount: num({ example: 50 }),
     createdAt: dateTime,
@@ -960,8 +1136,24 @@ const paths = {
           required: false,
           schema: {
             type: "string",
-            enum: ["PENDING", "PENDING_RECONCILIATION", "COMPENSATING", "CONFIRMED", "FAILED"],
+            enum: [
+              "PENDING",
+              "PENDING_PAYMENT",
+              "PENDING_RECONCILIATION",
+              "COMPENSATING",
+              "CONFIRMED",
+              "CANCELLED",
+              "REFUND_PENDING",
+              "REFUNDED",
+              "FAILED",
+            ],
           },
+        },
+        {
+          name: "source",
+          in: "query",
+          required: false,
+          schema: { type: "string", enum: ["PURCHASE", "INVITE"] },
         },
         {
           name: "q",
@@ -1004,7 +1196,21 @@ const paths = {
       parameters: [idempotencyHeader],
       requestBody: body("PlaceOrderRequest"),
       responses: {
-        "201": ok("Reservation confirmed and tickets issued.", "OrderResponse"),
+        "201": ok(
+          "Priced orders return PENDING_PAYMENT with a signed checkout URL; free/invite orders return CONFIRMED with PAID tickets.",
+          "OrderResponse",
+          {
+            order: { status: "PENDING_PAYMENT", totalAmount: 500000, tickets: [] },
+            payment: {
+              transactionId: "1700000000000123",
+              provider: "PAYOS",
+              amount: 500000,
+              status: "PENDING",
+              checkoutUrl: "https://pay.payos.vn/web/link-1",
+              expiresAt: "2026-11-09T08:15:00.000Z",
+            },
+          }
+        ),
         "202": {
           ...ok(
             "Reservation outcome is unknown; the order is pending reconciliation.",
@@ -1066,12 +1272,206 @@ const paths = {
       security: bearer,
       parameters: [idParameter],
       responses: {
-        "200": ok("Order found.", "OrderResponse"),
+        "200": ok("Order found.", "OrderDetailResponse"),
         "401": unauthorized,
         "404": fail(
           "The order does not exist or is not visible to the caller.",
           "ORDER_NOT_FOUND",
           "Order was not found"
+        ),
+      },
+    },
+  },
+  "/api/orders/my": {
+    get: {
+      tags: ["orders"],
+      summary: "List the caller's orders",
+      description: "Cursor-paginated order history for the authenticated attendee.",
+      operationId: "listMyOrders",
+      security: bearer,
+      parameters: [
+        {
+          name: "cursor",
+          in: "query",
+          required: false,
+          schema: { type: "string" },
+        },
+        {
+          name: "limit",
+          in: "query",
+          required: false,
+          schema: { type: "integer", minimum: 1, maximum: 100, default: 20 },
+        },
+      ],
+      responses: {
+        "200": ok("Orders ordered by creation time, newest first.", "MyOrderListResponse"),
+        "401": unauthorized,
+      },
+    },
+  },
+  "/api/orders/{id}/refund-quote": {
+    get: {
+      tags: ["orders"],
+      summary: "Quote the refund for cancelling a confirmed order",
+      description:
+        "Applies the event-start policy (>=7 days: 100%, 3-7 days: 50%, <3 days: 0%) and rejects orders with a checked-in ticket.",
+      operationId: "getRefundQuote",
+      security: bearer,
+      parameters: [idParameter],
+      responses: {
+        "200": ok("Refund quote calculated.", "RefundQuoteResponse"),
+        "401": unauthorized,
+        "404": fail("Order was not found.", "ORDER_NOT_FOUND", "Order was not found"),
+        "409": examples("Order cannot be refunded.", ref("ErrorBody"), {
+          notRefundable: {
+            code: "ORDER_NOT_REFUNDABLE",
+            message: "Order is not confirmed",
+          },
+          alreadyUsed: {
+            code: "TICKET_ALREADY_USED",
+            message: "Order has a checked-in ticket and cannot be cancelled",
+          },
+        }),
+        "503": fail(
+          "Event start time is unavailable.",
+          "EVENT_UNAVAILABLE",
+          "Event start time is unavailable"
+        ),
+      },
+    },
+  },
+  "/api/orders/{id}/cancel": {
+    post: {
+      tags: ["orders"],
+      summary: "Cancel an unpaid order or refund a confirmed one",
+      description:
+        "PENDING/PENDING_PAYMENT orders cancel immediately and release the reservation. CONFIRMED orders apply the refund policy, call the payment gateway refund, cancel the tickets and release quota. A checked-in ticket returns 409.",
+      operationId: "cancelOrder",
+      security: bearer,
+      parameters: [idParameter],
+      requestBody: body("CancelOrderRequest"),
+      responses: {
+        "200": ok("Order cancelled or refunded.", "CancelOrderResponse"),
+        "401": unauthorized,
+        "404": fail("Order was not found.", "ORDER_NOT_FOUND", "Order was not found"),
+        "409": examples("Order cannot be cancelled.", ref("ErrorBody"), {
+          notCancellable: {
+            code: "ORDER_NOT_CANCELLABLE",
+            message: "Order is not cancellable",
+          },
+          alreadyUsed: {
+            code: "TICKET_ALREADY_USED",
+            message: "Order has a checked-in ticket and cannot be cancelled",
+          },
+        }),
+        "503": fail(
+          "The reservation could not be released.",
+          "RESERVATION_RELEASE_FAILED",
+          "Could not release the reservation; try again"
+        ),
+      },
+    },
+  },
+  "/api/orders/{id}/approve-refund": {
+    post: {
+      tags: ["orders"],
+      summary: "Approve a pending manual refund (organizer)",
+      operationId: "approveRefund",
+      security: bearer,
+      parameters: [idParameter],
+      responses: {
+        "200": ok("Refund approved and recorded.", "OrderResponse"),
+        "401": unauthorized,
+        "403": fail("Organizer role is required.", "FORBIDDEN", "Organizer role is required"),
+        "404": fail("Order was not found.", "ORDER_NOT_FOUND", "Order was not found"),
+        "409": fail(
+          "Order has no pending refund.",
+          "ORDER_NOT_REFUND_PENDING",
+          "Order has no pending refund"
+        ),
+        "502": fail(
+          "Provider refund failed again.",
+          "REFUND_FAILED",
+          "Provider refund failed again"
+        ),
+      },
+    },
+  },
+  "/api/payments/providers": {
+    get: {
+      tags: ["payments"],
+      summary: "List configured payment providers",
+      description:
+        "Only providers with complete credentials on this deployment are returned. There is no sandbox fallback.",
+      operationId: "getPaymentProviders",
+      responses: {
+        "200": ok("Payment providers enabled on this deployment.", "PaymentProvidersResponse"),
+        "503": fail(
+          "No payment provider is configured.",
+          "PAYMENT_PROVIDER_UNAVAILABLE",
+          "No payment provider is configured"
+        ),
+      },
+    },
+  },
+  "/api/payments/transactions/{transactionId}": {
+    get: {
+      tags: ["payments"],
+      summary: "Load a payment transaction for the order owner",
+      description: "Used by the provider return page; the return URL is never trusted for state.",
+      operationId: "getPaymentTransaction",
+      security: bearer,
+      parameters: [
+        {
+          name: "transactionId",
+          in: "path",
+          required: true,
+          schema: { type: "string", minLength: 1 },
+        },
+      ],
+      responses: {
+        "200": ok("Transaction and its order.", "PaymentTransactionResponse"),
+        "401": unauthorized,
+        "404": fail(
+          "Transaction not found or owned by another user.",
+          "PAYMENT_NOT_FOUND",
+          "Payment transaction was not found"
+        ),
+      },
+    },
+  },
+  "/api/payments/payos/webhook": {
+    post: {
+      tags: ["payments"],
+      summary: "PayOS payment webhook",
+      description:
+        "Public server-to-server webhook. The signature is HMAC-SHA256 over the sorted data fields; a 2xx stops retries.",
+      operationId: "payosWebhook",
+      requestBody: body("PayosWebhookRequest"),
+      responses: {
+        "200": ok("Webhook processed.", "PayosWebhookResponse"),
+        "400": fail(
+          "Invalid signature or malformed webhook.",
+          "INVALID_SIGNATURE",
+          "Payment signature is invalid"
+        ),
+      },
+    },
+  },
+  "/api/payments/momo/ipn": {
+    post: {
+      tags: ["payments"],
+      summary: "MoMo IPN callback",
+      description:
+        "Public server-to-server callback. MoMo does not depend on the response body; a 2xx stops retries.",
+      operationId: "momoIpn",
+      requestBody: body("MomoIpnRequest"),
+      responses: {
+        "204": { description: "Callback accepted." },
+        "400": fail(
+          "Invalid signature or malformed callback.",
+          "INVALID_SIGNATURE",
+          "Payment signature is invalid"
         ),
       },
     },

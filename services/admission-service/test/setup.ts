@@ -17,7 +17,7 @@ const isPushedRecently =
 
 if (!isPushedRecently) {
   const push = Bun.spawnSync({
-    cmd: ["bun", "run", "db:push", "--", "--skip-generate"],
+    cmd: ["bun", "run", "db:push", "--", "--skip-generate", "--accept-data-loss"],
     cwd: serviceRoot,
     env: { ...process.env, DATABASE_URL: testUrl },
     stdout: "pipe",

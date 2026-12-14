@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useAuth } from "@/features/auth/auth-context";
 import { useEvent } from "@/features/events/api";
 import { toApiError } from "@/lib/api/errors";
 import { copyText } from "@/lib/clipboard";
@@ -31,7 +32,7 @@ import { AlertTriangle, ArrowLeft } from "lucide-react";
 import { useEffect } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { useOrder } from "../api";
+import { useApproveRefund, useOrder } from "../api";
 
 async function copyId(id: string) {
   try {
@@ -46,6 +47,9 @@ export function OrderDetailPage() {
   const { orderId } = useParams<{ orderId: string }>();
   const orderQuery = useOrder(orderId);
   const order = orderQuery.data?.order;
+  const transactions = orderQuery.data?.transactions ?? [];
+  const approveRefund = useApproveRefund(orderId);
+  const { user } = useAuth();
   const error = orderQuery.isError ? toApiError(orderQuery.error) : null;
   const eventQuery = useEvent(order?.eventId);
   const ticketTypeName = eventQuery.data?.event.ticketTypes.find(
@@ -177,6 +181,33 @@ export function OrderDetailPage() {
         </Alert>
       ) : null}
 
+      {order.status === "REFUND_PENDING" ? (
+        <Alert>
+          <AlertTitle>Đang chờ hoàn tiền thủ công</AlertTitle>
+          <AlertDescription className="flex flex-col gap-3">
+            <span>
+              Hoàn tiền chưa hoàn tất. Với PayOS, ban tổ chức chuyển khoản cho khách, sau đó bấm
+              duyệt để xác nhận.
+            </span>
+            {user?.role === "ORGANIZER" ? (
+              <Button
+                size="sm"
+                className="w-fit"
+                disabled={approveRefund.isPending}
+                onClick={() =>
+                  approveRefund.mutate(undefined, {
+                    onSuccess: () => toast.success("Đã duyệt hoàn tiền"),
+                    onError: (cause) => toast.error(toApiError(cause).message),
+                  })
+                }
+              >
+                {approveRefund.isPending ? "Đang duyệt…" : "Duyệt hoàn tiền"}
+              </Button>
+            ) : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       <section aria-label="Thông tin đơn" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardContent className="flex flex-col gap-1">
@@ -212,6 +243,73 @@ export function OrderDetailPage() {
           </CardContent>
         </Card>
       </section>
+
+      <Card className="py-0">
+        <CardHeader className="pb-4 pt-4">
+          <CardTitle className="text-title">Giao dịch thanh toán</CardTitle>
+          <CardDescription>Log đối soát IPN và hoàn tiền của đơn.</CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          {transactions.length === 0 ? (
+            <Empty className="p-8">
+              <EmptyHeader>
+                <EmptyTitle>Chưa có giao dịch</EmptyTitle>
+                <EmptyDescription>
+                  Giao dịch xuất hiện khi đơn bước vào bước thanh toán.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            <Table aria-label="Giao dịch thanh toán">
+              <TableHeader>
+                <TableRow>
+                  {["Cổng", "Mã giao dịch", "Số tiền", "Trạng thái", "Đã trả", "Hoàn tiền"].map(
+                    (column) => (
+                      <TableHead
+                        key={column}
+                        className="text-label uppercase text-muted-foreground"
+                      >
+                        {column}
+                      </TableHead>
+                    ),
+                  )}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {transactions.map((transaction) => (
+                  <TableRow key={transaction.id}>
+                    <TableCell className="text-sm text-foreground">
+                      {transaction.provider}
+                    </TableCell>
+                    <TableCell className="max-w-[180px] truncate font-mono text-xs text-muted-foreground">
+                      {transaction.gatewayTxnId ?? "—"}
+                    </TableCell>
+                    <TableCell className="tabular-nums text-foreground">
+                      {formatMoney(transaction.amount)}
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="secondary"
+                        className={statusToneClass(statusTone(transaction.status))}
+                      >
+                        {statusLabel(transaction.status)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {transaction.paidAt ? formatDateShort(transaction.paidAt) : "—"}
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {transaction.refundedAt
+                        ? `${formatMoney(transaction.refundAmount ?? 0)} · ${formatDateShort(transaction.refundedAt)}`
+                        : "—"}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 xl:grid-cols-[1fr_1.6fr]">
         <Card>

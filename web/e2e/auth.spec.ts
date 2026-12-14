@@ -49,7 +49,14 @@ test.describe("đăng nhập", () => {
     await expect(nav).toBeVisible();
     await expect(nav.getByRole("link", { name: "Vé" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Live" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Tài khoản" })).toBeVisible();
+    // The attendee bar shows four tabs; the fifth lives under "Thêm".
+    const account = nav.getByRole("link", { name: "Tài khoản" });
+    if ((await account.count()) > 0) {
+      await expect(account).toBeVisible();
+    } else {
+      await nav.getByRole("button", { name: "Thêm màn hình" }).click();
+      await expect(page.getByRole("menuitem", { name: "Tài khoản" })).toBeVisible();
+    }
   });
 
   test("phiên hết hạn đưa về /login kèm thông báo", async ({ page }) => {

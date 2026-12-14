@@ -423,6 +423,7 @@ components:
       required:
         - eventId
         - ticketTypeId
+        - paymentMethod
       properties:
         eventId:
           type: string
@@ -435,6 +436,12 @@ components:
           minimum: 1
           maximum: 10
           default: 1
+        paymentMethod:
+          type: string
+          enum:
+            - PAYOS
+            - MOMO
+          description: Payment provider used for this purchase.
     OrderTicket:
       type: object
       required:
@@ -476,8 +483,13 @@ components:
         - eventId
         - ticketTypeId
         - status
+        - source
         - quantity
         - totalAmount
+        - paymentMethod
+        - expiresAt
+        - refundAmount
+        - refundedAt
         - failureCode
         - createdAt
         - tickets
@@ -498,10 +510,19 @@ components:
           type: string
           enum:
             - PENDING
+            - PENDING_PAYMENT
             - PENDING_RECONCILIATION
             - COMPENSATING
             - CONFIRMED
+            - CANCELLED
+            - REFUND_PENDING
+            - REFUNDED
             - FAILED
+        source:
+          type: string
+          enum:
+            - PURCHASE
+            - INVITE
         quantity:
           type: integer
           minimum: 1
@@ -509,6 +530,24 @@ components:
         totalAmount:
           type: number
           example: 50
+        paymentMethod:
+          type: string
+          enum:
+            - PAYOS
+            - MOMO
+          nullable: true
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        refundAmount:
+          type: number
+          nullable: true
+          example: 250000
+        refundedAt:
+          type: string
+          format: date-time
+          nullable: true
         failureCode:
           type: string
           nullable: true
@@ -527,6 +566,453 @@ components:
       properties:
         order:
           $ref: "#/components/schemas/Order"
+        payment:
+          $ref: "#/components/schemas/PaymentSummary"
+    OrderDetailResponse:
+      type: object
+      required:
+        - order
+      properties:
+        order:
+          $ref: "#/components/schemas/Order"
+        attendee:
+          $ref: "#/components/schemas/Attendee"
+        payment:
+          $ref: "#/components/schemas/PaymentSummary"
+        transactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentTransaction"
+    PaymentSummary:
+      type: object
+      required:
+        - transactionId
+        - provider
+        - amount
+        - status
+        - checkoutUrl
+        - expiresAt
+      properties:
+        transactionId:
+          type: string
+          minLength: 1
+          example: "1700000000000123"
+        provider:
+          type: string
+          enum:
+            - PAYOS
+            - MOMO
+        amount:
+          type: number
+          example: 500000
+        status:
+          type: string
+          enum:
+            - PENDING
+            - PAID
+            - FAILED
+            - CANCELLED
+            - REFUND_PENDING
+            - REFUND_PROCESSING
+            - REFUNDED
+            - REFUND_FAILED
+        checkoutUrl:
+          type: string
+          nullable: true
+          example: https://pay.payos.vn/web/link-1
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+    PaymentTransaction:
+      type: object
+      required:
+        - id
+        - provider
+        - gatewayTxnId
+        - providerRequestId
+        - amount
+        - status
+        - paidAt
+        - refundedAt
+        - refundAmount
+        - providerRefundId
+        - failureReason
+        - createdAt
+      properties:
+        id:
+          type: string
+          minLength: 1
+          example: "1700000000000123"
+        provider:
+          type: string
+          enum:
+            - PAYOS
+            - MOMO
+        gatewayTxnId:
+          type: string
+          nullable: true
+        providerRequestId:
+          type: string
+          nullable: true
+        amount:
+          type: number
+          example: 500000
+        status:
+          type: string
+          enum:
+            - PENDING
+            - PAID
+            - FAILED
+            - CANCELLED
+            - REFUND_PENDING
+            - REFUND_PROCESSING
+            - REFUNDED
+            - REFUND_FAILED
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+        refundedAt:
+          type: string
+          format: date-time
+          nullable: true
+        refundAmount:
+          type: number
+          nullable: true
+          example: 250000
+        providerRefundId:
+          type: string
+          nullable: true
+        failureReason:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    RefundQuote:
+      type: object
+      required:
+        - refundable
+        - percent
+        - amount
+        - eventStartTime
+        - policy
+      properties:
+        refundable:
+          type: boolean
+        percent:
+          type: integer
+          enum:
+            - 100
+            - 50
+            - 0
+          example: 50
+        amount:
+          type: number
+          example: 250000
+        eventStartTime:
+          type: string
+          format: date-time
+        policy:
+          type: array
+          items:
+            type: object
+            required:
+              - minDays
+              - percent
+            properties:
+              minDays:
+                type: integer
+                minimum: 0
+                example: 7
+              percent:
+                type: integer
+                enum:
+                  - 100
+                  - 50
+                  - 0
+    RefundQuoteResponse:
+      type: object
+      required:
+        - refund
+      properties:
+        refund:
+          $ref: "#/components/schemas/RefundQuote"
+    CancelOrderRequest:
+      type: object
+      required: []
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+    CancelOrderResponse:
+      type: object
+      required:
+        - order
+        - refund
+      properties:
+        order:
+          $ref: "#/components/schemas/Order"
+        refund:
+          type: object
+          required:
+            - refundable
+            - percent
+            - amount
+            - pending
+          properties:
+            refundable:
+              type: boolean
+            percent:
+              type: integer
+              enum:
+                - 100
+                - 50
+                - 0
+            amount:
+              type: number
+            pending:
+              type: boolean
+    MyOrder:
+      type: object
+      required:
+        - id
+        - eventId
+        - ticketTypeId
+        - status
+        - source
+        - quantity
+        - totalAmount
+        - paymentMethod
+        - paymentStatus
+        - checkoutUrl
+        - expiresAt
+        - refundAmount
+        - failureCode
+        - createdAt
+        - updatedAt
+        - ticketsCount
+      properties:
+        id:
+          type: string
+          format: uuid
+        eventId:
+          type: string
+          format: uuid
+        ticketTypeId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          example: PENDING_PAYMENT
+        source:
+          type: string
+          enum:
+            - PURCHASE
+            - INVITE
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 10
+        totalAmount:
+          type: number
+          example: 500000
+        paymentMethod:
+          type: string
+          nullable: true
+          enum:
+            - PAYOS
+            - MOMO
+        paymentStatus:
+          type: string
+          nullable: true
+          example: PENDING
+        checkoutUrl:
+          type: string
+          nullable: true
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        refundAmount:
+          type: number
+          nullable: true
+        failureCode:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        ticketsCount:
+          type: integer
+          minimum: 0
+    MyOrderListResponse:
+      type: object
+      required:
+        - orders
+        - nextCursor
+      properties:
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyOrder"
+        nextCursor:
+          type: string
+          nullable: true
+    PaymentProvidersResponse:
+      type: object
+      required:
+        - providers
+      properties:
+        providers:
+          type: array
+          items:
+            type: string
+            enum:
+              - PAYOS
+              - MOMO
+    PayosWebhookResponse:
+      type: object
+      required:
+        - success
+      properties:
+        success:
+          type: boolean
+    PayosWebhookRequest:
+      type: object
+      required:
+        - code
+        - desc
+        - success
+        - data
+        - signature
+      properties:
+        code:
+          type: string
+          example: "00"
+        desc:
+          type: string
+          example: success
+        success:
+          type: boolean
+        data:
+          type: object
+          required:
+            - orderCode
+            - amount
+            - description
+            - accountNumber
+            - reference
+            - transactionDateTime
+            - currency
+            - paymentLinkId
+            - code
+            - desc
+          properties:
+            orderCode:
+              type: number
+              example: 1700000000000123
+            amount:
+              type: number
+              example: 500000
+            description:
+              type: string
+              example: QE0000123
+            accountNumber:
+              type: string
+              example: "12345678"
+            reference:
+              type: string
+              example: TF230204212323
+            transactionDateTime:
+              type: string
+              example: 2026-12-14 10:00:00
+            currency:
+              type: string
+              example: VND
+            paymentLinkId:
+              type: string
+              example: link-1
+            code:
+              type: string
+              example: "00"
+            desc:
+              type: string
+              example: Success
+        signature:
+          type: string
+          example: 9f8e7d6c5b4a
+    MomoIpnRequest:
+      type: object
+      required:
+        - partnerCode
+        - orderId
+        - requestId
+        - amount
+        - orderInfo
+        - orderType
+        - transId
+        - resultCode
+        - message
+        - payType
+        - responseTime
+        - extraData
+        - signature
+      properties:
+        partnerCode:
+          type: string
+          example: MOMOBKUN20180529
+        orderId:
+          type: string
+          minLength: 1
+          example: txn-1
+        requestId:
+          type: string
+          example: a1b2c3d4e5f6
+        amount:
+          type: number
+          example: 500000
+        orderInfo:
+          type: string
+          example: Thanh toan don hang
+        orderType:
+          type: string
+          example: momo_wallet
+        transId:
+          type: number
+          example: 2400000001
+        resultCode:
+          type: integer
+          example: 0
+        message:
+          type: string
+          example: Successful.
+        payType:
+          type: string
+          example: qr
+        responseTime:
+          type: number
+          example: 1710000000000
+        extraData:
+          type: string
+          example: ""
+        signature:
+          type: string
+          example: 9f8e7d6c5b4a
+    PaymentTransactionResponse:
+      type: object
+      required:
+        - order
+        - payment
+      properties:
+        order:
+          $ref: "#/components/schemas/Order"
+        payment:
+          $ref: "#/components/schemas/PaymentSummary"
     TicketSummary:
       type: object
       required:
@@ -837,9 +1323,12 @@ components:
         - id
         - attendee
         - status
+        - source
         - quantity
         - totalAmount
         - failureCode
+        - paymentStatus
+        - paymentProvider
         - createdAt
         - updatedAt
         - ticketsCount
@@ -853,10 +1342,19 @@ components:
           type: string
           enum:
             - PENDING
+            - PENDING_PAYMENT
             - PENDING_RECONCILIATION
             - COMPENSATING
             - CONFIRMED
+            - CANCELLED
+            - REFUND_PENDING
+            - REFUNDED
             - FAILED
+        source:
+          type: string
+          enum:
+            - PURCHASE
+            - INVITE
         quantity:
           type: integer
           minimum: 1
@@ -868,6 +1366,14 @@ components:
           type: string
           nullable: true
           example: SOLD_OUT
+        paymentStatus:
+          type: string
+          nullable: true
+          example: PAID
+        paymentProvider:
+          type: string
+          nullable: true
+          example: PAYOS
         createdAt:
           type: string
           format: date-time
@@ -968,9 +1474,13 @@ components:
           type: string
           enum:
             - PENDING
+            - PENDING_PAYMENT
             - PENDING_RECONCILIATION
             - COMPENSATING
             - CONFIRMED
+            - CANCELLED
+            - REFUND_PENDING
+            - REFUNDED
             - FAILED
         quantity:
           type: integer
@@ -1564,10 +2074,22 @@ paths:
             type: string
             enum:
               - PENDING
+              - PENDING_PAYMENT
               - PENDING_RECONCILIATION
               - COMPENSATING
               - CONFIRMED
+              - CANCELLED
+              - REFUND_PENDING
+              - REFUNDED
               - FAILED
+        - name: source
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - PURCHASE
+              - INVITE
         - name: q
           in: query
           required: false
@@ -1602,9 +2124,12 @@ paths:
                       email: attendee@qevent.dev
                       fullName: Nguyen Van A
                     status: PENDING
+                    source: PURCHASE
                     quantity: 1
                     totalAmount: 50
                     failureCode: SOLD_OUT
+                    paymentStatus: PAID
+                    paymentProvider: PAYOS
                     createdAt: 2026-11-09T08:00:00.000Z
                     updatedAt: 2026-11-09T08:00:00.000Z
                     ticketsCount: 2
@@ -1647,9 +2172,10 @@ paths:
               eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
               ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
               quantity: 1
+              paymentMethod: PAYOS
       responses:
         "201":
-          description: Reservation confirmed and tickets issued.
+          description: Priced orders return PENDING_PAYMENT with a signed checkout URL; free/invite orders return CONFIRMED with PAID tickets.
           content:
             application/json:
               schema:
@@ -1660,18 +2186,24 @@ paths:
                   userId: 5f3b6e2a-1c4d-4a8e-9b7f-2d6c8a1e4b90
                   eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
                   ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
-                  status: CONFIRMED
+                  status: PENDING_PAYMENT
+                  source: PURCHASE
                   quantity: 1
-                  totalAmount: 50
+                  totalAmount: 500000
+                  paymentMethod: PAYOS
+                  expiresAt: 2026-11-09T08:00:00.000Z
+                  refundAmount: 250000
+                  refundedAt: 2026-11-09T08:00:00.000Z
                   failureCode: null
                   createdAt: 2026-11-09T08:00:00.000Z
-                  tickets:
-                    - id: 00000000-0000-4000-8000-000000000016
-                      status: PAID
-                      eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
-                      ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
-                      checkedInAt: null
-                      createdAt: 2026-11-09T08:00:00.000Z
+                  tickets: []
+                payment:
+                  transactionId: "1700000000000123"
+                  provider: PAYOS
+                  amount: 500000
+                  status: PENDING
+                  checkoutUrl: https://pay.payos.vn/web/link-1
+                  expiresAt: 2026-11-09T08:15:00.000Z
         "202":
           description: Reservation outcome is unknown; the order is pending reconciliation.
           content:
@@ -1685,11 +2217,23 @@ paths:
                   eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
                   ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
                   status: PENDING_RECONCILIATION
+                  source: PURCHASE
                   quantity: 1
                   totalAmount: 0
+                  paymentMethod: PAYOS
+                  expiresAt: 2026-11-09T08:00:00.000Z
+                  refundAmount: 250000
+                  refundedAt: 2026-11-09T08:00:00.000Z
                   failureCode: null
                   createdAt: 2026-11-09T08:00:00.000Z
                   tickets: []
+                payment:
+                  transactionId: "1700000000000123"
+                  provider: PAYOS
+                  amount: 500000
+                  status: PENDING
+                  checkoutUrl: https://pay.payos.vn/web/link-1
+                  expiresAt: 2026-11-09T08:00:00.000Z
           headers:
             Location:
               description: Order status URL for polling.
@@ -1733,6 +2277,57 @@ paths:
               example:
                 code: TICKET_ISSUE_FAILED
                 message: Ticket issuance failed; reservation was released
+  /api/orders/my:
+    get:
+      tags:
+        - orders
+      summary: "List the caller's orders"
+      description: Cursor-paginated order history for the authenticated attendee.
+      operationId: listMyOrders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: "Orders ordered by creation time, newest first."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyOrderListResponse"
+              example:
+                orders:
+                  - id: 00000000-0000-4000-8000-000000000022
+                    eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
+                    ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
+                    status: PENDING_PAYMENT
+                    source: PURCHASE
+                    quantity: 1
+                    totalAmount: 500000
+                    paymentMethod: PAYOS
+                    paymentStatus: PENDING
+                    checkoutUrl: string
+                    expiresAt: 2026-11-09T08:00:00.000Z
+                    refundAmount: 1
+                    failureCode: string
+                    createdAt: 2026-11-09T08:00:00.000Z
+                    updatedAt: 2026-11-09T08:00:00.000Z
+                    ticketsCount: 0
+                nextCursor: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   "/api/orders/{id}":
     get:
       tags:
@@ -1755,7 +2350,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/OrderResponse"
+                $ref: "#/components/schemas/OrderDetailResponse"
               example:
                 order:
                   id: 00000000-0000-4000-8000-000000000019
@@ -1763,8 +2358,13 @@ paths:
                   eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
                   ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
                   status: CONFIRMED
+                  source: PURCHASE
                   quantity: 1
                   totalAmount: 50
+                  paymentMethod: PAYOS
+                  expiresAt: 2026-11-09T08:00:00.000Z
+                  refundAmount: 250000
+                  refundedAt: 2026-11-09T08:00:00.000Z
                   failureCode: null
                   createdAt: 2026-11-09T08:00:00.000Z
                   tickets:
@@ -1774,6 +2374,30 @@ paths:
                       ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
                       checkedInAt: null
                       createdAt: 2026-11-09T08:00:00.000Z
+                attendee:
+                  id: 00000000-0000-4000-8000-000000000021
+                  email: attendee@qevent.dev
+                  fullName: Nguyen Van A
+                payment:
+                  transactionId: "1700000000000123"
+                  provider: PAYOS
+                  amount: 500000
+                  status: PENDING
+                  checkoutUrl: https://pay.payos.vn/web/link-1
+                  expiresAt: 2026-11-09T08:00:00.000Z
+                transactions:
+                  - id: "1700000000000123"
+                    provider: PAYOS
+                    gatewayTxnId: string
+                    providerRequestId: string
+                    amount: 500000
+                    status: PENDING
+                    paidAt: 2026-11-09T08:00:00.000Z
+                    refundedAt: 2026-11-09T08:00:00.000Z
+                    refundAmount: 250000
+                    providerRefundId: string
+                    failureReason: string
+                    createdAt: 2026-11-09T08:00:00.000Z
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1785,6 +2409,433 @@ paths:
               example:
                 code: ORDER_NOT_FOUND
                 message: Order was not found
+  "/api/orders/{id}/refund-quote":
+    get:
+      tags:
+        - orders
+      summary: Quote the refund for cancelling a confirmed order
+      description: "Applies the event-start policy (>=7 days: 100%, 3-7 days: 50%, <3 days: 0%) and rejects orders with a checked-in ticket."
+      operationId: getRefundQuote
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Refund quote calculated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundQuoteResponse"
+              example:
+                refund:
+                  refundable: true
+                  percent: 50
+                  amount: 250000
+                  eventStartTime: 2026-11-09T08:00:00.000Z
+                  policy:
+                    - minDays: 7
+                      percent: 100
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Order was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: ORDER_NOT_FOUND
+                message: Order was not found
+        "409":
+          description: Order cannot be refunded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              examples:
+                notRefundable:
+                  value:
+                    code: ORDER_NOT_REFUNDABLE
+                    message: Order is not confirmed
+                alreadyUsed:
+                  value:
+                    code: TICKET_ALREADY_USED
+                    message: Order has a checked-in ticket and cannot be cancelled
+        "503":
+          description: Event start time is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: EVENT_UNAVAILABLE
+                message: Event start time is unavailable
+  "/api/orders/{id}/cancel":
+    post:
+      tags:
+        - orders
+      summary: Cancel an unpaid order or refund a confirmed one
+      description: "PENDING/PENDING_PAYMENT orders cancel immediately and release the reservation. CONFIRMED orders apply the refund policy, call the payment gateway refund, cancel the tickets and release quota. A checked-in ticket returns 409."
+      operationId: cancelOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelOrderRequest"
+            example:
+              reason: TICKET_NOT_FOUND
+      responses:
+        "200":
+          description: Order cancelled or refunded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancelOrderResponse"
+              example:
+                order:
+                  id: 00000000-0000-4000-8000-000000000023
+                  userId: 5f3b6e2a-1c4d-4a8e-9b7f-2d6c8a1e4b90
+                  eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
+                  ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
+                  status: CONFIRMED
+                  source: PURCHASE
+                  quantity: 1
+                  totalAmount: 50
+                  paymentMethod: PAYOS
+                  expiresAt: 2026-11-09T08:00:00.000Z
+                  refundAmount: 250000
+                  refundedAt: 2026-11-09T08:00:00.000Z
+                  failureCode: null
+                  createdAt: 2026-11-09T08:00:00.000Z
+                  tickets:
+                    - id: 00000000-0000-4000-8000-000000000024
+                      status: PAID
+                      eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
+                      ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
+                      checkedInAt: null
+                      createdAt: 2026-11-09T08:00:00.000Z
+                refund:
+                  refundable: true
+                  percent: 100
+                  amount: 1
+                  pending: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Order was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: ORDER_NOT_FOUND
+                message: Order was not found
+        "409":
+          description: Order cannot be cancelled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              examples:
+                notCancellable:
+                  value:
+                    code: ORDER_NOT_CANCELLABLE
+                    message: Order is not cancellable
+                alreadyUsed:
+                  value:
+                    code: TICKET_ALREADY_USED
+                    message: Order has a checked-in ticket and cannot be cancelled
+        "503":
+          description: The reservation could not be released.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: RESERVATION_RELEASE_FAILED
+                message: Could not release the reservation; try again
+  "/api/orders/{id}/approve-refund":
+    post:
+      tags:
+        - orders
+      summary: Approve a pending manual refund (organizer)
+      operationId: approveRefund
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Refund approved and recorded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+              example:
+                order:
+                  id: 00000000-0000-4000-8000-000000000025
+                  userId: 5f3b6e2a-1c4d-4a8e-9b7f-2d6c8a1e4b90
+                  eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
+                  ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
+                  status: CONFIRMED
+                  source: PURCHASE
+                  quantity: 1
+                  totalAmount: 50
+                  paymentMethod: PAYOS
+                  expiresAt: 2026-11-09T08:00:00.000Z
+                  refundAmount: 250000
+                  refundedAt: 2026-11-09T08:00:00.000Z
+                  failureCode: null
+                  createdAt: 2026-11-09T08:00:00.000Z
+                  tickets:
+                    - id: 00000000-0000-4000-8000-000000000026
+                      status: PAID
+                      eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
+                      ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
+                      checkedInAt: null
+                      createdAt: 2026-11-09T08:00:00.000Z
+                payment:
+                  transactionId: "1700000000000123"
+                  provider: PAYOS
+                  amount: 500000
+                  status: PENDING
+                  checkoutUrl: https://pay.payos.vn/web/link-1
+                  expiresAt: 2026-11-09T08:00:00.000Z
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Organizer role is required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: FORBIDDEN
+                message: Organizer role is required
+        "404":
+          description: Order was not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: ORDER_NOT_FOUND
+                message: Order was not found
+        "409":
+          description: Order has no pending refund.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: ORDER_NOT_REFUND_PENDING
+                message: Order has no pending refund
+        "502":
+          description: Provider refund failed again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: REFUND_FAILED
+                message: Provider refund failed again
+  /api/payments/providers:
+    get:
+      tags:
+        - payments
+      summary: List configured payment providers
+      description: Only providers with complete credentials on this deployment are returned. There is no sandbox fallback.
+      operationId: getPaymentProviders
+      responses:
+        "200":
+          description: Payment providers enabled on this deployment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentProvidersResponse"
+              example:
+                providers:
+                  - PAYOS
+        "503":
+          description: No payment provider is configured.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: PAYMENT_PROVIDER_UNAVAILABLE
+                message: No payment provider is configured
+  "/api/payments/transactions/{transactionId}":
+    get:
+      tags:
+        - payments
+      summary: Load a payment transaction for the order owner
+      description: Used by the provider return page; the return URL is never trusted for state.
+      operationId: getPaymentTransaction
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: transactionId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Transaction and its order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentTransactionResponse"
+              example:
+                order:
+                  id: 00000000-0000-4000-8000-000000000027
+                  userId: 5f3b6e2a-1c4d-4a8e-9b7f-2d6c8a1e4b90
+                  eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
+                  ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
+                  status: CONFIRMED
+                  source: PURCHASE
+                  quantity: 1
+                  totalAmount: 50
+                  paymentMethod: PAYOS
+                  expiresAt: 2026-11-09T08:00:00.000Z
+                  refundAmount: 250000
+                  refundedAt: 2026-11-09T08:00:00.000Z
+                  failureCode: null
+                  createdAt: 2026-11-09T08:00:00.000Z
+                  tickets:
+                    - id: 00000000-0000-4000-8000-000000000028
+                      status: PAID
+                      eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
+                      ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
+                      checkedInAt: null
+                      createdAt: 2026-11-09T08:00:00.000Z
+                payment:
+                  transactionId: "1700000000000123"
+                  provider: PAYOS
+                  amount: 500000
+                  status: PENDING
+                  checkoutUrl: https://pay.payos.vn/web/link-1
+                  expiresAt: 2026-11-09T08:00:00.000Z
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Transaction not found or owned by another user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: PAYMENT_NOT_FOUND
+                message: Payment transaction was not found
+  /api/payments/payos/webhook:
+    post:
+      tags:
+        - payments
+      summary: PayOS payment webhook
+      description: Public server-to-server webhook. The signature is HMAC-SHA256 over the sorted data fields; a 2xx stops retries.
+      operationId: payosWebhook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayosWebhookRequest"
+            example:
+              code: "00"
+              desc: success
+              success: true
+              data:
+                orderCode: 1700000000000123
+                amount: 500000
+                description: QE0000123
+                accountNumber: "12345678"
+                reference: TF230204212323
+                transactionDateTime: 2026-12-14 10:00:00
+                currency: VND
+                paymentLinkId: link-1
+                code: "00"
+                desc: Success
+              signature: 9f8e7d6c5b4a
+      responses:
+        "200":
+          description: Webhook processed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayosWebhookResponse"
+              example:
+                success: true
+        "400":
+          description: Invalid signature or malformed webhook.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: INVALID_SIGNATURE
+                message: Payment signature is invalid
+  /api/payments/momo/ipn:
+    post:
+      tags:
+        - payments
+      summary: MoMo IPN callback
+      description: Public server-to-server callback. MoMo does not depend on the response body; a 2xx stops retries.
+      operationId: momoIpn
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MomoIpnRequest"
+            example:
+              partnerCode: MOMOBKUN20180529
+              orderId: txn-1
+              requestId: a1b2c3d4e5f6
+              amount: 500000
+              orderInfo: Thanh toan don hang
+              orderType: momo_wallet
+              transId: 2400000001
+              resultCode: 0
+              message: Successful.
+              payType: qr
+              responseTime: 1710000000000
+              extraData: ""
+              signature: 9f8e7d6c5b4a
+      responses:
+        "204":
+          description: Callback accepted.
+        "400":
+          description: Invalid signature or malformed callback.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                code: INVALID_SIGNATURE
+                message: Payment signature is invalid
   /api/tickets:
     get:
       tags:
@@ -1846,17 +2897,17 @@ paths:
                 $ref: "#/components/schemas/StaffTicketListResponse"
               example:
                 tickets:
-                  - id: 00000000-0000-4000-8000-000000000021
+                  - id: 00000000-0000-4000-8000-000000000029
                     eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
                     ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
-                    orderId: 00000000-0000-4000-8000-000000000022
+                    orderId: 00000000-0000-4000-8000-000000000030
                     status: PENDING_PAYMENT
                     orderStatus: CONFIRMED
                     checkedInAt: 2026-11-09T08:00:00.000Z
                     createdAt: 2026-11-09T08:00:00.000Z
                     updatedAt: 2026-11-09T08:00:00.000Z
                     attendee:
-                      id: 00000000-0000-4000-8000-000000000023
+                      id: 00000000-0000-4000-8000-000000000031
                       email: attendee@qevent.dev
                       fullName: Nguyen Van A
                 nextCursor: string
@@ -1924,28 +2975,28 @@ paths:
                 $ref: "#/components/schemas/TicketDetailResponse"
               example:
                 ticket:
-                  id: 00000000-0000-4000-8000-000000000025
+                  id: 00000000-0000-4000-8000-000000000033
                   eventId: 7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60
                   ticketTypeId: 9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70
-                  orderId: 00000000-0000-4000-8000-000000000026
+                  orderId: 00000000-0000-4000-8000-000000000034
                   status: PENDING_PAYMENT
                   orderStatus: CONFIRMED
                   checkedInAt: 2026-11-09T08:00:00.000Z
                   createdAt: 2026-11-09T08:00:00.000Z
                   updatedAt: 2026-11-09T08:00:00.000Z
                   attendee:
-                    id: 00000000-0000-4000-8000-000000000027
+                    id: 00000000-0000-4000-8000-000000000035
                     email: attendee@qevent.dev
                     fullName: Nguyen Van A
                 order:
-                  id: 00000000-0000-4000-8000-000000000028
+                  id: 00000000-0000-4000-8000-000000000036
                   status: PENDING
                   quantity: 1
                   totalAmount: 50
                   createdAt: 2026-11-09T08:00:00.000Z
                 checkinLogs:
-                  - id: 00000000-0000-4000-8000-000000000029
-                    scannedBy: 00000000-0000-4000-8000-000000000030
+                  - id: 00000000-0000-4000-8000-000000000037
+                    scannedBy: 00000000-0000-4000-8000-000000000038
                     scannedAt: 2026-11-09T08:00:00.000Z
                     isOffline: true
                     deviceId: gate-1
@@ -2109,14 +3160,14 @@ paths:
                 $ref: "#/components/schemas/CheckinFeedResponse"
               example:
                 checkins:
-                  - id: 00000000-0000-4000-8000-000000000031
+                  - id: 00000000-0000-4000-8000-000000000039
                     ticketId: 1b4d7f9a-3c6e-4a2b-8d5f-7e9c1a3b5d20
                     scannedAt: 2026-11-09T08:00:00.000Z
                     isOffline: true
                     syncStatus: SYNCED
                     deviceId: gate-1
                     attendee:
-                      id: 00000000-0000-4000-8000-000000000032
+                      id: 00000000-0000-4000-8000-000000000040
                       email: attendee@qevent.dev
                       fullName: Nguyen Van A
                     ticketStatus: PENDING_PAYMENT
@@ -2171,7 +3222,7 @@ paths:
                 status: CHECKIN_SUCCESS
                 code: CHECKIN_SUCCESS
                 ticket:
-                  id: 00000000-0000-4000-8000-000000000033
+                  id: 00000000-0000-4000-8000-000000000041
                   status: CHECKED_IN
                   checkedInAt: 2026-11-09T08:00:00.000Z
                   attendeeName: Nguyen Van A
@@ -2220,7 +3271,7 @@ paths:
                     code: ALREADY_CHECKED_IN
                     message: Ticket has already been checked in
                     ticket:
-                      id: 00000000-0000-4000-8000-000000000034
+                      id: 00000000-0000-4000-8000-000000000042
                       status: CHECKED_IN
                       checkedInAt: 2026-11-09T08:00:00.000Z
                       attendeeName: Nguyen Van A

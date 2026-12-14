@@ -510,6 +510,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/my": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's orders
+         * @description Cursor-paginated order history for the authenticated attendee.
+         */
+        get: operations["listMyOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{id}": {
         parameters: {
             query?: never;
@@ -524,6 +544,143 @@ export interface paths {
         get: operations["getOrder"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{id}/refund-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quote the refund for cancelling a confirmed order
+         * @description Applies the event-start policy (>=7 days: 100%, 3-7 days: 50%, <3 days: 0%) and rejects orders with a checked-in ticket.
+         */
+        get: operations["getRefundQuote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an unpaid order or refund a confirmed one
+         * @description PENDING/PENDING_PAYMENT orders cancel immediately and release the reservation. CONFIRMED orders apply the refund policy, call the payment gateway refund, cancel the tickets and release quota. A checked-in ticket returns 409.
+         */
+        post: operations["cancelOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{id}/approve-refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a pending manual refund (organizer) */
+        post: operations["approveRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List configured payment providers
+         * @description Only providers with complete credentials on this deployment are returned. There is no sandbox fallback.
+         */
+        get: operations["getPaymentProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/transactions/{transactionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Load a payment transaction for the order owner
+         * @description Used by the provider return page; the return URL is never trusted for state.
+         */
+        get: operations["getPaymentTransaction"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/payos/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PayOS payment webhook
+         * @description Public server-to-server webhook. The signature is HMAC-SHA256 over the sorted data fields; a 2xx stops retries.
+         */
+        post: operations["payosWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/momo/ipn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * MoMo IPN callback
+         * @description Public server-to-server callback. MoMo does not depend on the response body; a 2xx stops retries.
+         */
+        post: operations["momoIpn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1665,6 +1822,11 @@ export interface components {
             ticketTypeId: string;
             /** @default 1 */
             quantity: number;
+            /**
+             * @description Payment provider used for this purchase.
+             * @enum {string}
+             */
+            paymentMethod: "PAYOS" | "MOMO";
         };
         OrderTicket: {
             /** Format: uuid */
@@ -1690,10 +1852,20 @@ export interface components {
             /** Format: uuid */
             ticketTypeId: string;
             /** @enum {string} */
-            status: "PENDING" | "PENDING_RECONCILIATION" | "COMPENSATING" | "CONFIRMED" | "FAILED";
+            status: "PENDING" | "PENDING_PAYMENT" | "PENDING_RECONCILIATION" | "COMPENSATING" | "CONFIRMED" | "CANCELLED" | "REFUND_PENDING" | "REFUNDED" | "FAILED";
+            /** @enum {string} */
+            source: "PURCHASE" | "INVITE";
             quantity: number;
             /** @example 50 */
             totalAmount: number;
+            /** @enum {string|null} */
+            paymentMethod: "PAYOS" | "MOMO" | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** @example 250000 */
+            refundAmount: number | null;
+            /** Format: date-time */
+            refundedAt: string | null;
             /** @example SOLD_OUT */
             failureCode: string | null;
             /** Format: date-time */
@@ -1702,6 +1874,185 @@ export interface components {
         };
         OrderResponse: {
             order: components["schemas"]["Order"];
+            payment?: components["schemas"]["PaymentSummary"];
+        };
+        OrderDetailResponse: {
+            order: components["schemas"]["Order"];
+            attendee?: components["schemas"]["Attendee"];
+            payment?: components["schemas"]["PaymentSummary"];
+            transactions?: components["schemas"]["PaymentTransaction"][];
+        };
+        PaymentSummary: {
+            /** @example 1700000000000123 */
+            transactionId: string;
+            /** @enum {string} */
+            provider: "PAYOS" | "MOMO";
+            /** @example 500000 */
+            amount: number;
+            /** @enum {string} */
+            status: "PENDING" | "PAID" | "FAILED" | "CANCELLED" | "REFUND_PENDING" | "REFUND_PROCESSING" | "REFUNDED" | "REFUND_FAILED";
+            /** @example https://pay.payos.vn/web/link-1 */
+            checkoutUrl: string | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+        };
+        PaymentTransaction: {
+            /** @example 1700000000000123 */
+            id: string;
+            /** @enum {string} */
+            provider: "PAYOS" | "MOMO";
+            gatewayTxnId: string | null;
+            providerRequestId: string | null;
+            /** @example 500000 */
+            amount: number;
+            /** @enum {string} */
+            status: "PENDING" | "PAID" | "FAILED" | "CANCELLED" | "REFUND_PENDING" | "REFUND_PROCESSING" | "REFUNDED" | "REFUND_FAILED";
+            /** Format: date-time */
+            paidAt: string | null;
+            /** Format: date-time */
+            refundedAt: string | null;
+            /** @example 250000 */
+            refundAmount: number | null;
+            providerRefundId: string | null;
+            failureReason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RefundQuote: {
+            refundable: boolean;
+            /**
+             * @example 50
+             * @enum {integer}
+             */
+            percent: 100 | 50 | 0;
+            /** @example 250000 */
+            amount: number;
+            /** Format: date-time */
+            eventStartTime: string;
+            policy: {
+                /** @example 7 */
+                minDays: number;
+                /** @enum {integer} */
+                percent: 100 | 50 | 0;
+            }[];
+        };
+        RefundQuoteResponse: {
+            refund: components["schemas"]["RefundQuote"];
+        };
+        CancelOrderRequest: {
+            reason?: string;
+        };
+        CancelOrderResponse: {
+            order: components["schemas"]["Order"];
+            refund: {
+                refundable: boolean;
+                /** @enum {integer} */
+                percent: 100 | 50 | 0;
+                amount: number;
+                pending: boolean;
+            };
+        };
+        MyOrder: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            eventId: string;
+            /** Format: uuid */
+            ticketTypeId: string;
+            /** @example PENDING_PAYMENT */
+            status: string;
+            /** @enum {string} */
+            source: "PURCHASE" | "INVITE";
+            quantity: number;
+            /** @example 500000 */
+            totalAmount: number;
+            /** @enum {string|null} */
+            paymentMethod: "PAYOS" | "MOMO" | null;
+            /** @example PENDING */
+            paymentStatus: string | null;
+            checkoutUrl: string | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            refundAmount: number | null;
+            failureCode: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            ticketsCount: number;
+        };
+        MyOrderListResponse: {
+            orders: components["schemas"]["MyOrder"][];
+            nextCursor: string | null;
+        };
+        PaymentProvidersResponse: {
+            providers: ("PAYOS" | "MOMO")[];
+        };
+        PayosWebhookResponse: {
+            success: boolean;
+        };
+        PayosWebhookRequest: {
+            /** @example 00 */
+            code: string;
+            /** @example success */
+            desc: string;
+            success: boolean;
+            data: {
+                /** @example 1700000000000123 */
+                orderCode: number;
+                /** @example 500000 */
+                amount: number;
+                /** @example QE0000123 */
+                description: string;
+                /** @example 12345678 */
+                accountNumber: string;
+                /** @example TF230204212323 */
+                reference: string;
+                /** @example 2026-12-14 10:00:00 */
+                transactionDateTime: string;
+                /** @example VND */
+                currency: string;
+                /** @example link-1 */
+                paymentLinkId: string;
+                /** @example 00 */
+                code: string;
+                /** @example Success */
+                desc: string;
+            };
+            /** @example 9f8e7d6c5b4a */
+            signature: string;
+        };
+        MomoIpnRequest: {
+            /** @example MOMOBKUN20180529 */
+            partnerCode: string;
+            /** @example txn-1 */
+            orderId: string;
+            /** @example a1b2c3d4e5f6 */
+            requestId: string;
+            /** @example 500000 */
+            amount: number;
+            /** @example Thanh toan don hang */
+            orderInfo: string;
+            /** @example momo_wallet */
+            orderType: string;
+            /** @example 2400000001 */
+            transId: number;
+            /** @example 0 */
+            resultCode: number;
+            /** @example Successful. */
+            message: string;
+            /** @example qr */
+            payType: string;
+            /** @example 1710000000000 */
+            responseTime: number;
+            /** @example  */
+            extraData: string;
+            /** @example 9f8e7d6c5b4a */
+            signature: string;
+        };
+        PaymentTransactionResponse: {
+            order: components["schemas"]["Order"];
+            payment: components["schemas"]["PaymentSummary"];
         };
         TicketSummary: {
             /** Format: uuid */
@@ -1838,12 +2189,18 @@ export interface components {
             id: string;
             attendee: components["schemas"]["Attendee"];
             /** @enum {string} */
-            status: "PENDING" | "PENDING_RECONCILIATION" | "COMPENSATING" | "CONFIRMED" | "FAILED";
+            status: "PENDING" | "PENDING_PAYMENT" | "PENDING_RECONCILIATION" | "COMPENSATING" | "CONFIRMED" | "CANCELLED" | "REFUND_PENDING" | "REFUNDED" | "FAILED";
+            /** @enum {string} */
+            source: "PURCHASE" | "INVITE";
             quantity: number;
             /** @example 50 */
             totalAmount: number;
             /** @example SOLD_OUT */
             failureCode: string | null;
+            /** @example PAID */
+            paymentStatus: string | null;
+            /** @example PAYOS */
+            paymentProvider: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -1884,7 +2241,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            status: "PENDING" | "PENDING_RECONCILIATION" | "COMPENSATING" | "CONFIRMED" | "FAILED";
+            status: "PENDING" | "PENDING_PAYMENT" | "PENDING_RECONCILIATION" | "COMPENSATING" | "CONFIRMED" | "CANCELLED" | "REFUND_PENDING" | "REFUNDED" | "FAILED";
             quantity: number;
             /** @example 50 */
             totalAmount: number;
@@ -4485,7 +4842,8 @@ export interface operations {
         parameters: {
             query: {
                 eventId: string;
-                status?: "PENDING" | "PENDING_RECONCILIATION" | "COMPENSATING" | "CONFIRMED" | "FAILED";
+                status?: "PENDING" | "PENDING_PAYMENT" | "PENDING_RECONCILIATION" | "COMPENSATING" | "CONFIRMED" | "CANCELLED" | "REFUND_PENDING" | "REFUNDED" | "FAILED";
+                source?: "PURCHASE" | "INVITE";
                 q?: string;
                 cursor?: string;
                 limit?: number;
@@ -4513,9 +4871,12 @@ export interface operations {
                      *             "fullName": "Nguyen Van A"
                      *           },
                      *           "status": "PENDING",
+                     *           "source": "PURCHASE",
                      *           "quantity": 1,
                      *           "totalAmount": 50,
                      *           "failureCode": "SOLD_OUT",
+                     *           "paymentStatus": "PAID",
+                     *           "paymentProvider": "PAYOS",
                      *           "createdAt": "2026-11-09T08:00:00.000Z",
                      *           "updatedAt": "2026-11-09T08:00:00.000Z",
                      *           "ticketsCount": 2
@@ -4562,14 +4923,15 @@ export interface operations {
                  * @example {
                  *       "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                  *       "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
-                 *       "quantity": 1
+                 *       "quantity": 1,
+                 *       "paymentMethod": "PAYOS"
                  *     }
                  */
                 "application/json": components["schemas"]["PlaceOrderRequest"];
             };
         };
         responses: {
-            /** @description Reservation confirmed and tickets issued. */
+            /** @description Priced orders return PENDING_PAYMENT with a signed checkout URL; free/invite orders return CONFIRMED with PAID tickets. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -4582,21 +4944,25 @@ export interface operations {
                      *         "userId": "5f3b6e2a-1c4d-4a8e-9b7f-2d6c8a1e4b90",
                      *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
-                     *         "status": "CONFIRMED",
+                     *         "status": "PENDING_PAYMENT",
+                     *         "source": "PURCHASE",
                      *         "quantity": 1,
-                     *         "totalAmount": 50,
+                     *         "totalAmount": 500000,
+                     *         "paymentMethod": "PAYOS",
+                     *         "expiresAt": "2026-11-09T08:00:00.000Z",
+                     *         "refundAmount": 250000,
+                     *         "refundedAt": "2026-11-09T08:00:00.000Z",
                      *         "failureCode": null,
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
-                     *         "tickets": [
-                     *           {
-                     *             "id": "00000000-0000-4000-8000-000000000016",
-                     *             "status": "PAID",
-                     *             "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
-                     *             "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
-                     *             "checkedInAt": null,
-                     *             "createdAt": "2026-11-09T08:00:00.000Z"
-                     *           }
-                     *         ]
+                     *         "tickets": []
+                     *       },
+                     *       "payment": {
+                     *         "transactionId": "1700000000000123",
+                     *         "provider": "PAYOS",
+                     *         "amount": 500000,
+                     *         "status": "PENDING",
+                     *         "checkoutUrl": "https://pay.payos.vn/web/link-1",
+                     *         "expiresAt": "2026-11-09T08:15:00.000Z"
                      *       }
                      *     }
                      */
@@ -4619,11 +4985,24 @@ export interface operations {
                      *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
                      *         "status": "PENDING_RECONCILIATION",
+                     *         "source": "PURCHASE",
                      *         "quantity": 1,
                      *         "totalAmount": 0,
+                     *         "paymentMethod": "PAYOS",
+                     *         "expiresAt": "2026-11-09T08:00:00.000Z",
+                     *         "refundAmount": 250000,
+                     *         "refundedAt": "2026-11-09T08:00:00.000Z",
                      *         "failureCode": null,
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "tickets": []
+                     *       },
+                     *       "payment": {
+                     *         "transactionId": "1700000000000123",
+                     *         "provider": "PAYOS",
+                     *         "amount": 500000,
+                     *         "status": "PENDING",
+                     *         "checkoutUrl": "https://pay.payos.vn/web/link-1",
+                     *         "expiresAt": "2026-11-09T08:00:00.000Z"
                      *       }
                      *     }
                      */
@@ -4673,6 +5052,55 @@ export interface operations {
             };
         };
     };
+    listMyOrders: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Orders ordered by creation time, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "orders": [
+                     *         {
+                     *           "id": "00000000-0000-4000-8000-000000000022",
+                     *           "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
+                     *           "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *           "status": "PENDING_PAYMENT",
+                     *           "source": "PURCHASE",
+                     *           "quantity": 1,
+                     *           "totalAmount": 500000,
+                     *           "paymentMethod": "PAYOS",
+                     *           "paymentStatus": "PENDING",
+                     *           "checkoutUrl": "string",
+                     *           "expiresAt": "2026-11-09T08:00:00.000Z",
+                     *           "refundAmount": 1,
+                     *           "failureCode": "string",
+                     *           "createdAt": "2026-11-09T08:00:00.000Z",
+                     *           "updatedAt": "2026-11-09T08:00:00.000Z",
+                     *           "ticketsCount": 0
+                     *         }
+                     *       ],
+                     *       "nextCursor": "string"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MyOrderListResponse"];
+                };
+            };
+            401: components["responses"]["AdmissionUnauthorized"];
+        };
+    };
     getOrder: {
         parameters: {
             query?: never;
@@ -4698,8 +5126,13 @@ export interface operations {
                      *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
                      *         "status": "CONFIRMED",
+                     *         "source": "PURCHASE",
                      *         "quantity": 1,
                      *         "totalAmount": 50,
+                     *         "paymentMethod": "PAYOS",
+                     *         "expiresAt": "2026-11-09T08:00:00.000Z",
+                     *         "refundAmount": 250000,
+                     *         "refundedAt": "2026-11-09T08:00:00.000Z",
                      *         "failureCode": null,
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "tickets": [
@@ -4712,10 +5145,39 @@ export interface operations {
                      *             "createdAt": "2026-11-09T08:00:00.000Z"
                      *           }
                      *         ]
-                     *       }
+                     *       },
+                     *       "attendee": {
+                     *         "id": "00000000-0000-4000-8000-000000000021",
+                     *         "email": "attendee@qevent.dev",
+                     *         "fullName": "Nguyen Van A"
+                     *       },
+                     *       "payment": {
+                     *         "transactionId": "1700000000000123",
+                     *         "provider": "PAYOS",
+                     *         "amount": 500000,
+                     *         "status": "PENDING",
+                     *         "checkoutUrl": "https://pay.payos.vn/web/link-1",
+                     *         "expiresAt": "2026-11-09T08:00:00.000Z"
+                     *       },
+                     *       "transactions": [
+                     *         {
+                     *           "id": "1700000000000123",
+                     *           "provider": "PAYOS",
+                     *           "gatewayTxnId": "string",
+                     *           "providerRequestId": "string",
+                     *           "amount": 500000,
+                     *           "status": "PENDING",
+                     *           "paidAt": "2026-11-09T08:00:00.000Z",
+                     *           "refundedAt": "2026-11-09T08:00:00.000Z",
+                     *           "refundAmount": 250000,
+                     *           "providerRefundId": "string",
+                     *           "failureReason": "string",
+                     *           "createdAt": "2026-11-09T08:00:00.000Z"
+                     *         }
+                     *       ]
                      *     }
                      */
-                    "application/json": components["schemas"]["OrderResponse"];
+                    "application/json": components["schemas"]["OrderDetailResponse"];
                 };
             };
             401: components["responses"]["AdmissionUnauthorized"];
@@ -4729,6 +5191,548 @@ export interface operations {
                      * @example {
                      *       "code": "ORDER_NOT_FOUND",
                      *       "message": "Order was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+        };
+    };
+    getRefundQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Refund quote calculated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "refund": {
+                     *         "refundable": true,
+                     *         "percent": 50,
+                     *         "amount": 250000,
+                     *         "eventStartTime": "2026-11-09T08:00:00.000Z",
+                     *         "policy": [
+                     *           {
+                     *             "minDays": 7,
+                     *             "percent": 100
+                     *           }
+                     *         ]
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RefundQuoteResponse"];
+                };
+            };
+            401: components["responses"]["AdmissionUnauthorized"];
+            /** @description Order was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "ORDER_NOT_FOUND",
+                     *       "message": "Order was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+            /** @description Order cannot be refunded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+            /** @description Event start time is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "EVENT_UNAVAILABLE",
+                     *       "message": "Event start time is unavailable"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+        };
+    };
+    cancelOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "reason": "TICKET_NOT_FOUND"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CancelOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description Order cancelled or refunded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "order": {
+                     *         "id": "00000000-0000-4000-8000-000000000023",
+                     *         "userId": "5f3b6e2a-1c4d-4a8e-9b7f-2d6c8a1e4b90",
+                     *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
+                     *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *         "status": "CONFIRMED",
+                     *         "source": "PURCHASE",
+                     *         "quantity": 1,
+                     *         "totalAmount": 50,
+                     *         "paymentMethod": "PAYOS",
+                     *         "expiresAt": "2026-11-09T08:00:00.000Z",
+                     *         "refundAmount": 250000,
+                     *         "refundedAt": "2026-11-09T08:00:00.000Z",
+                     *         "failureCode": null,
+                     *         "createdAt": "2026-11-09T08:00:00.000Z",
+                     *         "tickets": [
+                     *           {
+                     *             "id": "00000000-0000-4000-8000-000000000024",
+                     *             "status": "PAID",
+                     *             "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
+                     *             "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *             "checkedInAt": null,
+                     *             "createdAt": "2026-11-09T08:00:00.000Z"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "refund": {
+                     *         "refundable": true,
+                     *         "percent": 100,
+                     *         "amount": 1,
+                     *         "pending": true
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CancelOrderResponse"];
+                };
+            };
+            401: components["responses"]["AdmissionUnauthorized"];
+            /** @description Order was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "ORDER_NOT_FOUND",
+                     *       "message": "Order was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+            /** @description Order cannot be cancelled. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+            /** @description The reservation could not be released. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "RESERVATION_RELEASE_FAILED",
+                     *       "message": "Could not release the reservation; try again"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+        };
+    };
+    approveRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Refund approved and recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "order": {
+                     *         "id": "00000000-0000-4000-8000-000000000025",
+                     *         "userId": "5f3b6e2a-1c4d-4a8e-9b7f-2d6c8a1e4b90",
+                     *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
+                     *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *         "status": "CONFIRMED",
+                     *         "source": "PURCHASE",
+                     *         "quantity": 1,
+                     *         "totalAmount": 50,
+                     *         "paymentMethod": "PAYOS",
+                     *         "expiresAt": "2026-11-09T08:00:00.000Z",
+                     *         "refundAmount": 250000,
+                     *         "refundedAt": "2026-11-09T08:00:00.000Z",
+                     *         "failureCode": null,
+                     *         "createdAt": "2026-11-09T08:00:00.000Z",
+                     *         "tickets": [
+                     *           {
+                     *             "id": "00000000-0000-4000-8000-000000000026",
+                     *             "status": "PAID",
+                     *             "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
+                     *             "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *             "checkedInAt": null,
+                     *             "createdAt": "2026-11-09T08:00:00.000Z"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "payment": {
+                     *         "transactionId": "1700000000000123",
+                     *         "provider": "PAYOS",
+                     *         "amount": 500000,
+                     *         "status": "PENDING",
+                     *         "checkoutUrl": "https://pay.payos.vn/web/link-1",
+                     *         "expiresAt": "2026-11-09T08:00:00.000Z"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OrderResponse"];
+                };
+            };
+            401: components["responses"]["AdmissionUnauthorized"];
+            /** @description Organizer role is required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "Organizer role is required"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+            /** @description Order was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "ORDER_NOT_FOUND",
+                     *       "message": "Order was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+            /** @description Order has no pending refund. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "ORDER_NOT_REFUND_PENDING",
+                     *       "message": "Order has no pending refund"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+            /** @description Provider refund failed again. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "REFUND_FAILED",
+                     *       "message": "Provider refund failed again"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+        };
+    };
+    getPaymentProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Payment providers enabled on this deployment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "providers": [
+                     *         "PAYOS"
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PaymentProvidersResponse"];
+                };
+            };
+            /** @description No payment provider is configured. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "PAYMENT_PROVIDER_UNAVAILABLE",
+                     *       "message": "No payment provider is configured"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+        };
+    };
+    getPaymentTransaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transactionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Transaction and its order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "order": {
+                     *         "id": "00000000-0000-4000-8000-000000000027",
+                     *         "userId": "5f3b6e2a-1c4d-4a8e-9b7f-2d6c8a1e4b90",
+                     *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
+                     *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *         "status": "CONFIRMED",
+                     *         "source": "PURCHASE",
+                     *         "quantity": 1,
+                     *         "totalAmount": 50,
+                     *         "paymentMethod": "PAYOS",
+                     *         "expiresAt": "2026-11-09T08:00:00.000Z",
+                     *         "refundAmount": 250000,
+                     *         "refundedAt": "2026-11-09T08:00:00.000Z",
+                     *         "failureCode": null,
+                     *         "createdAt": "2026-11-09T08:00:00.000Z",
+                     *         "tickets": [
+                     *           {
+                     *             "id": "00000000-0000-4000-8000-000000000028",
+                     *             "status": "PAID",
+                     *             "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
+                     *             "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
+                     *             "checkedInAt": null,
+                     *             "createdAt": "2026-11-09T08:00:00.000Z"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "payment": {
+                     *         "transactionId": "1700000000000123",
+                     *         "provider": "PAYOS",
+                     *         "amount": 500000,
+                     *         "status": "PENDING",
+                     *         "checkoutUrl": "https://pay.payos.vn/web/link-1",
+                     *         "expiresAt": "2026-11-09T08:00:00.000Z"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PaymentTransactionResponse"];
+                };
+            };
+            401: components["responses"]["AdmissionUnauthorized"];
+            /** @description Transaction not found or owned by another user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "PAYMENT_NOT_FOUND",
+                     *       "message": "Payment transaction was not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+        };
+    };
+    payosWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "code": "00",
+                 *       "desc": "success",
+                 *       "success": true,
+                 *       "data": {
+                 *         "orderCode": 1700000000000123,
+                 *         "amount": 500000,
+                 *         "description": "QE0000123",
+                 *         "accountNumber": "12345678",
+                 *         "reference": "TF230204212323",
+                 *         "transactionDateTime": "2026-12-14 10:00:00",
+                 *         "currency": "VND",
+                 *         "paymentLinkId": "link-1",
+                 *         "code": "00",
+                 *         "desc": "Success"
+                 *       },
+                 *       "signature": "9f8e7d6c5b4a"
+                 *     }
+                 */
+                "application/json": components["schemas"]["PayosWebhookRequest"];
+            };
+        };
+        responses: {
+            /** @description Webhook processed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "success": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PayosWebhookResponse"];
+                };
+            };
+            /** @description Invalid signature or malformed webhook. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "INVALID_SIGNATURE",
+                     *       "message": "Payment signature is invalid"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AdmissionErrorBody"];
+                };
+            };
+        };
+    };
+    momoIpn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "partnerCode": "MOMOBKUN20180529",
+                 *       "orderId": "txn-1",
+                 *       "requestId": "a1b2c3d4e5f6",
+                 *       "amount": 500000,
+                 *       "orderInfo": "Thanh toan don hang",
+                 *       "orderType": "momo_wallet",
+                 *       "transId": 2400000001,
+                 *       "resultCode": 0,
+                 *       "message": "Successful.",
+                 *       "payType": "qr",
+                 *       "responseTime": 1710000000000,
+                 *       "extraData": "",
+                 *       "signature": "9f8e7d6c5b4a"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MomoIpnRequest"];
+            };
+        };
+        responses: {
+            /** @description Callback accepted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid signature or malformed callback. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "INVALID_SIGNATURE",
+                     *       "message": "Payment signature is invalid"
                      *     }
                      */
                     "application/json": components["schemas"]["AdmissionErrorBody"];
@@ -4763,17 +5767,17 @@ export interface operations {
                      * @example {
                      *       "tickets": [
                      *         {
-                     *           "id": "00000000-0000-4000-8000-000000000021",
+                     *           "id": "00000000-0000-4000-8000-000000000029",
                      *           "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *           "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
-                     *           "orderId": "00000000-0000-4000-8000-000000000022",
+                     *           "orderId": "00000000-0000-4000-8000-000000000030",
                      *           "status": "PENDING_PAYMENT",
                      *           "orderStatus": "CONFIRMED",
                      *           "checkedInAt": "2026-11-09T08:00:00.000Z",
                      *           "createdAt": "2026-11-09T08:00:00.000Z",
                      *           "updatedAt": "2026-11-09T08:00:00.000Z",
                      *           "attendee": {
-                     *             "id": "00000000-0000-4000-8000-000000000023",
+                     *             "id": "00000000-0000-4000-8000-000000000031",
                      *             "email": "attendee@qevent.dev",
                      *             "fullName": "Nguyen Van A"
                      *           }
@@ -4860,23 +5864,23 @@ export interface operations {
                     /**
                      * @example {
                      *       "ticket": {
-                     *         "id": "00000000-0000-4000-8000-000000000025",
+                     *         "id": "00000000-0000-4000-8000-000000000033",
                      *         "eventId": "7c1e9a3d-2b6f-4c8a-8e5d-3a9b1c7e2f60",
                      *         "ticketTypeId": "9a2d5c7e-4f1b-4e3a-8c6d-5b2e9f1a3c70",
-                     *         "orderId": "00000000-0000-4000-8000-000000000026",
+                     *         "orderId": "00000000-0000-4000-8000-000000000034",
                      *         "status": "PENDING_PAYMENT",
                      *         "orderStatus": "CONFIRMED",
                      *         "checkedInAt": "2026-11-09T08:00:00.000Z",
                      *         "createdAt": "2026-11-09T08:00:00.000Z",
                      *         "updatedAt": "2026-11-09T08:00:00.000Z",
                      *         "attendee": {
-                     *           "id": "00000000-0000-4000-8000-000000000027",
+                     *           "id": "00000000-0000-4000-8000-000000000035",
                      *           "email": "attendee@qevent.dev",
                      *           "fullName": "Nguyen Van A"
                      *         }
                      *       },
                      *       "order": {
-                     *         "id": "00000000-0000-4000-8000-000000000028",
+                     *         "id": "00000000-0000-4000-8000-000000000036",
                      *         "status": "PENDING",
                      *         "quantity": 1,
                      *         "totalAmount": 50,
@@ -4884,8 +5888,8 @@ export interface operations {
                      *       },
                      *       "checkinLogs": [
                      *         {
-                     *           "id": "00000000-0000-4000-8000-000000000029",
-                     *           "scannedBy": "00000000-0000-4000-8000-000000000030",
+                     *           "id": "00000000-0000-4000-8000-000000000037",
+                     *           "scannedBy": "00000000-0000-4000-8000-000000000038",
                      *           "scannedAt": "2026-11-09T08:00:00.000Z",
                      *           "isOffline": true,
                      *           "deviceId": "gate-1",
@@ -5067,14 +6071,14 @@ export interface operations {
                      * @example {
                      *       "checkins": [
                      *         {
-                     *           "id": "00000000-0000-4000-8000-000000000031",
+                     *           "id": "00000000-0000-4000-8000-000000000039",
                      *           "ticketId": "1b4d7f9a-3c6e-4a2b-8d5f-7e9c1a3b5d20",
                      *           "scannedAt": "2026-11-09T08:00:00.000Z",
                      *           "isOffline": true,
                      *           "syncStatus": "SYNCED",
                      *           "deviceId": "gate-1",
                      *           "attendee": {
-                     *             "id": "00000000-0000-4000-8000-000000000032",
+                     *             "id": "00000000-0000-4000-8000-000000000040",
                      *             "email": "attendee@qevent.dev",
                      *             "fullName": "Nguyen Van A"
                      *           },
@@ -5152,7 +6156,7 @@ export interface operations {
                      *       "status": "CHECKIN_SUCCESS",
                      *       "code": "CHECKIN_SUCCESS",
                      *       "ticket": {
-                     *         "id": "00000000-0000-4000-8000-000000000033",
+                     *         "id": "00000000-0000-4000-8000-000000000041",
                      *         "status": "CHECKED_IN",
                      *         "checkedInAt": "2026-11-09T08:00:00.000Z",
                      *         "attendeeName": "Nguyen Van A"

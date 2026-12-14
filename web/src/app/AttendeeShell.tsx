@@ -1,12 +1,14 @@
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/auth-context";
 import { routes } from "@/lib/routes";
-import { LogOut, Radio, Ticket, UserRound } from "lucide-react";
+import { CalendarDays, LogOut, Radio, Receipt, Ticket, UserRound } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router";
 import { MobileBottomNav } from "./mobile-bottom-nav";
 
 const NAV = [
+  { to: routes.myEvents(), label: "Sự kiện", icon: CalendarDays, end: true },
   { to: routes.myTickets(), label: "Vé", icon: Ticket, end: false },
+  { to: routes.myOrders(), label: "Đơn hàng", icon: Receipt, end: false },
   { to: routes.myLive(), label: "Live", icon: Radio, end: false },
   { to: routes.myAccount(), label: "Tài khoản", icon: UserRound, end: true },
 ];

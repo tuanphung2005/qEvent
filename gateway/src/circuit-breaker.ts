@@ -26,7 +26,12 @@ export class ServiceCircuitBreakers {
 
     this.breakers = new Map<ServiceName, CircuitBreaker>([
       ["event", this.createBreaker("event-service", opts)],
-      ["admission", this.createBreaker("admission-service", opts)],
+      [
+        "admission",
+        // Payment IPN plus provider create/refund/query calls can take longer
+        // than the 2s default. Admission owns a 15s provider HTTP timeout.
+        this.createBreaker("admission-service", { ...opts, timeout: 20000 }),
+      ],
       ["engagement", this.createBreaker("engagement-service", opts)],
     ]);
   }

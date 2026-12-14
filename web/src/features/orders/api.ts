@@ -1,12 +1,13 @@
 import { api } from "@/lib/api/client";
 import { unwrap } from "@/lib/api/errors";
 import { qk } from "@/lib/query/keys";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { OrderStatus } from "./types";
 
 export type OrdersFilter = {
   eventId: string;
   status?: OrderStatus;
+  source?: "PURCHASE" | "INVITE";
   q?: string;
   cursor?: string;
 };
@@ -33,5 +34,21 @@ export function useOrder(orderId: string | undefined) {
     queryFn: async () =>
       unwrap(await api.GET("/api/orders/{id}", { params: { path: { id: orderId ?? "" } } })),
     enabled: Boolean(orderId),
+  });
+}
+
+export function useApproveRefund(orderId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () =>
+      unwrap(
+        await api.POST("/api/orders/{id}/approve-refund", {
+          params: { path: { id: orderId ?? "" } },
+        }),
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: qk.orders.detail(orderId ?? "none") });
+      await queryClient.invalidateQueries({ queryKey: ["orders", "list"] });
+    },
   });
 }

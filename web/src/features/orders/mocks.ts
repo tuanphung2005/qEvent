@@ -22,8 +22,13 @@ export const handlers = [
         eventId: ticketFixture.eventId,
         ticketTypeId: ticketFixture.ticketTypeId,
         status: "CONFIRMED",
+        source: "PURCHASE",
         quantity: 2,
         totalAmount: 1000000,
+        paymentMethod: "PAYOS",
+        expiresAt: null,
+        refundAmount: null,
+        refundedAt: null,
         failureCode: null,
         createdAt: orderFixture.createdAt,
         tickets: [

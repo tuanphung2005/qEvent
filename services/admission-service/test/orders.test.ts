@@ -13,18 +13,15 @@ import {
 } from "./helpers";
 
 function orderBody(quantity = 1) {
-  return { eventId: "event-1", ticketTypeId: "ticket-type-1", quantity };
+  return { eventId: "event-1", ticketTypeId: "ticket-type-1", quantity, paymentMethod: "PAYOS" };
 }
 
 describe("ticket ordering saga", () => {
-  // The test database is reused between runs. Park leftover in-flight orders so
-  // the reconciler's candidate counts stay deterministic.
+  // The test database is reused between runs. Park every leftover in-flight
+  // order so the reconciler's candidate counts stay deterministic.
   beforeAll(async () => {
     await prisma.order.updateMany({
-      where: {
-        status: { in: ["PENDING", "PENDING_RECONCILIATION", "COMPENSATING"] },
-        createdAt: { lt: new Date(Date.now() - 10 * 60_000) },
-      },
+      where: { status: { in: ["PENDING", "PENDING_RECONCILIATION", "COMPENSATING"] } },
       data: { status: "FAILED" },
     });
   });
@@ -43,17 +40,22 @@ describe("ticket ordering saga", () => {
     });
 
     expect(result.status).toBe(201);
-    expect(result.data.order.status).toBe("CONFIRMED");
+    expect(result.data.order.status).toBe("PENDING_PAYMENT");
     expect(result.data.order.totalAmount).toBe(50);
     expect(result.data.order.tickets).toHaveLength(2);
+    expect(result.data.order.tickets.every((ticket: { status: string }) => ticket.status === "PENDING_PAYMENT")).toBe(true);
+    expect(result.data.payment.provider).toBe("PAYOS");
+    expect(result.data.payment.status).toBe("PENDING");
     expect(fake.createCalls).toHaveLength(1);
 
     const stored = await prisma.order.findUniqueOrThrow({
       where: { id: result.data.order.id },
-      include: { tickets: true, idempotency: true },
+      include: { tickets: true, idempotency: true, transactions: true },
     });
     expect(stored.tickets).toHaveLength(2);
-    expect(stored.tickets.every((ticket) => ticket.status === "PAID")).toBe(true);
+    expect(stored.tickets.every((ticket) => ticket.status === "PENDING_PAYMENT")).toBe(true);
+    expect(stored.transactions).toHaveLength(1);
+    expect(stored.transactions[0].status).toBe("PENDING");
     expect(stored.idempotency?.status).toBe("COMPLETED");
   });
 
@@ -218,6 +220,7 @@ describe("ticket ordering saga", () => {
         operationId: crypto.randomUUID(),
         status: "PENDING_RECONCILIATION",
         quantity: 1,
+        paymentMethod: "PAYOS",
       },
     });
     await prisma.ticket.create({
@@ -238,11 +241,12 @@ describe("ticket ordering saga", () => {
 
     const confirmed = await prisma.order.findUniqueOrThrow({
       where: { id: order.id },
-      include: { tickets: true },
+      include: { tickets: true, transactions: true },
     });
-    expect(confirmed.status).toBe("CONFIRMED");
+    expect(confirmed.status).toBe("PENDING_PAYMENT");
     expect(confirmed.tickets).toHaveLength(1);
-    expect(confirmed.tickets[0].status).toBe("PAID");
+    expect(confirmed.tickets[0].status).toBe("PENDING_PAYMENT");
+    expect(confirmed.transactions).toHaveLength(1);
   });
 
   it("returns 202 when the event service answers 5xx", async () => {

@@ -63,6 +63,7 @@ export function createGatewayApp(customConfig?: Partial<GatewayConfig>) {
       pathname.startsWith("/api/auth") ||
       pathname.startsWith("/api/users") ||
       pathname.startsWith("/api/orders") ||
+      pathname.startsWith("/api/payments") ||
       pathname.startsWith("/api/tickets") ||
       pathname.startsWith("/api/checkins") ||
       pathname.startsWith("/api/invites") ||
@@ -299,13 +300,25 @@ export function createGatewayApp(customConfig?: Partial<GatewayConfig>) {
         if (role) {
           forwardedHeaders.set("x-user-role", String(role));
         }
+        // VNPay needs the buyer's IP at checkout creation. Resolve it here once
+        // so a client cannot spoof x-forwarded-for past the limiter.
+        forwardedHeaders.set("x-forwarded-for", clientIp);
       }
 
       // Target URL construction
       const targetUrl = new URL(url.pathname + url.search, target.baseUrl).toString();
       const method = request.method;
       const hasBody = method !== "GET" && method !== "HEAD";
-      const timeoutMs = config.circuitBreakerOptions?.timeout || 2000;
+      const defaultTimeoutMs = config.circuitBreakerOptions?.timeout || 2000;
+      // Order creation, invite redemption, refunds and provider calls can exceed
+      // the 2s default. Admission owns the short internal Event timeout; give
+      // the user-facing saga the larger budget.
+      const longRunning =
+        pathname.startsWith("/api/payments") ||
+        pathname === "/api/orders" ||
+        /^\/api\/orders\/[^/]+\/(cancel|approve-refund)$/.test(pathname) ||
+        /^\/api\/invites\/[^/]+\/redeem$/.test(pathname);
+      const timeoutMs = longRunning ? 20000 : defaultTimeoutMs;
 
       const breaker = circuitBreakers.getBreaker(target.service);
 

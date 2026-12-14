@@ -74,6 +74,9 @@ export function OrdersPage() {
 
   const status = params.get("status");
   const statusFilter = ORDER_STATUSES.find((item) => item === status);
+  const sourceParam = params.get("source");
+  const sourceFilter =
+    sourceParam === "PURCHASE" || sourceParam === "INVITE" ? sourceParam : undefined;
   const cursor = params.get("cursor");
   const query = params.get("q") ?? "";
   const [search, setSearch] = useState(query);
@@ -114,6 +117,7 @@ export function OrdersPage() {
     ? {
         eventId,
         status: statusFilter,
+        source: sourceFilter,
         q: query.trim() || undefined,
         cursor: cursor ?? undefined,
       }
@@ -123,12 +127,20 @@ export function OrdersPage() {
   const orders = ordersQuery.data?.orders ?? [];
   const nextCursor = ordersQuery.data?.nextCursor ?? null;
   const error = ordersQuery.isError ? toApiError(ordersQuery.error) : null;
-  const filtering = Boolean(status || query || cursor);
+  const filtering = Boolean(status || sourceFilter || query || cursor);
 
   const setStatus = (value: string) => {
     const next = new URLSearchParams(params);
     if (value === "ALL") next.delete("status");
     else next.set("status", value);
+    next.delete("cursor");
+    setParams(next);
+  };
+
+  const setSource = (value: string) => {
+    const next = new URLSearchParams(params);
+    if (value === "ALL") next.delete("source");
+    else next.set("source", value);
     next.delete("cursor");
     setParams(next);
   };
@@ -144,6 +156,7 @@ export function OrdersPage() {
     setSearch("");
     const next = new URLSearchParams(params);
     next.delete("status");
+    next.delete("source");
     next.delete("q");
     next.delete("cursor");
     setParams(next);
@@ -221,6 +234,16 @@ export function OrdersPage() {
                 {statusLabel(item)}
               </SelectItem>
             ))}
+          </SelectContent>
+        </Select>
+        <Select value={sourceFilter ?? "ALL"} onValueChange={setSource}>
+          <SelectTrigger aria-label="Lọc theo nguồn đơn" className="w-full sm:w-[180px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">Mọi nguồn</SelectItem>
+            <SelectItem value="PURCHASE">Mua vé</SelectItem>
+            <SelectItem value="INVITE">Lời mời</SelectItem>
           </SelectContent>
         </Select>
         {filtering ? (

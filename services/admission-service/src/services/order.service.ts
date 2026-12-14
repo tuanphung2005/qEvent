@@ -5,11 +5,22 @@ import { pageResult } from "../lib/pagination";
 import { InfraError } from "../lib/resilient-fetch";
 import type { CurrentUser } from "../lib/auth";
 import type { ServiceResult } from "../lib/result";
+import { startPayment } from "./payment.service";
+import type { PaymentProvider } from "./payment-gateway";
+import {
+  INVITE_MESSAGES,
+  InviteUnavailableError,
+  issueTicketsInTx,
+  type OrderWithTickets,
+} from "./ticket-issuer";
 
 export type OrderInput = {
   eventId: string;
   ticketTypeId: string;
   quantity: number;
+  paymentMethod?: PaymentProvider;
+  /** Client IP forwarded to the provider checkout (VNPay requires it). */
+  clientIp?: string;
   /** Internal only: public order routes never accept these fields. */
   source?: "PURCHASE" | "INVITE";
   inviteId?: string;
@@ -18,45 +29,10 @@ export type OrderInput = {
 export type OrderListQuery = {
   eventId: string;
   status?: string;
+  source?: string;
   q?: string;
   limit: number;
   cursor?: string;
-};
-
-export class InviteUnavailableError extends Error {
-  constructor(readonly code: "INVITE_EXHAUSTED" | "INVITE_REVOKED" | "INVITE_EXPIRED") {
-    super(code);
-    this.name = "InviteUnavailableError";
-  }
-}
-
-const INVITE_MESSAGES = {
-  INVITE_EXHAUSTED: "Invite has no uses left",
-  INVITE_REVOKED: "Invite was revoked",
-  INVITE_EXPIRED: "Invite has expired",
-} as const;
-
-type OrderWithTickets = {
-  id: string;
-  userId: string;
-  eventId: string;
-  ticketTypeId: string;
-  idempotencyKey: string;
-  operationId: string;
-  status: string;
-  quantity: number;
-  totalAmount: number;
-  failureCode: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-  tickets: Array<{
-    id: string;
-    status: string;
-    eventId: string;
-    ticketTypeId: string;
-    checkedInAt: Date | null;
-    createdAt: Date;
-  }>;
 };
 
 function sha256(value: string): string {
@@ -82,8 +58,13 @@ export function serializeOrder(order: OrderWithTickets) {
     eventId: order.eventId,
     ticketTypeId: order.ticketTypeId,
     status: order.status,
+    source: order.source,
     quantity: order.quantity,
     totalAmount: order.totalAmount,
+    paymentMethod: order.paymentMethod,
+    expiresAt: order.expiresAt,
+    refundAmount: order.refundAmount,
+    refundedAt: order.refundedAt,
     failureCode: order.failureCode,
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
@@ -154,6 +135,7 @@ export async function placeOrder(
           status: "PENDING",
           source: input.source ?? "PURCHASE",
           inviteId: input.inviteId ?? null,
+          paymentMethod: input.paymentMethod ?? null,
         },
       });
       await tx.idempotencyLog.create({
@@ -179,6 +161,8 @@ export async function placeOrder(
     operationId,
     userId: user.id,
     key,
+    paymentMethod: input.paymentMethod,
+    clientIp: input.clientIp,
   });
 }
 
@@ -220,6 +204,7 @@ function replay(log: ReplayLog, fingerprint: string): ServiceResult {
 export async function listOrders(deps: Deps, query: OrderListQuery) {
   const where: Prisma.OrderWhereInput = { eventId: query.eventId };
   if (query.status) where.status = query.status;
+  if (query.source) where.source = query.source;
   if (query.q) {
     where.OR = [
       { id: { contains: query.q } },
@@ -233,6 +218,11 @@ export async function listOrders(deps: Deps, query: OrderListQuery) {
     include: {
       user: { select: { id: true, email: true, fullName: true } },
       tickets: { select: { id: true } },
+      transactions: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { status: true, provider: true },
+      },
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: query.limit + 1,
@@ -245,8 +235,51 @@ export async function listOrders(deps: Deps, query: OrderListQuery) {
       id: order.id,
       attendee: order.user,
       status: order.status,
+      source: order.source,
       quantity: order.quantity,
       totalAmount: order.totalAmount,
+      failureCode: order.failureCode,
+      paymentStatus: order.transactions[0]?.status ?? null,
+      paymentProvider: order.transactions[0]?.provider ?? null,
+      createdAt: order.createdAt,
+      updatedAt: order.updatedAt,
+      ticketsCount: order.tickets.length,
+    })),
+    nextCursor,
+  };
+}
+
+export async function listMyOrders(deps: Deps, userId: string, query: { limit: number; cursor?: string }) {
+  const rows = await deps.prisma.order.findMany({
+    where: { userId },
+    include: {
+      tickets: { select: { id: true } },
+      transactions: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { status: true, provider: true, checkoutUrl: true },
+      },
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: query.limit + 1,
+    ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
+  });
+
+  const { items, nextCursor } = pageResult(rows, query.limit);
+  return {
+    orders: items.map((order) => ({
+      id: order.id,
+      eventId: order.eventId,
+      ticketTypeId: order.ticketTypeId,
+      status: order.status,
+      source: order.source,
+      quantity: order.quantity,
+      totalAmount: order.totalAmount,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.transactions[0]?.status ?? null,
+      checkoutUrl: order.transactions[0]?.checkoutUrl ?? null,
+      expiresAt: order.expiresAt,
+      refundAmount: order.refundAmount,
       failureCode: order.failureCode,
       createdAt: order.createdAt,
       updatedAt: order.updatedAt,
@@ -258,7 +291,14 @@ export async function listOrders(deps: Deps, query: OrderListQuery) {
 
 async function continueOrder(
   deps: Deps,
-  ctx: { orderId: string; operationId: string; userId: string; key: string }
+  ctx: {
+    orderId: string;
+    operationId: string;
+    userId: string;
+    key: string;
+    paymentMethod?: PaymentProvider;
+    clientIp?: string;
+  }
 ): Promise<ServiceResult> {
   const order = await deps.prisma.order.findUniqueOrThrow({
     where: { id: ctx.orderId },
@@ -286,6 +326,25 @@ async function continueOrder(
 
   if (reservation.status >= 200 && reservation.status < 300) {
     try {
+      const unitPrice =
+        pickNumber(reservation.body, "unitPrice") ?? pickNumber(reservation.body, "price") ?? 0;
+      const totalAmount = order.source === "INVITE" ? 0 : unitPrice * order.quantity;
+
+      if (totalAmount > 0) {
+        const provider = ctx.paymentMethod ?? (order.paymentMethod as PaymentProvider | null);
+        if (!provider) throw new Error("PAYMENT_METHOD_REQUIRED");
+        const { order: pending, payment } = await startPayment(
+          deps,
+          ctx.orderId,
+          provider,
+          totalAmount,
+          ctx.clientIp ?? "127.0.0.1"
+        );
+        const body = { order: serializeOrder(pending), payment };
+        await complete(deps, ctx.userId, ctx.key, 201, body);
+        return { status: 201, body };
+      }
+
       const confirmed = await issueTickets(deps, ctx.orderId, reservation.body);
       const body = { order: serializeOrder(confirmed) };
       await complete(deps, ctx.userId, ctx.key, 201, body);
@@ -363,105 +422,17 @@ async function issueTickets(
   orderId: string,
   reservationBody: unknown
 ): Promise<OrderWithTickets> {
-  const unitPrice = pickNumber(reservationBody, "unitPrice") ?? pickNumber(reservationBody, "price") ?? 0;
+  const unitPrice =
+    pickNumber(reservationBody, "unitPrice") ?? pickNumber(reservationBody, "price") ?? 0;
+  const order = await deps.prisma.order.findUniqueOrThrow({ where: { id: orderId } });
+  const totalAmount = order.source === "INVITE" ? 0 : unitPrice * order.quantity;
 
   return deps.prisma.$transaction(async (tx) => {
-    const order = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
-    if (order.status === "CONFIRMED") {
-      return tx.order.findUniqueOrThrow({ where: { id: orderId }, include: includeTickets });
-    }
-
-    const claimed = await tx.order.updateMany({
-      where: {
-        id: orderId,
-        status: { in: ["PENDING", "PENDING_RECONCILIATION"] },
-      },
-      data: {
-        status: "CONFIRMED",
-        failureCode: null,
-        leaseUntil: null,
-        totalAmount: order.source === "INVITE" ? 0 : unitPrice * order.quantity,
-      },
+    await tx.order.updateMany({
+      where: { id: orderId, status: { not: "CONFIRMED" } },
+      data: { totalAmount },
     });
-
-    if (claimed.count === 0) {
-      const current = await tx.order.findUniqueOrThrow({
-        where: { id: orderId },
-        include: includeTickets,
-      });
-      if (current.status === "CONFIRMED") return current;
-      throw new Error("ORDER_NOT_CONFIRMABLE");
-    }
-
-    // Reconcile a seed/partial order without minting a second ticket set: count
-    // usable tickets that already exist, promote pending payment, create only
-    // the missing units.
-    const existingTickets = await tx.ticket.findMany({
-      where: { orderId: order.id },
-      orderBy: { createdAt: "asc" },
-    });
-    const usable = existingTickets.filter((ticket) => ticket.status !== "CANCELLED");
-    await tx.ticket.updateMany({
-      where: { orderId: order.id, status: "PENDING_PAYMENT" },
-      data: { status: "PAID" },
-    });
-
-    let existingRedemption = null;
-    if (order.source === "INVITE") {
-      if (!order.inviteId) throw new Error("INVITE_ID_MISSING");
-      existingRedemption = await tx.inviteRedemption.findUnique({
-        where: { inviteId_userId: { inviteId: order.inviteId, userId: order.userId } },
-      });
-      if (!existingRedemption) {
-        // Claim one use atomically with ticket creation. A precheck alone would
-        // let two concurrent redemptions overrun maxUses.
-        const now = deps.now();
-        const used = await tx.$executeRaw`
-          UPDATE "EventInvite"
-          SET "usedCount" = "usedCount" + 1
-          WHERE "id" = ${order.inviteId}
-            AND "usedCount" < "maxUses"
-            AND "revokedAt" IS NULL
-            AND ("expiresAt" IS NULL OR "expiresAt" > ${now})
-        `;
-        if (used === 0) {
-          const invite = await tx.eventInvite.findUnique({ where: { id: order.inviteId } });
-          if (!invite || invite.revokedAt) throw new InviteUnavailableError("INVITE_REVOKED");
-          if (invite.expiresAt && invite.expiresAt <= now) {
-            throw new InviteUnavailableError("INVITE_EXPIRED");
-          }
-          throw new InviteUnavailableError("INVITE_EXHAUSTED");
-        }
-      }
-    }
-
-    let firstTicketId: string | null = usable[0]?.id ?? null;
-    const missing = Math.max(order.quantity - usable.length, 0);
-    for (let index = 0; index < missing; index++) {
-      const ticket = await tx.ticket.create({
-        data: {
-          orderId: order.id,
-          userId: order.userId,
-          eventId: order.eventId,
-          ticketTypeId: order.ticketTypeId,
-          status: "PAID",
-          qrSecret: crypto.randomBytes(20).toString("hex"),
-        },
-      });
-      firstTicketId ??= ticket.id;
-    }
-
-    if (order.source === "INVITE" && !existingRedemption) {
-      await tx.inviteRedemption.create({
-        data: {
-          inviteId: order.inviteId!,
-          userId: order.userId,
-          ticketId: firstTicketId!,
-        },
-      });
-    }
-
-    return tx.order.findUniqueOrThrow({ where: { id: orderId }, include: includeTickets });
+    return issueTicketsInTx(tx, orderId, deps.now());
   });
 }
 
@@ -578,12 +549,26 @@ async function reconcileOrder(
     status: string;
     quantity: number;
     failureCode: string | null;
+    source: string;
+    paymentMethod: string | null;
   }
 ): Promise<void> {
   if (order.status === "COMPENSATING") {
     const released = await deps.eventClient.releaseReservation(order.operationId);
     // 404 means the reservation is already gone; that is the desired end state.
     if (released.status >= 300 && released.status !== 404) return;
+
+    // Expiry/user cancellation already returned a 201 payment body, so only
+    // settle the local status; rewriting the idempotency response would tell
+    // the client a stale story.
+    if (order.failureCode === "PAYMENT_EXPIRED" || order.failureCode === "USER_CANCELLED") {
+      await deps.prisma.order.update({
+        where: { id: order.id },
+        data: { status: "CANCELLED", leaseUntil: null },
+      });
+      return;
+    }
+
     await markFailed(deps, order.id, order.failureCode ?? "COMPENSATION_COMPLETE");
     await complete(deps, order.userId, order.idempotencyKey, 409, {
       code: order.failureCode ?? "ORDER_FAILED",
@@ -601,6 +586,29 @@ async function reconcileOrder(
 
   if (reservation.status >= 200 && reservation.status < 300) {
     try {
+      const unitPrice =
+        pickNumber(reservation.body, "unitPrice") ?? pickNumber(reservation.body, "price") ?? 0;
+      const totalAmount = order.source === "INVITE" ? 0 : unitPrice * order.quantity;
+
+      // A priced order interrupted before payment started must resume in the
+      // payment window, never the immediate-confirm path.
+      if (totalAmount > 0) {
+        const provider = order.paymentMethod as PaymentProvider | null;
+        if (!provider) throw new Error("PAYMENT_METHOD_REQUIRED");
+        const { order: pending, payment } = await startPayment(
+          deps,
+          order.id,
+          provider,
+          totalAmount,
+          "127.0.0.1"
+        );
+        await complete(deps, order.userId, order.idempotencyKey, 201, {
+          order: serializeOrder(pending),
+          payment,
+        });
+        return;
+      }
+
       const confirmed = await issueTickets(deps, order.id, reservation.body);
       await complete(deps, order.userId, order.idempotencyKey, 201, {
         order: serializeOrder(confirmed),

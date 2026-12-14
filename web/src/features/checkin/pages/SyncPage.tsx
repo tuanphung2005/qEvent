@@ -60,12 +60,9 @@ export function SyncPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-title">Coming soon</CardTitle>
-          <CardDescription>
-            Coming soon
-          </CardDescription>
+          <CardDescription>Coming soon</CardDescription>
         </CardHeader>
-        <CardContent>
-        </CardContent>
+        <CardContent />
       </Card>
 
       <Card>
