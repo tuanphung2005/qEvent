@@ -481,8 +481,6 @@ components:
         - status
         - eventId
         - ticketTypeId
-        - holderName
-        - holderEmail
         - checkedInAt
         - createdAt
       properties:
@@ -1078,8 +1076,6 @@ components:
         - ticketTypeId
         - status
         - orderStatus
-        - holderName
-        - holderEmail
         - checkedInAt
         - createdAt
       properties:
@@ -1473,8 +1469,6 @@ components:
         - orderId
         - status
         - orderStatus
-        - holderName
-        - holderEmail
         - checkedInAt
         - createdAt
         - updatedAt

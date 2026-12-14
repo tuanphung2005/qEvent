@@ -1898,9 +1898,9 @@ export interface components {
             /** Format: uuid */
             ticketTypeId: string;
             /** @example Nguyễn Văn An */
-            holderName: string | null;
+            holderName?: string | null;
             /** Format: email */
-            holderEmail: string | null;
+            holderEmail?: string | null;
             /** Format: date-time */
             checkedInAt: string | null;
             /** Format: date-time */
@@ -2136,9 +2136,9 @@ export interface components {
             /** @example CONFIRMED */
             orderStatus: string;
             /** @example Nguyễn Văn An */
-            holderName: string | null;
+            holderName?: string | null;
             /** Format: email */
-            holderEmail: string | null;
+            holderEmail?: string | null;
             /** Format: date-time */
             checkedInAt: string | null;
             /** Format: date-time */
@@ -2300,9 +2300,9 @@ export interface components {
             /** @example CONFIRMED */
             orderStatus: string;
             /** @example Nguyễn Văn An */
-            holderName: string | null;
+            holderName?: string | null;
             /** Format: email */
-            holderEmail: string | null;
+            holderEmail?: string | null;
             /** Format: date-time */
             checkedInAt: string | null;
             /** Format: date-time */

@@ -665,8 +665,6 @@
           "status",
           "eventId",
           "ticketTypeId",
-          "holderName",
-          "holderEmail",
           "checkedInAt",
           "createdAt"
         ],
@@ -1452,8 +1450,6 @@
           "ticketTypeId",
           "status",
           "orderStatus",
-          "holderName",
-          "holderEmail",
           "checkedInAt",
           "createdAt"
         ],
@@ -1989,8 +1985,6 @@
           "orderId",
           "status",
           "orderStatus",
-          "holderName",
-          "holderEmail",
           "checkedInAt",
           "createdAt",
           "updatedAt",
