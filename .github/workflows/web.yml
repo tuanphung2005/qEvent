@@ -62,6 +62,17 @@ jobs:
           bun-version: latest
 
       - name: Start gateway and services
+        env:
+          # The stack runs with NODE_ENV=production, which requires at least one
+          # provider. These are CI-only placeholders; the real-provider specs are
+          # skipped unless E2E_REAL_PAYMENT is set.
+          PAYOS_CLIENT_ID: ci-payos-placeholder
+          PAYOS_API_KEY: ci-payos-placeholder
+          PAYOS_CHECKSUM_KEY: ci-payos-placeholder
+          PAYOS_API_URL: https://api-merchant.payos.vn
+          PAYOS_RETURN_URL: http://localhost:5173/payment/return
+          PAYOS_CANCEL_URL: http://localhost:5173/payment/return
+          PAYOS_WEBHOOK_URL: http://localhost:8000/api/payments/payos/webhook
         run: |
           cp .env.example .env
           docker compose up -d --build
