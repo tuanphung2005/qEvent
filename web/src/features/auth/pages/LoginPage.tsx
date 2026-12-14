@@ -140,6 +140,13 @@ export function LoginPage() {
           </Link>
         </p>
 
+        <p className="mt-2 text-center text-sm text-muted-foreground">
+          Chưa cần tài khoản?{" "}
+          <Link to={routes.discover()} className="font-semibold text-primary hover:underline">
+            Khám phá sự kiện
+          </Link>
+        </p>
+
         {import.meta.env.DEV ? (
           <p className="mt-4 text-xs text-muted-foreground">
             Demo: organizer@qevent.com · host@qevent.com · password123

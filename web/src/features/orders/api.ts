@@ -40,10 +40,11 @@ export function useOrder(orderId: string | undefined) {
 export function useApproveRefund(orderId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async () =>
+    mutationFn: async (input: { reference: string; note?: string }) =>
       unwrap(
         await api.POST("/api/orders/{id}/approve-refund", {
           params: { path: { id: orderId ?? "" } },
+          body: input,
         }),
       ),
     onSuccess: async () => {

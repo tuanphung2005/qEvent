@@ -126,6 +126,7 @@ export async function createEvent(token: string): Promise<CreatedEvent> {
       startTime: start.toISOString(),
       endTime: end.toISOString(),
       maxCapacity: 100,
+      status: "PUBLISHED",
       rooms: [],
       sessions: [],
       ticketTypes: [],

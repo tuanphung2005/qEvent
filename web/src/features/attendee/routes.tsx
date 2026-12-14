@@ -10,6 +10,10 @@ import { MyOrdersPage } from "./pages/MyOrdersPage";
 import { MyTicketPage } from "./pages/MyTicketPage";
 import { MyTicketsPage } from "./pages/MyTicketsPage";
 import { PaymentReturnPage } from "./pages/PaymentReturnPage";
+import { PublicEventsPage } from "./pages/PublicEventsPage";
+
+/** Reachable without a session; buying still needs an account. */
+export const publicRoutes: RouteObject[] = [{ path: "/discover", element: <PublicEventsPage /> }];
 
 /** Mounted by router.tsx inside RequireAttendee + AttendeeShell. */
 export const attendeeRoutes: RouteObject[] = [

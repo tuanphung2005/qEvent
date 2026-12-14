@@ -15,8 +15,9 @@ import { cn } from "cn";
 import { AlertTriangle } from "lucide-react";
 import { useEffect } from "react";
 import { Link, Outlet, useLocation, useParams, useSearchParams } from "react-router";
-import { useEvent } from "../api";
-import { EVENT_PHASE, type EventTabContext, eventPhase } from "../types";
+import { toast } from "sonner";
+import { useEvent, useUpdateEvent } from "../api";
+import { EVENT_PHASE, EVENT_STATUS, type EventTabContext, eventPhase } from "../types";
 
 const TABS = [
   { value: "overview", label: "Tổng quan", suffix: "" },
@@ -43,6 +44,7 @@ export function EventDetailLayout() {
   const { user } = useAuth();
   const location = useLocation();
   const query = useEvent(eventId);
+  const updateEvent = useUpdateEvent(eventId ?? "");
   const { eventId: selectedEventId, setEventId } = useEventContext();
   const [searchParams] = useSearchParams();
   const explicitEventId = searchParams.get("eventId");
@@ -169,6 +171,9 @@ export function EventDetailLayout() {
             <Badge variant="secondary" className={statusToneClass(EVENT_PHASE[phase].tone)}>
               {EVENT_PHASE[phase].label}
             </Badge>
+            <Badge variant="secondary" className={statusToneClass(EVENT_STATUS[event.status].tone)}>
+              {EVENT_STATUS[event.status].label}
+            </Badge>
           </div>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
             <span>{event.venue}</span>
@@ -177,9 +182,32 @@ export function EventDetailLayout() {
           </p>
         </div>
         {user?.role === "ORGANIZER" ? (
-          <Button asChild variant="secondary">
-            <Link to={`${routes.event(event.id)}?edit=1`}>Sửa sự kiện</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              disabled={updateEvent.isPending}
+              onClick={() => {
+                const next = event.status === "PUBLISHED" ? "SALES_CLOSED" : "PUBLISHED";
+                updateEvent.mutate(
+                  { status: next },
+                  {
+                    onSuccess: () =>
+                      toast.success(next === "PUBLISHED" ? "Đã công bố sự kiện" : "Đã dừng bán vé"),
+                    onError: (cause) => toast.error(toApiError(cause).message),
+                  },
+                );
+              }}
+            >
+              {updateEvent.isPending
+                ? "Đang lưu…"
+                : event.status === "PUBLISHED"
+                  ? "Dừng bán"
+                  : "Công bố"}
+            </Button>
+            <Button asChild variant="secondary">
+              <Link to={`${routes.event(event.id)}?edit=1`}>Sửa sự kiện</Link>
+            </Button>
+          </div>
         ) : null}
       </header>
 

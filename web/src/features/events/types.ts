@@ -1,8 +1,17 @@
 import type { EventSummary } from "@/lib/api/types";
 import type { StatusTone } from "@/lib/format/status-label";
 
-/** The event service has no status column; the phase is derived from its window. */
+/** Lifecycle is explicit; phase remains derived from the event window. */
 export type EventPhase = "UPCOMING" | "LIVE" | "PAST";
+export type EventStatus = "DRAFT" | "PUBLISHED" | "SALES_CLOSED";
+
+export const EVENT_STATUSES: EventStatus[] = ["DRAFT", "PUBLISHED", "SALES_CLOSED"];
+
+export const EVENT_STATUS: Record<EventStatus, { label: string; tone: StatusTone }> = {
+  DRAFT: { label: "Bản nháp", tone: "neutral" },
+  PUBLISHED: { label: "Đang mở bán", tone: "success" },
+  SALES_CLOSED: { label: "Đã dừng bán", tone: "warning" },
+};
 
 export const EVENT_PHASE: Record<EventPhase, { label: string; tone: StatusTone }> = {
   UPCOMING: { label: "Sắp diễn ra", tone: "info" },
@@ -29,6 +38,10 @@ export function eventErrorText(code: string, fallback: string): string {
       return "Thời gian sự kiện chưa hợp lệ: giờ kết thúc phải sau giờ bắt đầu và không ở quá khứ.";
     case "INVALID_SESSION_TIME":
       return "Giờ kết thúc phiên phải sau giờ bắt đầu.";
+    case "INVALID_SALES_WINDOW":
+      return "Khung bán vé chưa hợp lệ: phải bắt đầu trước khi kết thúc và kết thúc trước giờ khai mạc.";
+    case "INVALID_EVENT_STATUS":
+      return "Trạng thái sự kiện không hợp lệ.";
     case "CAPACITY_BELOW_RESERVED":
       return "Không giảm được sức chứa: đã có nhiều vé giữ chỗ hơn mức mới.";
     case "EVENT_NOT_FOUND":

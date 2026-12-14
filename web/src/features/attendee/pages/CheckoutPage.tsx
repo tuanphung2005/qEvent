@@ -2,7 +2,10 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/features/auth/auth-context";
 import { toApiError } from "@/lib/api/errors";
 import { formatRange } from "@/lib/format/date";
 import { formatMoney } from "@/lib/format/money";
@@ -20,10 +23,12 @@ const METHODS: Array<{ value: PaymentMethod; label: string; hint: string }> = [
 
 export function CheckoutPage() {
   const { eventId } = useParams<{ eventId: string }>();
+  const { user } = useAuth();
   const eventQuery = useAttendeeEvent(eventId);
   const event = eventQuery.data;
   const [ticketTypeId, setTicketTypeId] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
+  const [holders, setHolders] = useState<Array<{ name: string; email: string }>>([]);
   const [method, setMethod] = useState<PaymentMethod | null>(null);
   const placeOrder = usePlaceOrder();
   const navigate = useNavigate();
@@ -31,6 +36,29 @@ export function CheckoutPage() {
   const methods = METHODS.filter((item) => providers.data?.providers.includes(item.value));
   const selectedMethod =
     method && methods.some((item) => item.value === method) ? method : (methods[0]?.value ?? null);
+
+  const emptyHolder = () => ({ name: user?.fullName ?? "", email: "" });
+  const holderAt = (index: number) => holders[index] ?? emptyHolder();
+  const everyoneNamed = Array.from({ length: quantity }, (_, index) =>
+    holderAt(index).name.trim(),
+  ).every(Boolean);
+
+  const setHolder = (index: number, patch: Partial<{ name: string; email: string }>) => {
+    setHolders((current) => {
+      const next = Array.from({ length: quantity }, (_, item) =>
+        current[item] ? current[item] : emptyHolder(),
+      );
+      next[index] = { ...next[index], ...patch };
+      return next;
+    });
+  };
+
+  const setTicketQuantity = (next: number) => {
+    setQuantity(next);
+    setHolders((current) =>
+      Array.from({ length: next }, (_, index) => current[index] ?? emptyHolder()),
+    );
+  };
 
   const selected = event?.ticketTypes.find((type) => type.id === ticketTypeId);
   const available = selected
@@ -41,13 +69,20 @@ export function CheckoutPage() {
   const error = placeOrder.isError ? toApiError(placeOrder.error) : null;
 
   const submit = () => {
-    if (!eventId || !selected || !selectedMethod) return;
+    if (!eventId || !selected || !selectedMethod || !everyoneNamed) return;
     placeOrder.mutate(
       {
         eventId,
         ticketTypeId: selected.id,
         quantity,
         paymentMethod: selectedMethod,
+        attendees: Array.from({ length: quantity }, (_, index) => {
+          const holder = holderAt(index);
+          return {
+            name: holder.name.trim(),
+            email: holder.email.trim() || undefined,
+          };
+        }),
       },
       {
         onSuccess: (result) => {
@@ -139,7 +174,7 @@ export function CheckoutPage() {
                   disabled={left === 0}
                   onClick={() => {
                     setTicketTypeId(type.id);
-                    setQuantity(1);
+                    setTicketQuantity(1);
                   }}
                   className={[
                     "flex h-auto items-center justify-between gap-3 whitespace-normal rounded-card border p-3 text-left transition-colors",
@@ -179,7 +214,7 @@ export function CheckoutPage() {
                 size="icon"
                 aria-label="Giảm số lượng"
                 disabled={quantity <= 1}
-                onClick={() => setQuantity((value) => Math.max(1, value - 1))}
+                onClick={() => setTicketQuantity(Math.max(1, quantity - 1))}
               >
                 <Minus className="size-4" aria-hidden="true" />
               </Button>
@@ -190,11 +225,57 @@ export function CheckoutPage() {
                 size="icon"
                 aria-label="Tăng số lượng"
                 disabled={quantity >= maxQuantity}
-                onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}
+                onClick={() => setTicketQuantity(Math.min(maxQuantity, quantity + 1))}
               >
                 <Plus className="size-4" aria-hidden="true" />
               </Button>
             </div>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <span className="text-sm text-foreground">Người nhận vé</span>
+              <span className="text-xs text-muted-foreground">
+                Mỗi vé có thể đứng tên một người khác. Email là tuỳ chọn.
+              </span>
+            </div>
+            {Array.from({ length: quantity }, (_, index) => {
+              const holder = holderAt(index);
+              return (
+                // biome-ignore lint/suspicious/noArrayIndexKey: ticket slots are positional by quantity
+                <div key={index} className="grid gap-2 sm:grid-cols-2">
+                  <div className="flex flex-col gap-1">
+                    <Label
+                      htmlFor={`holder-name-${index}`}
+                      className="text-xs text-muted-foreground"
+                    >
+                      Vé {index + 1} · Họ tên
+                    </Label>
+                    <Input
+                      id={`holder-name-${index}`}
+                      value={holder.name}
+                      aria-label={`Họ tên người nhận vé ${index + 1}`}
+                      onChange={(input) => setHolder(index, { name: input.target.value })}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <Label
+                      htmlFor={`holder-email-${index}`}
+                      className="text-xs text-muted-foreground"
+                    >
+                      Email (tuỳ chọn)
+                    </Label>
+                    <Input
+                      id={`holder-email-${index}`}
+                      type="email"
+                      value={holder.email}
+                      aria-label={`Email người nhận vé ${index + 1}`}
+                      onChange={(input) => setHolder(index, { email: input.target.value })}
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           <div className="flex flex-col gap-2">
@@ -245,7 +326,16 @@ export function CheckoutPage() {
               <AlertDescription>
                 {error.code === "SOLD_OUT"
                   ? "Hạng vé này vừa hết chỗ. Chọn hạng vé khác hoặc giảm số lượng."
-                  : error.message}
+                  : [
+                        "EVENT_NOT_ON_SALE",
+                        "SALES_NOT_STARTED",
+                        "SALES_ENDED",
+                        "EVENT_STARTED",
+                      ].includes(error.code)
+                    ? "Sự kiện không còn mở bán. Quay lại danh sách để chọn sự kiện khác."
+                    : ["ATTENDEE_DETAILS_MISMATCH", "ATTENDEE_DETAILS_INVALID"].includes(error.code)
+                      ? "Thông tin người nhận vé chưa hợp lệ. Kiểm tra lại họ tên và số lượng."
+                      : error.message}
               </AlertDescription>
             </Alert>
           ) : null}
@@ -253,7 +343,13 @@ export function CheckoutPage() {
           <Button
             size="lg"
             className="w-full"
-            disabled={!selected || !selectedMethod || available === 0 || placeOrder.isPending}
+            disabled={
+              !selected ||
+              !selectedMethod ||
+              available === 0 ||
+              !everyoneNamed ||
+              placeOrder.isPending
+            }
             onClick={submit}
           >
             <Ticket className="size-4" aria-hidden="true" />

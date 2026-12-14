@@ -313,6 +313,11 @@ export function TicketsPage() {
                             <span className="text-xs text-muted-foreground">
                               {ticket.attendee.email}
                             </span>
+                            {ticket.holderName && ticket.holderName !== ticket.attendee.fullName ? (
+                              <span className="text-xs text-foreground">
+                                Người nhận: {ticket.holderName}
+                              </span>
+                            ) : null}
                           </div>
                         </TableCell>
                         <TableCell>

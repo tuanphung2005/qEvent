@@ -3,6 +3,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useAuth } from "@/features/auth/auth-context";
 import { toApiError } from "@/lib/api/errors";
 import { formatDate, formatRange } from "@/lib/format/date";
@@ -16,7 +23,15 @@ import { Link, useOutletContext, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { z } from "zod";
 import { type UpdateEventInput, useUpdateEvent } from "../api";
-import { type EventTabContext, eventErrorText, fromDateTimeInput, toDateTimeInput } from "../types";
+import {
+  EVENT_STATUS,
+  EVENT_STATUSES,
+  type EventStatus,
+  type EventTabContext,
+  eventErrorText,
+  fromDateTimeInput,
+  toDateTimeInput,
+} from "../types";
 
 const schema = z
   .object({
@@ -28,6 +43,9 @@ const schema = z
       .number({ invalid_type_error: "Nhập sức chứa" })
       .int("Sức chứa là số nguyên")
       .min(1, "Sức chứa tối thiểu 1"),
+    status: z.enum(["DRAFT", "PUBLISHED", "SALES_CLOSED"]),
+    salesStartAt: z.string(),
+    salesEndAt: z.string(),
   })
   .refine(
     (values) =>
@@ -36,6 +54,22 @@ const schema = z
       Date.parse(fromDateTimeInput(values.startTime)) <
         Date.parse(fromDateTimeInput(values.endTime)),
     { message: "Giờ kết thúc phải sau giờ bắt đầu", path: ["endTime"] },
+  )
+  .refine(
+    (values) =>
+      !values.salesStartAt ||
+      !values.salesEndAt ||
+      Date.parse(fromDateTimeInput(values.salesStartAt)) <
+        Date.parse(fromDateTimeInput(values.salesEndAt)),
+    { message: "Giờ kết thúc bán vé phải sau giờ bắt đầu bán", path: ["salesEndAt"] },
+  )
+  .refine(
+    (values) =>
+      !values.salesEndAt ||
+      !values.startTime ||
+      Date.parse(fromDateTimeInput(values.salesEndAt)) <=
+        Date.parse(fromDateTimeInput(values.startTime)),
+    { message: "Bán vé phải kết thúc trước giờ khai mạc", path: ["salesEndAt"] },
   );
 
 type FormValues = z.infer<typeof schema>;
@@ -57,6 +91,9 @@ export function EventOverviewPage() {
       startTime: toDateTimeInput(event.startTime),
       endTime: toDateTimeInput(event.endTime),
       maxCapacity: event.maxCapacity,
+      status: event.status,
+      salesStartAt: toDateTimeInput(event.salesStartAt),
+      salesEndAt: toDateTimeInput(event.salesEndAt),
     },
   });
 
@@ -67,6 +104,9 @@ export function EventOverviewPage() {
       startTime: toDateTimeInput(event.startTime),
       endTime: toDateTimeInput(event.endTime),
       maxCapacity: event.maxCapacity,
+      status: event.status,
+      salesStartAt: toDateTimeInput(event.salesStartAt),
+      salesEndAt: toDateTimeInput(event.salesEndAt),
     });
   }, [event, form]);
 
@@ -87,6 +127,13 @@ export function EventOverviewPage() {
     if (values.endTime !== toDateTimeInput(event.endTime))
       patch.endTime = fromDateTimeInput(values.endTime);
     if (values.maxCapacity !== event.maxCapacity) patch.maxCapacity = values.maxCapacity;
+    if (values.status !== event.status) patch.status = values.status;
+    if (values.salesStartAt !== toDateTimeInput(event.salesStartAt)) {
+      patch.salesStartAt = values.salesStartAt ? fromDateTimeInput(values.salesStartAt) : null;
+    }
+    if (values.salesEndAt !== toDateTimeInput(event.salesEndAt)) {
+      patch.salesEndAt = values.salesEndAt ? fromDateTimeInput(values.salesEndAt) : null;
+    }
 
     if (Object.keys(patch).length === 0) {
       stopEditing();
@@ -231,6 +278,44 @@ export function EventOverviewPage() {
                       {...form.register("maxCapacity", { valueAsNumber: true })}
                     />
                     <FieldError>{form.formState.errors.maxCapacity?.message}</FieldError>
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="event-status">Trạng thái bán</FieldLabel>
+                    <Select
+                      value={form.watch("status")}
+                      onValueChange={(value) => form.setValue("status", value as EventStatus)}
+                    >
+                      <SelectTrigger id="event-status" aria-label="Trạng thái bán vé">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {EVENT_STATUSES.map((status) => (
+                          <SelectItem key={status} value={status}>
+                            {EVENT_STATUS[status].label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field data-invalid={Boolean(form.formState.errors.salesStartAt)}>
+                    <FieldLabel htmlFor="event-sales-start">Mở bán (tuỳ chọn)</FieldLabel>
+                    <Input
+                      id="event-sales-start"
+                      type="datetime-local"
+                      aria-invalid={Boolean(form.formState.errors.salesStartAt)}
+                      {...form.register("salesStartAt")}
+                    />
+                    <FieldError>{form.formState.errors.salesStartAt?.message}</FieldError>
+                  </Field>
+                  <Field data-invalid={Boolean(form.formState.errors.salesEndAt)}>
+                    <FieldLabel htmlFor="event-sales-end">Dừng bán (tuỳ chọn)</FieldLabel>
+                    <Input
+                      id="event-sales-end"
+                      type="datetime-local"
+                      aria-invalid={Boolean(form.formState.errors.salesEndAt)}
+                      {...form.register("salesEndAt")}
+                    />
+                    <FieldError>{form.formState.errors.salesEndAt?.message}</FieldError>
                   </Field>
                 </div>
 

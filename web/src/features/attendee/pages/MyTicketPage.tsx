@@ -145,6 +145,12 @@ export function MyTicketPage() {
             <p className="text-label uppercase text-muted-foreground">Người sở hữu</p>
             <p className="text-title text-foreground">{ticket.attendee.fullName}</p>
             <p className="text-sm text-muted-foreground">{ticket.attendee.email}</p>
+            {ticket.holderName && ticket.holderName !== ticket.attendee.fullName ? (
+              <p className="mt-1 text-sm text-foreground">
+                Người nhận vé: {ticket.holderName}
+                {ticket.holderEmail ? ` · ${ticket.holderEmail}` : ""}
+              </p>
+            ) : null}
           </CardContent>
         </Card>
         <Card>

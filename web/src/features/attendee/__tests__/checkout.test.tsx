@@ -11,6 +11,16 @@ import { eventFixture } from "../../../../test/msw/fixtures";
 import { server } from "../../../../test/msw/server";
 
 vi.mock("@/lib/redirect", () => ({ redirectTo: vi.fn() }));
+vi.mock("@/features/auth/auth-context", () => ({
+  useAuth: () => ({
+    user: {
+      id: "0f7a1b2c-0000-4000-8000-000000000003",
+      email: "attendee@qevent.com",
+      fullName: "Nguyễn Văn An",
+      role: "ATTENDEE",
+    },
+  }),
+}));
 
 const NativeRequest = globalThis.Request;
 const origin = window.location.origin;
@@ -62,6 +72,7 @@ describe("CheckoutPage", () => {
       ticketTypeId: string;
       quantity: number;
       paymentMethod: string;
+      attendees?: Array<{ name: string; email?: string }>;
     } | null = null;
     let idempotencyKey: string | null = null;
     server.use(
@@ -72,6 +83,7 @@ describe("CheckoutPage", () => {
           ticketTypeId: string;
           quantity: number;
           paymentMethod: string;
+          attendees?: Array<{ name: string; email?: string }>;
         };
         return HttpResponse.json({
           order: { id: "order-free-1", status: "CONFIRMED", tickets: [] },
@@ -94,6 +106,7 @@ describe("CheckoutPage", () => {
       ticketTypeId: "tt-1",
       quantity: 2,
       paymentMethod: "MOMO",
+      attendees: [{ name: "Nguyễn Văn An" }, { name: "Nguyễn Văn An" }],
     });
   });
 

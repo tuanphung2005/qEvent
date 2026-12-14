@@ -34,6 +34,9 @@ export type AttendeeEvent = {
   venue: string;
   startTime: string;
   endTime: string;
+  status?: "DRAFT" | "PUBLISHED" | "SALES_CLOSED";
+  salesStartAt?: string | null;
+  salesEndAt?: string | null;
   sessions: Array<{
     id: string;
     title: string;
@@ -119,6 +122,14 @@ export function useAttendeeEventList() {
   });
 }
 
+export function usePublicEvents() {
+  return useQuery({
+    queryKey: ["events", "public-list"],
+    queryFn: async () => unwrap(await api.GET("/api/public/events")).events as AttendeeEvent[],
+    staleTime: 60_000,
+  });
+}
+
 export function usePlaceOrder() {
   // One key per checkout attempt: a retry after a lost response must replay the
   // same order instead of creating a second one. A definitive 4xx rejection
@@ -130,8 +141,14 @@ export function usePlaceOrder() {
       ticketTypeId: string;
       quantity: number;
       paymentMethod: PaymentMethod;
+      attendees?: Array<{ name: string; email?: string }>;
     }) => {
-      const fingerprint = JSON.stringify([input.eventId, input.ticketTypeId, input.quantity]);
+      const fingerprint = JSON.stringify([
+        input.eventId,
+        input.ticketTypeId,
+        input.quantity,
+        input.attendees ?? null,
+      ]);
       const key = attempt.current?.fingerprint === fingerprint ? attempt.current.key : newId();
       attempt.current = { fingerprint, key };
       return unwrap(

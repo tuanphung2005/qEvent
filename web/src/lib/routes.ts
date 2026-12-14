@@ -18,6 +18,7 @@ function withQuery(path: string, filter?: ListFilter): string {
 export const routes = {
   login: () => "/login",
   register: () => "/register",
+  discover: () => "/discover",
   join: (code: string) => `/join/${code}`,
   myTickets: () => "/my/tickets",
   myTicket: (ticketId: string) => `/my/tickets/${ticketId}`,

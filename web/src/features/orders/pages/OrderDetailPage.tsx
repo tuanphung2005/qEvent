@@ -1,4 +1,14 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,6 +19,8 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -29,7 +41,7 @@ import { statusLabel, statusTone, statusToneClass } from "@/lib/format/status-la
 import { formatTicketCode, truncateId } from "@/lib/format/ticket-code";
 import { routes } from "@/lib/routes";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { useApproveRefund, useOrder } from "../api";
@@ -59,6 +71,9 @@ export function OrderDetailPage() {
   const [searchParams] = useSearchParams();
   const explicitEventId = searchParams.get("eventId");
   const orderEventId = order?.eventId;
+  const [refundOpen, setRefundOpen] = useState(false);
+  const [refundReference, setRefundReference] = useState("");
+  const [refundNote, setRefundNote] = useState("");
 
   // A deep link has no ?eventId, so the header selector otherwise stays empty
   // and the back link lands on an empty Orders screen.
@@ -181,31 +196,96 @@ export function OrderDetailPage() {
         </Alert>
       ) : null}
 
-      {order.status === "REFUND_PENDING" ? (
+      {order.refundedAt ? (
         <Alert>
-          <AlertTitle>Đang chờ hoàn tiền thủ công</AlertTitle>
-          <AlertDescription className="flex flex-col gap-3">
-            <span>
-              Hoàn tiền chưa hoàn tất. Với PayOS, ban tổ chức chuyển khoản cho khách, sau đó bấm
-              duyệt để xác nhận.
-            </span>
-            {user?.role === "ORGANIZER" ? (
-              <Button
-                size="sm"
-                className="w-fit"
-                disabled={approveRefund.isPending}
-                onClick={() =>
-                  approveRefund.mutate(undefined, {
-                    onSuccess: () => toast.success("Đã duyệt hoàn tiền"),
-                    onError: (cause) => toast.error(toApiError(cause).message),
-                  })
-                }
-              >
-                {approveRefund.isPending ? "Đang duyệt…" : "Duyệt hoàn tiền"}
-              </Button>
-            ) : null}
+          <AlertTitle>Đã hoàn tiền {formatMoney(order.refundAmount ?? 0)}</AlertTitle>
+          <AlertDescription className="flex flex-col gap-1">
+            <span>Thời điểm: {formatDate(order.refundedAt)}</span>
+            {order.refundReference ? <span>Mã giao dịch: {order.refundReference}</span> : null}
+            {order.refundNote ? <span>Ghi chú: {order.refundNote}</span> : null}
           </AlertDescription>
         </Alert>
+      ) : null}
+
+      {order.status === "REFUND_PENDING" ? (
+        <>
+          <Alert>
+            <AlertTitle>Đang chờ hoàn tiền thủ công</AlertTitle>
+            <AlertDescription className="flex flex-col gap-3">
+              <span>
+                Hoàn tiền chưa hoàn tất. Với PayOS, ban tổ chức chuyển khoản cho khách, sau đó nhập
+                mã giao dịch và xác nhận.
+              </span>
+              {user?.role === "ORGANIZER" ? (
+                <Button
+                  size="sm"
+                  className="w-fit"
+                  disabled={approveRefund.isPending}
+                  onClick={() => setRefundOpen(true)}
+                >
+                  {approveRefund.isPending ? "Đang duyệt…" : "Duyệt hoàn tiền"}
+                </Button>
+              ) : null}
+            </AlertDescription>
+          </Alert>
+          <AlertDialog open={refundOpen} onOpenChange={setRefundOpen}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Xác nhận đã chuyển khoản hoàn tiền</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Chỉ bấm xác nhận sau khi tiền đã tới tài khoản khách. Mã giao dịch được lưu vào
+                  đơn để đối soát.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="refund-reference" className="text-sm text-foreground">
+                    Mã giao dịch chuyển khoản
+                  </Label>
+                  <Input
+                    id="refund-reference"
+                    value={refundReference}
+                    onChange={(input) => setRefundReference(input.target.value)}
+                    placeholder="Ví dụ: VCB-123456"
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="refund-note" className="text-sm text-foreground">
+                    Ghi chú (tuỳ chọn)
+                  </Label>
+                  <Input
+                    id="refund-note"
+                    value={refundNote}
+                    onChange={(input) => setRefundNote(input.target.value)}
+                    placeholder="Thông tin thêm cho kế toán"
+                  />
+                </div>
+              </div>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Huỷ</AlertDialogCancel>
+                <AlertDialogAction
+                  disabled={!refundReference.trim() || approveRefund.isPending}
+                  onClick={() =>
+                    approveRefund.mutate(
+                      { reference: refundReference.trim(), note: refundNote.trim() || undefined },
+                      {
+                        onSuccess: () => {
+                          setRefundOpen(false);
+                          setRefundReference("");
+                          setRefundNote("");
+                          toast.success("Đã duyệt hoàn tiền");
+                        },
+                        onError: (cause) => toast.error(toApiError(cause).message),
+                      },
+                    )
+                  }
+                >
+                  {approveRefund.isPending ? "Đang duyệt…" : "Xác nhận đã chuyển"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </>
       ) : null}
 
       <section aria-label="Thông tin đơn" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -369,7 +449,7 @@ export function OrderDetailPage() {
               <Table aria-label="Vé trong đơn">
                 <TableHeader>
                   <TableRow>
-                    {["Mã vé", "Trạng thái", "Đã soát", ""].map((column) => (
+                    {["Mã vé", "Người nhận", "Trạng thái", "Đã soát", ""].map((column) => (
                       <TableHead
                         key={column || "action"}
                         className="text-label uppercase text-muted-foreground"
@@ -384,6 +464,14 @@ export function OrderDetailPage() {
                     <TableRow key={ticket.id}>
                       <TableCell className="font-mono text-sm text-foreground">
                         {formatTicketCode(ticket.id)}
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground">
+                        {ticket.holderName ?? "—"}
+                        {ticket.holderEmail ? (
+                          <span className="block text-xs text-muted-foreground">
+                            {ticket.holderEmail}
+                          </span>
+                        ) : null}
                       </TableCell>
                       <TableCell>
                         <Badge
