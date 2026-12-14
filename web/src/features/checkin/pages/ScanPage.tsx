@@ -399,7 +399,7 @@ export function ScanPage() {
             size="icon"
             aria-label="Đóng kết quả quét"
             onClick={dismiss}
-            className="absolute right-3 top-3 size-11 text-current hover:bg-black/10"
+            className="absolute right-3 top-3 size-11 text-current hover:bg-foreground/10"
           >
             <X className="size-6" aria-hidden="true" />
           </Button>

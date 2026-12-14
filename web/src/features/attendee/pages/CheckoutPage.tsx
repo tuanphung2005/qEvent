@@ -131,9 +131,10 @@ export function CheckoutPage() {
               const left = Math.max(0, type.available ?? (type.quota ?? 0) - (type.soldCount ?? 0));
               const active = type.id === ticketTypeId;
               return (
-                <button
+                <Button
                   key={type.id}
                   type="button"
+                  variant="outline"
                   aria-pressed={active}
                   disabled={left === 0}
                   onClick={() => {
@@ -141,7 +142,7 @@ export function CheckoutPage() {
                     setQuantity(1);
                   }}
                   className={[
-                    "flex items-center justify-between gap-3 rounded-card border p-3 text-left transition-colors",
+                    "flex h-auto items-center justify-between gap-3 whitespace-normal rounded-card border p-3 text-left transition-colors",
                     active
                       ? "border-primary bg-accent text-accent-foreground"
                       : "border-card-border bg-card hover:border-primary/40",
@@ -157,7 +158,7 @@ export function CheckoutPage() {
                   <span className="text-title tabular-nums text-foreground">
                     {formatMoney(type.price)}
                   </span>
-                </button>
+                </Button>
               );
             })
           )}
@@ -207,13 +208,14 @@ export function CheckoutPage() {
             ) : (
               <div className="grid gap-2 sm:grid-cols-2">
                 {methods.map((item) => (
-                  <button
+                  <Button
                     key={item.value}
                     type="button"
+                    variant="outline"
                     aria-pressed={selectedMethod === item.value}
                     onClick={() => setMethod(item.value)}
                     className={[
-                      "flex flex-col items-start gap-0.5 rounded-card border p-3 text-left",
+                      "flex h-auto flex-col items-start justify-start gap-0.5 whitespace-normal rounded-card border p-3 text-left",
                       selectedMethod === item.value
                         ? "border-primary bg-accent text-accent-foreground"
                         : "border-card-border bg-card hover:border-primary/40",
@@ -221,7 +223,7 @@ export function CheckoutPage() {
                   >
                     <span className="text-sm font-semibold text-foreground">{item.label}</span>
                     <span className="text-xs text-muted-foreground">{item.hint}</span>
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
