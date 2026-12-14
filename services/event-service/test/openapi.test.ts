@@ -6,6 +6,7 @@ const { app } = makeTestApp();
 
 const expectedOperations: Record<string, string[]> = {
   "/health": ["get"],
+  "/api/public/events": ["get"],
   "/api/events": ["get", "post"],
   "/api/events/{id}": ["get", "patch", "delete"],
   "/api/events/{id}/hosts": ["get"],

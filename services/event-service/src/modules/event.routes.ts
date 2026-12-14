@@ -13,6 +13,7 @@ import {
   listEventHosts,
   listEventStaff,
   listEvents,
+  listPublicEvents,
   unassignEventHost,
   unassignEventStaff,
   updateEvent,
@@ -22,6 +23,12 @@ import {
 } from "../services/event.service";
 
 const time = t.String({ minLength: 1 });
+const nullableTime = t.Optional(t.Union([time, t.Null()]));
+const eventStatus = t.Union([
+  t.Literal("DRAFT"),
+  t.Literal("PUBLISHED"),
+  t.Literal("SALES_CLOSED"),
+]);
 
 const roomSchema = t.Object({ name: t.String({ minLength: 1 }), capacity: t.Integer({ minimum: 1 }) });
 
@@ -45,6 +52,9 @@ const eventBody = t.Object({
   startTime: time,
   endTime: time,
   maxCapacity: t.Integer({ minimum: 1 }),
+  status: t.Optional(eventStatus),
+  salesStartAt: nullableTime,
+  salesEndAt: nullableTime,
   rooms: t.Optional(t.Array(roomSchema)),
   sessions: t.Optional(t.Array(sessionSchema)),
   ticketTypes: t.Optional(t.Array(ticketTypeSchema)),
@@ -56,6 +66,9 @@ const eventUpdateBody = t.Object({
   startTime: t.Optional(time),
   endTime: t.Optional(time),
   maxCapacity: t.Optional(t.Integer({ minimum: 1 })),
+  status: t.Optional(eventStatus),
+  salesStartAt: nullableTime,
+  salesEndAt: nullableTime,
 });
 
 const idParams = t.Object({ id: t.String({ minLength: 1 }) });
@@ -83,12 +96,15 @@ export function eventRoutes(deps: Deps) {
   const viewer = (headers: Record<string, string | undefined>) => {
     const role = headers["x-user-role"];
     const userId = headers["x-user-id"];
-    return role === "HOST" || role === "STAFF"
+    return role === "HOST" || role === "STAFF" || role === "ORGANIZER"
       ? { role, userId: userId ?? "__missing__" }
       : {};
   };
 
   return new Elysia({ tags: ["events"] })
+    .get("/api/public/events", async () => ({
+      events: await listPublicEvents(deps),
+    }))
     .get("/api/events", async ({ headers }) => ({
       events: await listEvents(deps, viewer(headers)),
     }))

@@ -25,6 +25,12 @@ const bool = (): JsonSchema => ({ type: "boolean" });
 
 const uuid = str({ format: "uuid" });
 const dateTime = str({ format: "date-time" });
+const nullableDateTime = { type: "string", format: "date-time", nullable: true };
+const eventStatus = {
+  type: "string",
+  enum: ["DRAFT", "PUBLISHED", "SALES_CLOSED"],
+  example: "PUBLISHED",
+};
 
 const schemas: Record<string, JsonSchema> = {
   ErrorBody: obj({
@@ -78,6 +84,9 @@ const schemas: Record<string, JsonSchema> = {
     endTime: dateTime,
     maxCapacity: int({ minimum: 1, example: 500 }),
     reservedCount: int({ minimum: 0, example: 12 }),
+    status: eventStatus,
+    salesStartAt: nullableDateTime,
+    salesEndAt: nullableDateTime,
     createdAt: dateTime,
     rooms: arr(ref("Room")),
     sessions: arr(ref("Session")),
@@ -143,16 +152,22 @@ const schemas: Record<string, JsonSchema> = {
     quota: int({ minimum: 1 }),
   }),
   TicketTypeResponse: obj({ ticketType: ref("TicketType") }),
-  CreateEventRequest: obj({
-    name: str({ minLength: 1 }),
-    venue: str({ minLength: 1 }),
-    startTime: dateTime,
-    endTime: dateTime,
-    maxCapacity: int({ minimum: 1 }),
-    rooms: arr(ref("RoomRequest")),
-    sessions: arr(ref("SessionRequest")),
-    ticketTypes: arr(ref("TicketTypeRequest")),
-  }),
+  CreateEventRequest: obj(
+    {
+      name: str({ minLength: 1 }),
+      venue: str({ minLength: 1 }),
+      startTime: dateTime,
+      endTime: dateTime,
+      maxCapacity: int({ minimum: 1 }),
+      status: eventStatus,
+      salesStartAt: nullableDateTime,
+      salesEndAt: nullableDateTime,
+      rooms: arr(ref("RoomRequest")),
+      sessions: arr(ref("SessionRequest")),
+      ticketTypes: arr(ref("TicketTypeRequest")),
+    },
+    ["name", "venue", "startTime", "endTime", "maxCapacity"]
+  ),
   UpdateEventRequest: {
     type: "object",
     minProperties: 1,
@@ -162,6 +177,9 @@ const schemas: Record<string, JsonSchema> = {
       startTime: dateTime,
       endTime: dateTime,
       maxCapacity: int({ minimum: 1 }),
+      status: eventStatus,
+      salesStartAt: nullableDateTime,
+      salesEndAt: nullableDateTime,
     },
   },
   UpdateRoomRequest: obj(
@@ -412,6 +430,18 @@ const paths = {
           status: "degraded",
           database: "unavailable",
         }),
+      },
+    },
+  },
+  "/api/public/events": {
+    get: {
+      tags: ["events"],
+      summary: "List events that are currently on sale",
+      description:
+        "Anonymous catalogue. Returns only published, future events whose sales window is open.",
+      operationId: "listPublicEvents",
+      responses: {
+        "200": ok("Events currently on sale.", "EventListResponse"),
       },
     },
   },

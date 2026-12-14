@@ -78,7 +78,14 @@ export async function createReservation(
 
   const ticketType = await deps.prisma.ticketType.findUnique({
     where: { id: input.ticketTypeId },
-    select: { id: true, eventId: true, price: true },
+    select: {
+      id: true,
+      eventId: true,
+      price: true,
+      event: {
+        select: { status: true, startTime: true, salesStartAt: true, salesEndAt: true },
+      },
+    },
   });
   if (!ticketType) {
     return {
@@ -96,7 +103,34 @@ export async function createReservation(
     };
   }
 
-  const expiresAt = new Date(deps.now().getTime() + deps.reservationTtlMs);
+  const now = deps.now();
+  const event = ticketType.event;
+  if (event.status !== "PUBLISHED") {
+    return {
+      status: 409,
+      body: { code: "EVENT_NOT_ON_SALE", message: "Event is not on sale" },
+    };
+  }
+  if (event.startTime <= now) {
+    return {
+      status: 409,
+      body: { code: "EVENT_STARTED", message: "Event has already started" },
+    };
+  }
+  if (event.salesStartAt && now < event.salesStartAt) {
+    return {
+      status: 409,
+      body: { code: "SALES_NOT_STARTED", message: "Ticket sales have not started" },
+    };
+  }
+  if (event.salesEndAt && now >= event.salesEndAt) {
+    return {
+      status: 409,
+      body: { code: "SALES_ENDED", message: "Ticket sales have ended" },
+    };
+  }
+
+  const expiresAt = new Date(now.getTime() + deps.reservationTtlMs);
 
   try {
     const reservation = await deps.prisma.$transaction(async (tx) => {

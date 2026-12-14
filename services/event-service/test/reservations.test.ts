@@ -229,4 +229,61 @@ describe("internal reservations", () => {
     expect(result.status).toBe(401);
     expect(result.data.code).toBe("UNAUTHORIZED_SERVICE");
   });
+
+  it("refuses reservations for draft, closed, past and out-of-window events", async () => {
+    const { app } = makeTestApp();
+    const cases: Array<{
+      label: string;
+      data: Record<string, unknown>;
+      code: string;
+    }> = [
+      { label: "draft", data: { status: "DRAFT" }, code: "EVENT_NOT_ON_SALE" },
+      { label: "closed", data: { status: "SALES_CLOSED" }, code: "EVENT_NOT_ON_SALE" },
+      {
+        label: "started",
+        data: { startTime: new Date(Date.now() - 60 * 60 * 1000) },
+        code: "EVENT_STARTED",
+      },
+      {
+        label: "not started",
+        data: { salesStartAt: new Date(Date.now() + 60 * 60 * 1000) },
+        code: "SALES_NOT_STARTED",
+      },
+      {
+        label: "ended",
+        data: { salesEndAt: new Date(Date.now() - 60 * 60 * 1000) },
+        code: "SALES_ENDED",
+      },
+    ];
+
+    for (const item of cases) {
+      const { event, ticketType } = await createEventWithTicketType({ quota: 5 });
+      await prisma.event.update({ where: { id: event.id }, data: item.data });
+
+      const result = await hold(app, event.id, ticketType.id, { quantity: 1 });
+
+      expect(result.status).toBe(409);
+      expect(result.data.code).toBe(item.code);
+      const stored = await prisma.ticketType.findUniqueOrThrow({ where: { id: ticketType.id } });
+      expect(stored.soldCount).toBe(0);
+    }
+  });
+
+  it("replays an existing reservation after sales close", async () => {
+    const { app } = makeTestApp();
+    const { event, ticketType } = await createEventWithTicketType({ quota: 10 });
+    const operationId = crypto.randomUUID();
+
+    const first = await hold(app, event.id, ticketType.id, { operationId, quantity: 2 });
+    expect(first.status).toBe(201);
+
+    await prisma.event.update({
+      where: { id: event.id },
+      data: { status: "SALES_CLOSED" },
+    });
+
+    const replay = await hold(app, event.id, ticketType.id, { operationId, quantity: 2 });
+    expect(replay.status).toBe(200);
+    expect(replay.data.reservation.id).toBe(first.data.reservation.id);
+  });
 });

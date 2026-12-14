@@ -56,6 +56,9 @@ export function createGatewayApp(customConfig?: Partial<GatewayConfig>) {
     pathname.replace(/^(\/api\/invites\/)[^/]+/, "$1:code");
 
   const getTargetService = (pathname: string): { service: ServiceName; baseUrl: string } | null => {
+    if (pathname.startsWith("/api/public/events")) {
+      return { service: "event", baseUrl: config.eventServiceUrl };
+    }
     if (pathname.startsWith("/api/events")) {
       return { service: "event", baseUrl: config.eventServiceUrl };
     }

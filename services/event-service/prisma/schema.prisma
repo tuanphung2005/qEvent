@@ -15,6 +15,9 @@ model Event {
   endTime       DateTime
   maxCapacity   Int
   reservedCount Int          @default(0)
+  status        String       @default("PUBLISHED")
+  salesStartAt  DateTime?
+  salesEndAt    DateTime?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
   rooms         Room[]

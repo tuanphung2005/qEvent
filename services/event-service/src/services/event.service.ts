@@ -12,12 +12,18 @@ export type SessionInput = {
 };
 export type TicketTypeInput = { name: string; price: number; quota: number };
 
+export const EVENT_STATUSES = ["DRAFT", "PUBLISHED", "SALES_CLOSED"] as const;
+export type EventStatus = (typeof EVENT_STATUSES)[number];
+
 export type EventInput = {
   name: string;
   venue: string;
   startTime: string;
   endTime: string;
   maxCapacity: number;
+  status?: EventStatus;
+  salesStartAt?: string | null;
+  salesEndAt?: string | null;
   rooms?: RoomInput[];
   sessions?: SessionInput[];
   ticketTypes?: TicketTypeInput[];
@@ -33,6 +39,65 @@ type EventWithRelations = Prisma.EventGetPayload<{ include: typeof eventInclude 
 function parseTime(value: string): Date | null {
   const ms = Date.parse(value);
   return Number.isFinite(ms) ? new Date(ms) : null;
+}
+
+function isEventStatus(value: string): value is EventStatus {
+  return (EVENT_STATUSES as readonly string[]).includes(value);
+}
+
+function invalidEventStatus(): ServiceResult {
+  return {
+    status: 422,
+    body: {
+      code: "INVALID_EVENT_STATUS",
+      message: `status must be one of ${EVENT_STATUSES.join(", ")}`,
+    },
+  };
+}
+
+function invalidSalesWindow(): ServiceResult {
+  return {
+    status: 422,
+    body: {
+      code: "INVALID_SALES_WINDOW",
+      message: "Sales must start before they end and must end by the event start time",
+    },
+  };
+}
+
+/** Resolves an optional timestamp; `undefined` means "return the fallback". */
+function windowTime(
+  value: string | null | undefined,
+  fallback: Date | null
+): Date | null | "invalid" {
+  if (value === undefined) return fallback;
+  if (value === null) return null;
+  return parseTime(value) ?? "invalid";
+}
+
+function validateSalesWindow(
+  status: string,
+  salesStartAt: Date | null,
+  salesEndAt: Date | null,
+  eventStart: Date
+): ServiceResult | null {
+  if (!isEventStatus(status)) return invalidEventStatus();
+  if (salesStartAt && salesEndAt && salesStartAt >= salesEndAt) return invalidSalesWindow();
+  if (salesStartAt && salesStartAt >= eventStart) return invalidSalesWindow();
+  if (salesEndAt && salesEndAt > eventStart) return invalidSalesWindow();
+  return null;
+}
+
+/** Events an attendee may buy from: published, future and inside the sales window. */
+export function onSaleEventWhere(now: Date): Prisma.EventWhereInput {
+  return {
+    status: "PUBLISHED",
+    startTime: { gt: now },
+    AND: [
+      { OR: [{ salesStartAt: null }, { salesStartAt: { lte: now } }] },
+      { OR: [{ salesEndAt: null }, { salesEndAt: { gte: now } }] },
+    ],
+  };
 }
 
 function invalidEventTime(): ServiceResult {
@@ -65,6 +130,9 @@ export function serializeEvent(event: EventWithRelations) {
     endTime: event.endTime,
     maxCapacity: event.maxCapacity,
     reservedCount: event.reservedCount,
+    status: event.status,
+    salesStartAt: event.salesStartAt,
+    salesEndAt: event.salesEndAt,
     createdAt: event.createdAt,
     rooms: event.rooms.map((room) => ({
       id: room.id,
@@ -115,10 +183,22 @@ export async function listEvents(deps: Deps, viewer: EventViewer = {}) {
       ? { hosts: { some: { userId: viewer.userId } } }
       : viewer.role === "STAFF" && viewer.userId
         ? { staff: { some: { userId: viewer.userId } } }
-        : undefined;
+        : viewer.role === "ORGANIZER"
+          ? undefined
+          : onSaleEventWhere(deps.now());
 
   const events = await deps.prisma.event.findMany({
     where: scoped,
+    include: eventInclude,
+    orderBy: { startTime: "asc" },
+  });
+  return events.map(serializeEvent);
+}
+
+/** Anonymous catalogue: only events a logged-in attendee could also buy from. */
+export async function listPublicEvents(deps: Deps) {
+  const events = await deps.prisma.event.findMany({
+    where: onSaleEventWhere(deps.now()),
     include: eventInclude,
     orderBy: { startTime: "asc" },
   });
@@ -155,6 +235,13 @@ export async function createEvent(deps: Deps, input: EventInput): Promise<Servic
     return invalidEventTime();
   }
 
+  const status = input.status ?? "PUBLISHED";
+  const salesStartAt = windowTime(input.salesStartAt, null);
+  const salesEndAt = windowTime(input.salesEndAt, null);
+  if (salesStartAt === "invalid" || salesEndAt === "invalid") return invalidSalesWindow();
+  const invalidWindow = validateSalesWindow(status, salesStartAt, salesEndAt, startTime);
+  if (invalidWindow) return invalidWindow;
+
   if (input.sessions?.length) {
     const invalid = validateSessions(input.sessions);
     if (invalid) return invalid;
@@ -167,6 +254,9 @@ export async function createEvent(deps: Deps, input: EventInput): Promise<Servic
       startTime,
       endTime,
       maxCapacity: input.maxCapacity,
+      status,
+      salesStartAt,
+      salesEndAt,
       rooms: input.rooms?.length ? { create: input.rooms } : undefined,
       sessions: input.sessions?.length
         ? { create: input.sessions.map(toSessionData) }
@@ -200,6 +290,13 @@ export async function updateEvent(
     return invalidEventTime();
   }
 
+  const status = input.status ?? current.status;
+  const salesStartAt = windowTime(input.salesStartAt, current.salesStartAt);
+  const salesEndAt = windowTime(input.salesEndAt, current.salesEndAt);
+  if (salesStartAt === "invalid" || salesEndAt === "invalid") return invalidSalesWindow();
+  const invalidWindow = validateSalesWindow(status, salesStartAt, salesEndAt, startTime);
+  if (invalidWindow) return invalidWindow;
+
   if (input.maxCapacity !== undefined) {
     // Check and write in one atomic statement. A read-then-write would race
     // with a concurrent reservation and could leave maxCapacity < reservedCount.
@@ -227,6 +324,9 @@ export async function updateEvent(
       name: input.name,
       venue: input.venue,
       maxCapacity: input.maxCapacity,
+      status,
+      salesStartAt,
+      salesEndAt,
       startTime: input.startTime === undefined ? undefined : startTime,
       endTime: input.endTime === undefined ? undefined : endTime,
     },

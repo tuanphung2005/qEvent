@@ -37,6 +37,62 @@ describe("event endpoints", () => {
     expect([...startTimes].sort((a: number, b: number) => a - b)).toEqual(startTimes);
   });
 
+  it("publishes new events by default", async () => {
+    const { app } = makeTestApp();
+    const created = await createEventViaApi(app);
+
+    expect(created.status).toBe("PUBLISHED");
+    expect(created.salesStartAt).toBeNull();
+    expect(created.salesEndAt).toBeNull();
+  });
+
+  it("hides drafts, closed, past and out-of-window events from attendees", async () => {
+    const { app } = makeTestApp();
+    const visible = await createEventViaApi(app);
+    const draft = await createEventViaApi(app);
+    const closed = await createEventViaApi(app);
+    const past = await createEventViaApi(app);
+    const notStarted = await createEventViaApi(app);
+    const ended = await createEventViaApi(app);
+
+    await prisma.event.update({ where: { id: draft.id }, data: { status: "DRAFT" } });
+    await prisma.event.update({ where: { id: closed.id }, data: { status: "SALES_CLOSED" } });
+    await prisma.event.update({
+      where: { id: past.id },
+      data: { startTime: new Date(Date.now() - 2 * 60 * 60 * 1000) },
+    });
+    await prisma.event.update({
+      where: { id: notStarted.id },
+      data: { salesStartAt: new Date(Date.now() + 60 * 60 * 1000) },
+    });
+    await prisma.event.update({
+      where: { id: ended.id },
+      data: { salesEndAt: new Date(Date.now() - 60 * 60 * 1000) },
+    });
+
+    const attendee = await call(app, "/api/events", {
+      headers: { "x-user-role": "ATTENDEE" },
+    });
+    const attendeeIds = attendee.data.events.map((event: { id: string }) => event.id);
+    expect(attendeeIds).toContain(visible.id);
+    expect(attendeeIds).not.toContain(draft.id);
+    expect(attendeeIds).not.toContain(closed.id);
+    expect(attendeeIds).not.toContain(past.id);
+    expect(attendeeIds).not.toContain(notStarted.id);
+    expect(attendeeIds).not.toContain(ended.id);
+
+    const organizer = await call(app, "/api/events", { headers: organizerHeaders() });
+    const organizerIds = organizer.data.events.map((event: { id: string }) => event.id);
+    expect(organizerIds).toContain(draft.id);
+    expect(organizerIds).toContain(closed.id);
+
+    const publicList = await call(app, "/api/public/events");
+    const publicIds = publicList.data.events.map((event: { id: string }) => event.id);
+    expect(publicIds).toContain(visible.id);
+    expect(publicIds).not.toContain(draft.id);
+    expect(publicIds).not.toContain(closed.id);
+  });
+
   it("creates an event with rooms, sessions and ticket types", async () => {
     const { app } = makeTestApp();
     const startTime = futureIso(24);
@@ -144,6 +200,38 @@ describe("event endpoints", () => {
 
     expect(result.status).toBe(422);
     expect(result.data.code).toBe("INVALID_SESSION_TIME");
+  });
+
+  it("validates the sales window and lifecycle status", async () => {
+    const { app } = makeTestApp();
+    const startTime = futureIso(24);
+
+    const backwards = await call(app, "/api/events", {
+      method: "POST",
+      headers: organizerHeaders(),
+      body: eventBody({
+        startTime,
+        salesStartAt: futureIso(10),
+        salesEndAt: futureIso(8),
+      }),
+    });
+    expect(backwards.status).toBe(422);
+    expect(backwards.data.code).toBe("INVALID_SALES_WINDOW");
+
+    const afterStart = await call(app, "/api/events", {
+      method: "POST",
+      headers: organizerHeaders(),
+      body: eventBody({ startTime, salesEndAt: futureIso(25) }),
+    });
+    expect(afterStart.status).toBe(422);
+    expect(afterStart.data.code).toBe("INVALID_SALES_WINDOW");
+
+    const badStatus = await call(app, "/api/events", {
+      method: "POST",
+      headers: organizerHeaders(),
+      body: eventBody({ status: "ARCHIVED" }),
+    });
+    expect(badStatus.status).toBe(422);
   });
 
   it("returns event detail and 404 for an unknown id", async () => {
