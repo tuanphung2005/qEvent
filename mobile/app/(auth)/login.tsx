@@ -8,7 +8,8 @@ import { z } from 'zod';
 
 import { ApiError } from '@/api/errors';
 import { useAuth } from '@/auth/auth-context';
-import { homeForRole } from '@/auth/home';
+import { postAuthTarget } from '@/auth/home';
+import { att } from '@/features/attendee/navigation';
 import { Screen } from '@/components/screen';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -27,8 +28,9 @@ type FormValues = z.infer<typeof schema>;
 
 export default function LoginScreen() {
   const { login } = useAuth();
-  const params = useLocalSearchParams<{ returnTo?: string }>();
+  const params = useLocalSearchParams<{ returnTo?: string; eventId?: string }>();
   const returnTo = typeof params.returnTo === 'string' ? params.returnTo : '';
+  const eventId = typeof params.eventId === 'string' ? params.eventId : '';
   const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -45,12 +47,7 @@ export default function LoginScreen() {
     setFormError(null);
     try {
       const user = await login(values.email, values.password);
-      if (returnTo && user.role === 'ATTENDEE') {
-        router.replace({ pathname: '/join/[code]', params: { code: returnTo } });
-        return;
-      }
-      const target = homeForRole(user.role);
-      router.replace(target);
+      router.replace(postAuthTarget(user.role, { eventId, returnTo }));
     } catch (error) {
       setFormError(
         error instanceof ApiError
@@ -173,12 +170,23 @@ export default function LoginScreen() {
           onPress={() =>
             router.push({
               pathname: '/(auth)/register',
-              params: returnTo ? { returnTo } : {},
+              params: {
+                ...(returnTo ? { returnTo } : {}),
+                ...(eventId ? { eventId } : {}),
+              },
             })
           }>
           <Text className="text-body font-semibold text-primary">Đăng ký</Text>
         </Pressable>
       </View>
+
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel="Khám phá sự kiện đang mở bán"
+        className="items-center py-3"
+        onPress={() => router.push(att.discover)}>
+        <Text className="text-body font-semibold text-primary">Khám phá sự kiện</Text>
+      </Pressable>
     </Screen>
   );
 }

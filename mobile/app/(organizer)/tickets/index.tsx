@@ -213,6 +213,12 @@ export default function OrganizerTicketsScreen() {
                   <Text className="text-label text-muted-foreground">
                     {ticket.attendee.fullName} · {ticket.attendee.email}
                   </Text>
+                  {ticket.holderName && ticket.holderName !== ticket.attendee.fullName ? (
+                    <Text className="text-label text-foreground">
+                      Người nhận: {ticket.holderName}
+                      {ticket.holderEmail ? ` · ${ticket.holderEmail}` : ''}
+                    </Text>
+                  ) : null}
                 </View>
                 <BadgeTone label={state.label} tone={state.tone} />
               </View>

@@ -29,25 +29,46 @@ import {
   formatMoney,
   formatNumber,
   orderStatus,
+  paymentStatus,
   truncateId,
 } from '@/features/organizer/format';
 import { org } from '@/features/organizer/navigation';
 
 type StatusFilter = 'ALL' | OrderStatus;
+type SourceFilter = 'ALL' | 'PURCHASE' | 'INVITE';
+
+const ORDER_STATUS_VALUES: OrderStatus[] = [
+  'PENDING',
+  'PENDING_PAYMENT',
+  'PENDING_RECONCILIATION',
+  'COMPENSATING',
+  'CONFIRMED',
+  'CANCELLED',
+  'REFUND_PENDING',
+  'REFUNDED',
+  'FAILED',
+];
 
 const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: 'ALL', label: 'Mọi trạng thái' },
-  { value: 'PENDING', label: 'Chờ xử lý' },
-  { value: 'PENDING_RECONCILIATION', label: 'Chờ đối soát' },
-  { value: 'COMPENSATING', label: 'Đang hoàn trả' },
-  { value: 'CONFIRMED', label: 'Đã xác nhận' },
-  { value: 'FAILED', label: 'Thất bại' },
+  ...ORDER_STATUS_VALUES.map((value) => ({ value, label: orderStatus(value).label })),
 ];
+
+const SOURCE_OPTIONS: { value: SourceFilter; label: string }[] = [
+  { value: 'ALL', label: 'Mọi nguồn' },
+  { value: 'PURCHASE', label: 'Mua vé' },
+  { value: 'INVITE', label: 'Lời mời' },
+];
+
+function sourceLabel(source: string): string {
+  return source === 'INVITE' ? 'Lời mời' : 'Mua vé';
+}
 
 export default function OrganizerOrdersScreen() {
   const router = useRouter();
   const { events, eventsQuery, eventId, select, ready } = useOrganizerEventScope();
   const [status, setStatus] = useState<StatusFilter>('ALL');
+  const [source, setSource] = useState<SourceFilter>('ALL');
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState<string | undefined>(undefined);
@@ -66,6 +87,7 @@ export default function OrganizerOrdersScreen() {
     ? {
         eventId,
         status: status === 'ALL' ? undefined : status,
+        source: source === 'ALL' ? undefined : source,
         q: query || undefined,
         cursor,
       }
@@ -74,7 +96,8 @@ export default function OrganizerOrdersScreen() {
   const ordersQuery = useStaffOrders(filter);
   const orders = ordersQuery.data?.orders ?? [];
   const nextCursor = ordersQuery.data?.nextCursor ?? null;
-  const filtering = status !== 'ALL' || query.length > 0 || Boolean(cursor);
+  const filtering =
+    status !== 'ALL' || source !== 'ALL' || query.length > 0 || Boolean(cursor);
 
   if (!eventId) {
     return (
@@ -149,6 +172,16 @@ export default function OrganizerOrdersScreen() {
         }}
       />
 
+      <FilterChips
+        label="Lọc theo nguồn đơn"
+        options={SOURCE_OPTIONS}
+        value={source}
+        onChange={(next) => {
+          setSource(next);
+          setCursor(undefined);
+        }}
+      />
+
       {filtering ? (
         <Button
           variant="ghost"
@@ -157,6 +190,7 @@ export default function OrganizerOrdersScreen() {
             setSearch('');
             setQuery('');
             setStatus('ALL');
+            setSource('ALL');
             setCursor(undefined);
           }}>
           <Text>Xoá bộ lọc</Text>
@@ -189,6 +223,7 @@ export default function OrganizerOrdersScreen() {
                   setSearch('');
                   setQuery('');
                   setStatus('ALL');
+                  setSource('ALL');
                   setCursor(undefined);
                 }
               : undefined
@@ -198,6 +233,7 @@ export default function OrganizerOrdersScreen() {
 
       {orders.map((order) => {
         const state = orderStatus(order.status);
+        const payment = order.paymentStatus ? paymentStatus(order.paymentStatus) : null;
         return (
           <Card key={order.id} className="shadow-none">
             <CardContent className="gap-2 p-4">
@@ -214,8 +250,14 @@ export default function OrganizerOrdersScreen() {
               </View>
               <Text className="text-label text-muted-foreground">
                 {formatNumber(order.quantity)} vé · {formatMoney(order.totalAmount)} ·{' '}
-                {formatNumber(order.ticketsCount)} vé đã phát hành
+                {sourceLabel(order.source)}
               </Text>
+              {order.paymentProvider || payment ? (
+                <Text className="text-label text-muted-foreground">
+                  Thanh toán {order.paymentProvider ?? '—'}
+                  {payment ? ` · ${payment.label}` : ''}
+                </Text>
+              ) : null}
               <Text className="text-label text-muted-foreground">
                 Cập nhật {formatDateTime(order.updatedAt)}
               </Text>

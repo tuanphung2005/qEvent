@@ -15,3 +15,19 @@ export function homeForRole(role: Role | null | undefined): Href {
       return '/(attendee)/(tabs)/tickets' as Href;
   }
 }
+
+/** Auth screens and their route gate share one landing so navigation never races. */
+export function postAuthTarget(
+  role: Role | null | undefined,
+  params: { eventId?: string; returnTo?: string } = {}
+): Href {
+  if (role === 'ATTENDEE') {
+    if (params.eventId) {
+      return `/(attendee)/events/${encodeURIComponent(params.eventId)}` as unknown as Href;
+    }
+    if (params.returnTo) {
+      return `/join/${encodeURIComponent(params.returnTo)}` as unknown as Href;
+    }
+  }
+  return homeForRole(role);
+}

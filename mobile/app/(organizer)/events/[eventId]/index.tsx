@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Building2Icon,
   CalendarCogIcon,
+  MessageCircleIcon,
   PencilLineIcon,
   PresentationIcon,
   ReceiptTextIcon,
@@ -29,6 +30,7 @@ import {
   EmptyNotice,
   ErrorNotice,
   Field,
+  FilterChips,
   Notice,
   ScreenHeader,
   SkeletonList,
@@ -37,14 +39,19 @@ import {
 } from '@/features/organizer/components';
 import {
   EVENT_PHASE,
+  EVENT_STATUS,
+  EVENT_STATUSES,
   eventErrorText,
   eventPhase,
+  eventStatus,
   formatDate,
+  formatDateTime,
   formatNumber,
   formatPercent,
   formatRange,
   fromLocalDateTimeInput,
   toLocalDateTimeInput,
+  type EventStatus,
 } from '@/features/organizer/format';
 import { org } from '@/features/organizer/navigation';
 
@@ -54,6 +61,9 @@ type FormState = {
   startTime: string;
   endTime: string;
   maxCapacity: string;
+  status: EventStatus;
+  salesStartAt: string;
+  salesEndAt: string;
 };
 
 type FormErrors = Partial<Record<keyof FormState, string>>;
@@ -64,6 +74,9 @@ const EMPTY_FORM: FormState = {
   startTime: '',
   endTime: '',
   maxCapacity: '',
+  status: 'PUBLISHED',
+  salesStartAt: '',
+  salesEndAt: '',
 };
 
 export default function EventDetailScreen() {
@@ -91,6 +104,9 @@ export default function EventDetailScreen() {
         startTime: toLocalDateTimeInput(event.startTime),
         endTime: toLocalDateTimeInput(event.endTime),
         maxCapacity: String(event.maxCapacity),
+        status: event.status,
+        salesStartAt: toLocalDateTimeInput(event.salesStartAt),
+        salesEndAt: toLocalDateTimeInput(event.salesEndAt),
       });
     }
     setErrors({});
@@ -107,11 +123,27 @@ export default function EventDetailScreen() {
         startTime: toLocalDateTimeInput(event.startTime),
         endTime: toLocalDateTimeInput(event.endTime),
         maxCapacity: String(event.maxCapacity),
+        status: event.status,
+        salesStartAt: toLocalDateTimeInput(event.salesStartAt),
+        salesEndAt: toLocalDateTimeInput(event.salesEndAt),
       });
     }
     setErrors({});
     setFormError(null);
     setEditing(false);
+  }
+
+  async function toggleSales() {
+    if (!event) return;
+    setFormError(null);
+    setSuccess(null);
+    const next: EventStatus = event.status === 'PUBLISHED' ? 'SALES_CLOSED' : 'PUBLISHED';
+    try {
+      await updateEvent.mutateAsync({ status: next });
+      setSuccess(next === 'PUBLISHED' ? 'Đã công bố sự kiện.' : 'Đã dừng bán vé.');
+    } catch (error) {
+      setFormError(eventErrorText(asApiError(error)));
+    }
   }
 
   async function submit() {
@@ -131,6 +163,23 @@ export default function EventDetailScreen() {
       next.endTime = 'Giờ kết thúc phải sau giờ bắt đầu.';
     }
 
+    const salesStartIso = form.salesStartAt.trim()
+      ? fromLocalDateTimeInput(form.salesStartAt)
+      : null;
+    const salesEndIso = form.salesEndAt.trim() ? fromLocalDateTimeInput(form.salesEndAt) : null;
+    if (form.salesStartAt.trim() && !salesStartIso) {
+      next.salesStartAt = 'Sai định dạng YYYY-MM-DDTHH:mm.';
+    }
+    if (form.salesEndAt.trim() && !salesEndIso) {
+      next.salesEndAt = 'Sai định dạng YYYY-MM-DDTHH:mm.';
+    }
+    if (salesStartIso && salesEndIso && Date.parse(salesEndIso) <= Date.parse(salesStartIso)) {
+      next.salesEndAt = 'Dừng bán phải sau mở bán.';
+    }
+    if (salesEndIso && startIso && Date.parse(salesEndIso) > Date.parse(startIso)) {
+      next.salesEndAt = 'Bán vé phải kết thúc trước giờ khai mạc.';
+    }
+
     const capacity = Number(form.maxCapacity);
     if (!Number.isInteger(capacity) || capacity < 1) {
       next.maxCapacity = 'Sức chứa là số nguyên từ 1 trở lên.';
@@ -147,12 +196,22 @@ export default function EventDetailScreen() {
       startTime?: string;
       endTime?: string;
       maxCapacity?: number;
+      status?: EventStatus;
+      salesStartAt?: string | null;
+      salesEndAt?: string | null;
     } = {};
     if (form.name.trim() !== event.name) patch.name = form.name.trim();
     if (form.venue.trim() !== event.venue) patch.venue = form.venue.trim();
     if (form.startTime !== toLocalDateTimeInput(event.startTime)) patch.startTime = startIso;
     if (form.endTime !== toLocalDateTimeInput(event.endTime)) patch.endTime = endIso;
     if (capacity !== event.maxCapacity) patch.maxCapacity = capacity;
+    if (form.status !== event.status) patch.status = form.status;
+    if (form.salesStartAt !== toLocalDateTimeInput(event.salesStartAt)) {
+      patch.salesStartAt = salesStartIso;
+    }
+    if (form.salesEndAt !== toLocalDateTimeInput(event.salesEndAt)) {
+      patch.salesEndAt = salesEndIso;
+    }
 
     if (Object.keys(patch).length === 0) {
       setEditing(false);
@@ -254,6 +313,7 @@ export default function EventDetailScreen() {
   }
 
   const phase = eventPhase(event);
+  const lifecycle = eventStatus(event.status);
   const roomsCapacity = event.rooms.reduce((sum, room) => sum + room.capacity, 0);
   const liveSessions = event.sessions.filter((session) => session.isLive).length;
   const soldTickets = event.ticketTypes.reduce((sum, type) => sum + type.soldCount, 0);
@@ -278,14 +338,33 @@ export default function EventDetailScreen() {
         }
       />
 
-      <View className="flex-row items-center gap-2">
-        <BadgeTone label={EVENT_PHASE[phase].label} tone={EVENT_PHASE[phase].tone} />
+      <View className="gap-2">
+        <View className="flex-row flex-wrap items-center gap-2">
+          <BadgeTone label={EVENT_PHASE[phase].label} tone={EVENT_PHASE[phase].tone} />
+          <BadgeTone label={lifecycle.label} tone={lifecycle.tone} />
+        </View>
         <Text className="text-label text-muted-foreground">
           Sức chứa {formatNumber(event.maxCapacity)} · đã giữ chỗ{' '}
           {formatNumber(event.reservedCount)} (
           {formatPercent(event.reservedCount, event.maxCapacity)})
         </Text>
       </View>
+
+      {canEdit && !editing ? (
+        <Button
+          variant="secondary"
+          className="min-h-12 self-start"
+          disabled={updateEvent.isPending}
+          onPress={() => void toggleSales()}>
+          <Text>
+            {updateEvent.isPending
+              ? 'Đang lưu…'
+              : event.status === 'PUBLISHED'
+                ? 'Dừng bán'
+                : 'Công bố'}
+          </Text>
+        </Button>
+      ) : null}
 
       {success ? <Notice tone="success" message={success} /> : null}
       {formError ? (
@@ -343,6 +422,43 @@ export default function EventDetailScreen() {
                 editable={!updateEvent.isPending}
               />
             </Field>
+            <Field label="Trạng thái bán">
+              <FilterChips
+                label="Trạng thái bán vé"
+                options={EVENT_STATUSES.map((value) => ({
+                  value,
+                  label: EVENT_STATUS[value].label,
+                }))}
+                value={form.status}
+                onChange={(value) => setForm((state) => ({ ...state, status: value }))}
+              />
+            </Field>
+            <Field
+              label="Mở bán (tuỳ chọn)"
+              error={errors.salesStartAt}
+              hint="Giờ Việt Nam, định dạng YYYY-MM-DDTHH:mm.">
+              <Input
+                accessibilityLabel="Thời gian bắt đầu bán vé"
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={form.salesStartAt}
+                onChangeText={(value) => setForm((state) => ({ ...state, salesStartAt: value }))}
+                editable={!updateEvent.isPending}
+              />
+            </Field>
+            <Field
+              label="Dừng bán (tuỳ chọn)"
+              error={errors.salesEndAt}
+              hint="Không muộn hơn giờ khai mạc.">
+              <Input
+                accessibilityLabel="Thời gian dừng bán vé"
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={form.salesEndAt}
+                onChangeText={(value) => setForm((state) => ({ ...state, salesEndAt: value }))}
+                editable={!updateEvent.isPending}
+              />
+            </Field>
             <View className="flex-row gap-2">
               <Button
                 variant="secondary"
@@ -394,6 +510,12 @@ export default function EventDetailScreen() {
             <CardContent className="gap-1 px-4">
               <DetailRow label="Địa điểm" value={event.venue} />
               <DetailRow label="Bắt đầu" value={formatRange(event.startTime, event.endTime)} />
+              {event.salesStartAt ? (
+                <DetailRow label="Mở bán" value={formatDateTime(event.salesStartAt)} />
+              ) : null}
+              {event.salesEndAt ? (
+                <DetailRow label="Dừng bán" value={formatDateTime(event.salesEndAt)} />
+              ) : null}
               <DetailRow label="Tạo lúc" value={formatDate(event.createdAt)} />
               <DetailRow label="Mã sự kiện" value={event.id} />
             </CardContent>
@@ -433,6 +555,12 @@ export default function EventDetailScreen() {
                 title="Lời mời"
                 description="Cấp vé mời miễn phí bằng mã dùng một lần"
                 onPress={() => router.push(org.eventInvites(event.id))}
+              />
+              <ActionRow
+                icon={MessageCircleIcon}
+                title="Tương tác"
+                description="Điều khiển Hỏi đáp, bình chọn và quiz"
+                onPress={() => router.push(org.engagement())}
               />
             </CardContent>
           </Card>

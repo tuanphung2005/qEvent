@@ -1,18 +1,23 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CircleCheckIcon, CircleDashedIcon, ReceiptTextIcon } from 'lucide-react-native';
+import { useState } from 'react';
 import { View } from 'react-native';
 
+import { useAuth } from '@/auth/auth-context';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
+import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
-import { useStaffOrder } from '@/features/organizer/api';
+import { useApproveRefund, useStaffOrder } from '@/features/organizer/api';
 import {
   BadgeTone,
   DetailRow,
   EmptyNotice,
   ErrorNotice,
+  Field,
+  ModalSheet,
   Notice,
   ScreenHeader,
   SkeletonList,
@@ -20,21 +25,35 @@ import {
   asApiError,
 } from '@/features/organizer/components';
 import {
+  eventErrorText,
   formatDateTime,
   formatMoney,
   formatNumber,
   orderStatus,
+  paymentStatus,
   ticketStatus,
   truncateId,
 } from '@/features/organizer/format';
 import { org } from '@/features/organizer/navigation';
+import { orderSourceLabel, paymentMethodLabel } from '@/lib/format';
 
 export default function OrganizerOrderDetailScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const params = useLocalSearchParams<{ orderId?: string | string[] }>();
   const orderId = Array.isArray(params.orderId) ? params.orderId[0] : params.orderId;
   const orderQuery = useStaffOrder(orderId);
-  const order = orderQuery.data;
+  const detail = orderQuery.data;
+  const order = detail?.order;
+  const transactions = detail?.transactions ?? [];
+  const attendee = detail?.attendee;
+  const approveRefund = useApproveRefund(orderId);
+
+  const [refundOpen, setRefundOpen] = useState(false);
+  const [refundReference, setRefundReference] = useState('');
+  const [refundNote, setRefundNote] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
+  const [refundError, setRefundError] = useState<string | null>(null);
   const back = () => router.push(org.orders);
 
   if (orderQuery.isLoading) {
@@ -84,6 +103,33 @@ export default function OrganizerOrderDetailScreen() {
   }
 
   const state = orderStatus(order.status);
+  const refundedMessage = order.refundedAt
+    ? [
+        `Thời điểm: ${formatDateTime(order.refundedAt)}`,
+        order.refundReference ? `Mã giao dịch: ${order.refundReference}` : null,
+        order.refundNote ? `Ghi chú: ${order.refundNote}` : null,
+      ]
+        .filter(Boolean)
+        .join('\n')
+    : '';
+
+  async function submitRefund() {
+    if (!refundReference.trim()) return;
+    setRefundError(null);
+    setNotice(null);
+    try {
+      await approveRefund.mutateAsync({
+        reference: refundReference.trim(),
+        note: refundNote.trim() || undefined,
+      });
+      setRefundOpen(false);
+      setRefundReference('');
+      setRefundNote('');
+      setNotice('Đã duyệt hoàn tiền.');
+    } catch (error) {
+      setRefundError(eventErrorText(asApiError(error)));
+    }
+  }
 
   return (
     <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
@@ -101,12 +147,43 @@ export default function OrganizerOrderDetailScreen() {
         <BadgeTone label={state.label} tone={state.tone} />
       </View>
 
+      {notice ? <Notice tone="success" message={notice} /> : null}
+
       {order.failureCode ? (
         <Notice
           tone="error"
           title="Đơn gặp lỗi khi xử lý"
           message={`Mã lỗi ${order.failureCode}. Vé của đơn này có thể chưa dùng được để soát.`}
         />
+      ) : null}
+
+      {order.refundedAt ? (
+        <Notice
+          tone="success"
+          title={`Đã hoàn tiền ${formatMoney(order.refundAmount ?? 0)}`}
+          message={refundedMessage}
+        />
+      ) : null}
+
+      {order.status === 'REFUND_PENDING' ? (
+        <View className="gap-2">
+          <Notice
+            tone="warning"
+            title="Đang chờ hoàn tiền thủ công"
+            message="Với PayOS, ban tổ chức chuyển khoản cho khách, sau đó nhập mã giao dịch và xác nhận."
+          />
+          {user?.role === 'ORGANIZER' ? (
+            <Button
+              className="min-h-12 self-start"
+              disabled={approveRefund.isPending}
+              onPress={() => {
+                setRefundError(null);
+                setRefundOpen(true);
+              }}>
+              <Text>{approveRefund.isPending ? 'Đang duyệt…' : 'Duyệt hoàn tiền'}</Text>
+            </Button>
+          ) : null}
+        </View>
       ) : null}
 
       <View className="flex-row gap-3">
@@ -127,10 +204,59 @@ export default function OrganizerOrderDetailScreen() {
             label="Trạng thái"
             value={<BadgeTone label={state.label} tone={state.tone} />}
           />
+          <DetailRow label="Nguồn" value={orderSourceLabel(order.source)} />
+          <DetailRow label="Thanh toán" value={paymentMethodLabel(order.paymentMethod)} />
           <DetailRow label="Tạo lúc" value={formatDateTime(order.createdAt)} />
-          <DetailRow label="Người mua" value={truncateId(order.userId)} />
+          <DetailRow
+            label="Người mua"
+            value={
+              attendee ? `${attendee.fullName} · ${attendee.email}` : truncateId(order.userId)
+            }
+          />
           <DetailRow label="Loại vé" value={truncateId(order.ticketTypeId)} />
           <DetailRow label="Sự kiện" value={truncateId(order.eventId)} />
+        </CardContent>
+      </Card>
+
+      <Card className="shadow-none">
+        <CardHeader className="px-4">
+          <CardTitle className="text-section">Giao dịch thanh toán</CardTitle>
+        </CardHeader>
+        <CardContent className="gap-2 px-4">
+          {transactions.length === 0 ? (
+            <Text className="text-label text-muted-foreground">Chưa có giao dịch.</Text>
+          ) : (
+            transactions.map((transaction) => {
+              const payment = paymentStatus(transaction.status);
+              return (
+                <View
+                  key={transaction.id}
+                  className="gap-1 rounded-control bg-secondary px-3 py-2">
+                  <View className="flex-row items-center justify-between gap-2">
+                    <Text className="text-body font-medium text-foreground">
+                      {transaction.provider}
+                    </Text>
+                    <BadgeTone label={payment.label} tone={payment.tone} />
+                  </View>
+                  <Text className="font-mono text-label text-muted-foreground">
+                    {transaction.gatewayTxnId ?? '—'}
+                  </Text>
+                  <Text className="text-label text-muted-foreground">
+                    {formatMoney(transaction.amount)}
+                    {transaction.paidAt
+                      ? ` · Đã trả ${formatDateTime(transaction.paidAt)}`
+                      : ''}
+                  </Text>
+                  {transaction.refundedAt ? (
+                    <Text className="text-label text-muted-foreground">
+                      Hoàn {formatMoney(transaction.refundAmount ?? 0)} ·{' '}
+                      {formatDateTime(transaction.refundedAt)}
+                    </Text>
+                  ) : null}
+                </View>
+              );
+            })
+          )}
         </CardContent>
       </Card>
 
@@ -176,27 +302,36 @@ export default function OrganizerOrderDetailScreen() {
           ) : (
             order.tickets.map((ticket) => {
               const ticketState = ticketStatus(ticket.status);
+              const recipient = ticket.holderName ?? attendee?.fullName;
+              const recipientEmail = ticket.holderEmail ?? attendee?.email;
               return (
                 <View
                   key={ticket.id}
-                  className="flex-row items-center gap-2 rounded-control bg-secondary px-3 py-2">
-                  <View className="flex-1 gap-0.5">
-                    <Text className="font-mono text-label font-semibold text-foreground">
-                      {truncateId(ticket.id)}
-                    </Text>
-                    <Text className="text-label text-muted-foreground">
-                      {ticket.checkedInAt
-                        ? `Đã soát ${formatDateTime(ticket.checkedInAt)}`
-                        : 'Chưa qua cổng'}
-                    </Text>
+                  className="gap-2 rounded-control bg-secondary px-3 py-2">
+                  <View className="flex-row items-start gap-2">
+                    <View className="flex-1 gap-0.5">
+                      <Text className="font-mono text-label font-semibold text-foreground">
+                        {truncateId(ticket.id)}
+                      </Text>
+                      {recipient ? (
+                        <Text className="text-label text-muted-foreground">
+                          Người nhận: {recipient}
+                          {recipientEmail ? ` · ${recipientEmail}` : ''}
+                        </Text>
+                      ) : null}
+                      <Text className="text-label text-muted-foreground">
+                        {ticket.checkedInAt
+                          ? `Đã soát ${formatDateTime(ticket.checkedInAt)}`
+                          : 'Chưa qua cổng'}
+                      </Text>
+                    </View>
+                    <BadgeTone label={ticketState.label} tone={ticketState.tone} />
                   </View>
-                  <BadgeTone label={ticketState.label} tone={ticketState.tone} />
                   <Button
-                    variant="secondary"
-                    className="min-h-11"
+                    className="min-h-12 self-start"
                     accessibilityLabel={`Xem vé ${truncateId(ticket.id)}`}
                     onPress={() => router.push(org.ticket(ticket.id))}>
-                    <Text>Xem</Text>
+                    <Text>Xem vé</Text>
                   </Button>
                 </View>
               );
@@ -204,6 +339,56 @@ export default function OrganizerOrderDetailScreen() {
           )}
         </CardContent>
       </Card>
+
+      <ModalSheet
+        visible={refundOpen}
+        title="Xác nhận đã chuyển khoản hoàn tiền"
+        onClose={() => {
+          if (!approveRefund.isPending) setRefundOpen(false);
+        }}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              className="min-h-12 flex-1"
+              disabled={approveRefund.isPending}
+              onPress={() => setRefundOpen(false)}>
+              <Text>Huỷ</Text>
+            </Button>
+            <Button
+              className="min-h-12 flex-1"
+              disabled={!refundReference.trim() || approveRefund.isPending}
+              onPress={() => void submitRefund()}>
+              <Text>{approveRefund.isPending ? 'Đang duyệt…' : 'Xác nhận đã chuyển'}</Text>
+            </Button>
+          </>
+        }>
+        <Text className="text-body text-muted-foreground">
+          Chỉ xác nhận sau khi tiền đã tới tài khoản khách. Mã giao dịch được lưu vào đơn để đối
+          soát.
+        </Text>
+        <Field label="Mã giao dịch chuyển khoản">
+          <Input
+            accessibilityLabel="Mã giao dịch chuyển khoản"
+            placeholder="Ví dụ: VCB-123456"
+            value={refundReference}
+            onChangeText={setRefundReference}
+            editable={!approveRefund.isPending}
+          />
+        </Field>
+        <Field label="Ghi chú (tuỳ chọn)">
+          <Input
+            accessibilityLabel="Ghi chú hoàn tiền"
+            placeholder="Thông tin thêm cho kế toán"
+            value={refundNote}
+            onChangeText={setRefundNote}
+            editable={!approveRefund.isPending}
+          />
+        </Field>
+        {refundError ? (
+          <Notice tone="error" title="Chưa duyệt được hoàn tiền" message={refundError} />
+        ) : null}
+      </ModalSheet>
     </Screen>
   );
 }

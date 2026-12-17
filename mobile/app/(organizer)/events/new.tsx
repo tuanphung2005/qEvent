@@ -11,13 +11,28 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { useCreateEvent } from '@/features/organizer/api';
-import { Field, Notice, ScreenHeader, asApiError } from '@/features/organizer/components';
-import { eventErrorText, fromLocalDateTimeInput } from '@/features/organizer/format';
+import {
+  Field,
+  FilterChips,
+  Notice,
+  ScreenHeader,
+  asApiError,
+} from '@/features/organizer/components';
+import {
+  EVENT_STATUS,
+  EVENT_STATUSES,
+  eventErrorText,
+  fromLocalDateTimeInput,
+  type EventStatus,
+} from '@/features/organizer/format';
 import { useEventSelection } from '@/features/organizer/event-selection';
 import { org } from '@/features/organizer/navigation';
 
 type FormErrors = Partial<
-  Record<'name' | 'venue' | 'startTime' | 'endTime' | 'maxCapacity', string>
+  Record<
+    'name' | 'venue' | 'startTime' | 'endTime' | 'maxCapacity' | 'salesStartAt' | 'salesEndAt',
+    string
+  >
 >;
 
 export default function NewEventScreen() {
@@ -30,6 +45,9 @@ export default function NewEventScreen() {
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
   const [maxCapacity, setMaxCapacity] = useState('100');
+  const [status, setStatus] = useState<EventStatus>('PUBLISHED');
+  const [salesStartAt, setSalesStartAt] = useState('');
+  const [salesEndAt, setSalesEndAt] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const canCreate = user?.role === 'ORGANIZER';
@@ -39,6 +57,8 @@ export default function NewEventScreen() {
     startIso?: string;
     endIso?: string;
     capacity?: number;
+    salesStartIso?: string | null;
+    salesEndIso?: string | null;
   } {
     const next: FormErrors = {};
     if (!name.trim()) next.name = 'Nhập tên sự kiện.';
@@ -60,6 +80,21 @@ export default function NewEventScreen() {
       next.startTime = 'Giờ bắt đầu không được ở quá khứ.';
     }
 
+    const salesStartIso = salesStartAt.trim() ? fromLocalDateTimeInput(salesStartAt) : null;
+    const salesEndIso = salesEndAt.trim() ? fromLocalDateTimeInput(salesEndAt) : null;
+    if (salesStartAt.trim() && !salesStartIso) {
+      next.salesStartAt = 'Sai định dạng YYYY-MM-DDTHH:mm.';
+    }
+    if (salesEndAt.trim() && !salesEndIso) {
+      next.salesEndAt = 'Sai định dạng YYYY-MM-DDTHH:mm.';
+    }
+    if (salesStartIso && salesEndIso && Date.parse(salesEndIso) <= Date.parse(salesStartIso)) {
+      next.salesEndAt = 'Dừng bán phải sau mở bán.';
+    }
+    if (salesEndIso && startIso && Date.parse(salesEndIso) > Date.parse(startIso)) {
+      next.salesEndAt = 'Bán vé phải kết thúc trước giờ khai mạc.';
+    }
+
     const capacity = Number(maxCapacity);
     if (!Number.isInteger(capacity) || capacity < 1) {
       next.maxCapacity = 'Sức chứa là số nguyên từ 1 trở lên.';
@@ -71,6 +106,8 @@ export default function NewEventScreen() {
       startIso: startIso ?? undefined,
       endIso: endIso ?? undefined,
       capacity: Number.isInteger(capacity) ? capacity : undefined,
+      salesStartIso: salesStartIso ?? null,
+      salesEndIso: salesEndIso ?? null,
     };
   }
 
@@ -86,6 +123,9 @@ export default function NewEventScreen() {
         startTime: checked.startIso,
         endTime: checked.endIso,
         maxCapacity: checked.capacity,
+        status,
+        salesStartAt: checked.salesStartIso ?? null,
+        salesEndAt: checked.salesEndIso ?? null,
         rooms: [],
         sessions: [],
         ticketTypes: [],
@@ -193,6 +233,48 @@ export default function NewEventScreen() {
               keyboardType="number-pad"
               value={maxCapacity}
               onChangeText={setMaxCapacity}
+              editable={!createEvent.isPending}
+            />
+          </Field>
+
+          <Field label="Trạng thái bán">
+            <FilterChips
+              label="Trạng thái bán vé"
+              options={EVENT_STATUSES.map((value) => ({
+                value,
+                label: EVENT_STATUS[value].label,
+              }))}
+              value={status}
+              onChange={setStatus}
+            />
+          </Field>
+
+          <Field
+            label="Mở bán (tuỳ chọn)"
+            error={errors.salesStartAt}
+            hint="Giờ Việt Nam, định dạng YYYY-MM-DDTHH:mm.">
+            <Input
+              accessibilityLabel="Thời gian bắt đầu bán vé"
+              placeholder="2026-12-10T09:00"
+              value={salesStartAt}
+              onChangeText={setSalesStartAt}
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!createEvent.isPending}
+            />
+          </Field>
+
+          <Field
+            label="Dừng bán (tuỳ chọn)"
+            error={errors.salesEndAt}
+            hint="Không muộn hơn giờ khai mạc.">
+            <Input
+              accessibilityLabel="Thời gian dừng bán vé"
+              placeholder="2026-12-20T08:00"
+              value={salesEndAt}
+              onChangeText={setSalesEndAt}
+              autoCapitalize="none"
+              autoCorrect={false}
               editable={!createEvent.isPending}
             />
           </Field>

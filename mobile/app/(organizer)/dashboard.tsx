@@ -17,16 +17,22 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { useCheckinStats, useOrganizerEventScope } from '@/features/organizer/api';
+import {
+  useCheckinStats,
+  useOrganizerEventScope,
+  useSessionStats,
+} from '@/features/organizer/api';
 import {
   ActionRow,
   BadgeTone,
+  DetailRow,
   EmptyNotice,
   ErrorNotice,
   EventPicker,
   ScreenHeader,
   SkeletonList,
   StatTile,
+  asApiError,
 } from '@/features/organizer/components';
 import {
   EVENT_PHASE,
@@ -37,6 +43,7 @@ import {
   formatPercent,
   formatRange,
   formatTime,
+  gameStatus,
 } from '@/features/organizer/format';
 import { org, rememberStaffEvent } from '@/features/organizer/navigation';
 
@@ -46,6 +53,10 @@ export default function OrganizerDashboardScreen() {
   const { events, eventsQuery, eventId, select, selectedEvent, ready } = useOrganizerEventScope();
   const statsQuery = useCheckinStats(eventId);
   const stats = statsQuery.data;
+  const session =
+    selectedEvent?.sessions.find((item) => item.isLive) ?? selectedEvent?.sessions[0] ?? null;
+  const sessionStatsQuery = useSessionStats(session?.id);
+  const sessionStats = sessionStatsQuery.data;
   const canCreate = user?.role === 'ORGANIZER';
 
   async function openStaffScreen(target: '/(staff)/scanner' | '/(staff)/sync') {
@@ -208,6 +219,78 @@ export default function OrganizerDashboardScreen() {
       {selectedEvent ? (
         <Card className="shadow-none">
           <CardHeader className="px-4">
+            <CardTitle className="text-section">Phiên đang diễn ra</CardTitle>
+          </CardHeader>
+          <CardContent className="gap-3 px-4">
+            {!session ? (
+              <>
+                <Text className="text-label text-muted-foreground">
+                  Sự kiện chưa có phiên nào.
+                </Text>
+                <Button
+                  variant="secondary"
+                  className="min-h-12 self-start"
+                  onPress={() => router.push(org.eventSessions(selectedEvent.id))}>
+                  <Text>Thêm phiên</Text>
+                </Button>
+              </>
+            ) : (
+              <>
+                <View className="gap-0.5">
+                  <Text className="text-body font-medium text-foreground">{session.title}</Text>
+                  <Text className="text-label text-muted-foreground">
+                    {session.speaker} · {session.isLive ? 'Đang live' : 'Chưa live'}
+                  </Text>
+                </View>
+                {sessionStatsQuery.isLoading ? <SkeletonList rows={1} /> : null}
+                {sessionStatsQuery.isError ? (
+                  <Text className="text-label text-destructive-strong">
+                    {asApiError(sessionStatsQuery.error).message}
+                  </Text>
+                ) : null}
+                {sessionStats ? (
+                  <View className="gap-1">
+                    <DetailRow
+                      label="Câu hỏi"
+                      value={formatNumber(sessionStats.questions.total)}
+                    />
+                    {sessionStats.questions.topQuestion ? (
+                      <Text className="text-label text-muted-foreground" numberOfLines={2}>
+                        Nổi bật: {sessionStats.questions.topQuestion.content}
+                      </Text>
+                    ) : null}
+                    <DetailRow
+                      label="Poll đang mở"
+                      value={
+                        sessionStats.activePoll
+                          ? `${sessionStats.activePoll.title} · ${formatNumber(sessionStats.activePoll.totalVotes)} lượt`
+                          : 'Không có'
+                      }
+                    />
+                    <DetailRow
+                      label="Quiz"
+                      value={
+                        sessionStats.game
+                          ? `${gameStatus(sessionStats.game.status).label} · câu ${sessionStats.game.currentQuestionIndex + 1}/${sessionStats.game.totalQuestions}`
+                          : 'Chưa mở'
+                      }
+                    />
+                  </View>
+                ) : null}
+                <Button
+                  className="min-h-12"
+                  onPress={() => router.push(org.engagement(session.id))}>
+                  <Text>Điều khiển tương tác</Text>
+                </Button>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {selectedEvent ? (
+        <Card className="shadow-none">
+          <CardHeader className="px-4">
             <CardTitle className="text-section">Thao tác nhanh</CardTitle>
           </CardHeader>
           <CardContent className="gap-2 px-4">
@@ -275,8 +358,8 @@ export default function OrganizerDashboardScreen() {
                   </View>
                   <View className="flex-row gap-2">
                     <Button
-                      variant={isSelected ? 'secondary' : 'outline'}
-                      className="min-h-11 flex-1"
+                      variant="secondary"
+                      className="min-h-11 flex-1 bg-card"
                       accessibilityLabel={`Chọn sự kiện ${event.name}`}
                       disabled={isSelected}
                       onPress={() => select(event.id)}>
@@ -284,7 +367,7 @@ export default function OrganizerDashboardScreen() {
                     </Button>
                     <Button
                       variant="secondary"
-                      className="min-h-11 flex-1"
+                      className="min-h-11 flex-1 bg-card"
                       accessibilityLabel={`Mở sự kiện ${event.name}`}
                       onPress={() => router.push(org.event(event.id))}>
                       <Text>Mở</Text>

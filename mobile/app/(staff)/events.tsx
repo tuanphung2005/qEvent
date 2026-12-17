@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import {
   AlertTriangleIcon,
   CalendarDaysIcon,
@@ -40,6 +40,8 @@ type StaffEvent = {
   venue: string;
   startTime: string;
 };
+
+const ENGAGEMENT_HREF = '/(staff)/engagement' as unknown as Href;
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -301,6 +303,14 @@ export default function StaffEventsScreen() {
       ) : (
         <Text className="text-label text-muted-foreground">Chưa chọn sự kiện.</Text>
       )}
+
+      <Button
+        variant="secondary"
+        className="min-h-12"
+        disabled={!selection?.eventId}
+        onPress={() => router.navigate(ENGAGEMENT_HREF)}>
+        <Text>Điều khiển tương tác</Text>
+      </Button>
 
       <Button
         testID="staff-open-scanner"

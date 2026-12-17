@@ -41,6 +41,7 @@ export default function StaffLayout() {
           tabBarIcon: ({ color, size }) => <Icon as={RefreshCwIcon} color={color} size={size} />,
         }}
       />
+      <Tabs.Screen name="engagement" options={{ href: null, title: 'Tương tác' }} />
       <Tabs.Screen
         name="profile"
         options={{

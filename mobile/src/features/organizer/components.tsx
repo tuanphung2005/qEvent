@@ -11,6 +11,7 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError, toNetworkError } from '@/api/errors';
 import { Badge } from '@/components/ui/badge';
@@ -276,6 +277,8 @@ export function ModalSheet({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const insets = useSafeAreaInsets();
+
   return (
     <Modal
       visible={visible}
@@ -292,8 +295,10 @@ export function ModalSheet({
           accessibilityLabel="Đóng bảng"
           onPress={onClose}
         />
-        <View className="max-h-[92%] rounded-t-card bg-card">
-          <View className="flex-row items-center justify-between gap-3 border-b border-border px-4 py-3">
+        <View
+          className="max-h-[92%] rounded-t-card bg-card"
+          style={{ paddingBottom: Math.max(insets.bottom, 8) }}>
+          <View className="flex-row items-center justify-between gap-3 px-4 py-3">
             <Text className="flex-1 text-section text-foreground">{title}</Text>
             <Button variant="ghost" size="icon" accessibilityLabel="Đóng" onPress={onClose}>
               <Icon as={XIcon} className="size-5 text-muted-foreground" />
@@ -304,9 +309,7 @@ export function ModalSheet({
             contentContainerStyle={{ gap: 12, padding: 16 }}>
             {children}
           </ScrollView>
-          {footer ? (
-            <View className="flex-row gap-2 border-t border-border px-4 py-3">{footer}</View>
-          ) : null}
+          {footer ? <View className="flex-row gap-2 px-4 py-3">{footer}</View> : null}
         </View>
       </KeyboardAvoidingView>
     </Modal>

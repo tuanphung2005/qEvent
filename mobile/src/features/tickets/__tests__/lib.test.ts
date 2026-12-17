@@ -41,6 +41,12 @@ describe('ticketStatus', () => {
     });
   });
 
+  it('prompts payment while a pending-payment order is awaiting the provider', () => {
+    expect(
+      ticketStatus(ticket({ status: 'PENDING_PAYMENT', orderStatus: 'PENDING_PAYMENT' }))
+    ).toEqual({ label: 'Chờ thanh toán', tone: 'warning' });
+  });
+
   it('reports a checked-in ticket', () => {
     expect(ticketStatus(ticket({ status: 'CHECKED_IN' }))).toEqual({
       label: 'Đã check-in',

@@ -185,6 +185,16 @@ export default function OrganizerTicketDetailScreen() {
           <Text selectable className="text-label text-muted-foreground">
             {ticket.attendee.email}
           </Text>
+          {ticket.holderName && ticket.holderName !== ticket.attendee.fullName ? (
+            <DetailRow
+              label="Người nhận vé"
+              value={
+                ticket.holderEmail
+                  ? `${ticket.holderName} · ${ticket.holderEmail}`
+                  : ticket.holderName
+              }
+            />
+          ) : null}
           <DetailRow label="Phát hành" value={formatDateTime(ticket.createdAt)} />
           <DetailRow
             label="Check-in"

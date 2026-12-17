@@ -5,12 +5,14 @@ import {
   CheckCircle2Icon,
   ClockIcon,
   MapPinIcon,
+  UserRoundIcon,
   WifiOffIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { serverNow } from '@/api/client';
+import { useAuth } from '@/auth/auth-context';
 import { ErrorState } from '@/components/error-state';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
@@ -33,6 +35,7 @@ export default function TicketDetailScreen() {
   const params = useLocalSearchParams<{ ticketId: string; eventId?: string }>();
   const ticketId = param(params.ticketId) ?? '';
   const eventIdParam = param(params.eventId);
+  const { user } = useAuth();
 
   const tickets = useMyTickets();
   const ticket = tickets.data?.find((item) => item.id === ticketId);
@@ -105,6 +108,15 @@ export default function TicketDetailScreen() {
             {event.data ? formatDateTime(event.data.startTime) : '—'}
           </Text>
         </View>
+        {ticket?.holderName && ticket.holderName !== user?.fullName ? (
+          <View className="flex-row items-center gap-2">
+            <Icon as={UserRoundIcon} className="size-4 text-muted-foreground" />
+            <Text className="flex-1 text-body text-muted-foreground">
+              Người nhận vé: {ticket.holderName}
+              {ticket.holderEmail ? ` · ${ticket.holderEmail}` : ''}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {checkedIn ? (

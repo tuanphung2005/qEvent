@@ -84,6 +84,7 @@ export default function OrganizerLayout() {
       <Tabs.Screen name="tickets/[ticketId]" options={{ href: null, title: 'Chi tiết vé' }} />
       <Tabs.Screen name="orders/index" options={{ href: null, title: 'Đơn hàng' }} />
       <Tabs.Screen name="orders/[orderId]" options={{ href: null, title: 'Chi tiết đơn' }} />
+      <Tabs.Screen name="engagement" options={{ href: null, title: 'Tương tác' }} />
     </Tabs>
   );
 }

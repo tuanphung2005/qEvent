@@ -23,3 +23,17 @@ const TICKET_STATUS_LABEL: Record<string, string> = {
 export function ticketStatusLabel(status: string): string {
   return TICKET_STATUS_LABEL[status] ?? status;
 }
+
+const PAYMENT_METHOD_LABEL: Record<string, string> = {
+  PAYOS: 'Chuyển khoản QR (PayOS)',
+  MOMO: 'MoMo',
+};
+
+export function paymentMethodLabel(method: string | null | undefined): string {
+  if (!method) return 'Chưa chọn phương thức';
+  return PAYMENT_METHOD_LABEL[method] ?? method;
+}
+
+export function orderSourceLabel(source: string | null | undefined): string {
+  return source === 'INVITE' ? 'Lời mời' : 'Mua vé';
+}

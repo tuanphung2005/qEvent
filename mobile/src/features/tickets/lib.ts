@@ -15,13 +15,13 @@ export type TicketVisualStatus = {
 /** Order status wins: a paid ticket from an unconfirmed order cannot be used. */
 export function ticketStatus(ticket: TicketSummary): TicketVisualStatus {
   if (ticket.status === 'CANCELLED') return { label: 'Đã huỷ', tone: 'danger' };
+  if (ticket.status === 'PENDING_PAYMENT') {
+    return { label: 'Chờ thanh toán', tone: 'warning' };
+  }
   if (ticket.orderStatus !== 'CONFIRMED') {
     return { label: 'Đơn chưa xác nhận', tone: 'warning' };
   }
   if (ticket.status === 'CHECKED_IN') return { label: 'Đã check-in', tone: 'success' };
-  if (ticket.status === 'PENDING_PAYMENT') {
-    return { label: 'Chờ thanh toán', tone: 'warning' };
-  }
   return { label: 'Hợp lệ', tone: 'success' };
 }
 

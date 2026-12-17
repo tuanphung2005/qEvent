@@ -1,16 +1,18 @@
 import { router } from 'expo-router';
 import { ChevronRightIcon, TicketIcon } from 'lucide-react-native';
 import { useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
 import { ErrorState } from '@/components/error-state';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
+import { ModalSheet } from '@/features/organizer/components';
 import { formatDateTime } from '@/lib/format';
 import { StatusPill } from '@/features/tickets/components/status-pill';
 import {
@@ -79,17 +81,9 @@ function TicketSkeleton() {
   );
 }
 
-function Header({ name }: { name: string | undefined }) {
-  return (
-    <View className="gap-1 pb-2">
-      <Text className="text-display text-foreground">Vé của tôi</Text>
-      <Text className="text-body text-muted-foreground">Xin chào, {name ?? 'bạn'}.</Text>
-    </View>
-  );
-}
-
 export default function AttendeeTicketsScreen() {
   const { user } = useAuth();
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteCode, setInviteCode] = useState('');
   const tickets = useMyTickets();
   const events = useEvents(tickets.data?.map((ticket) => ticket.eventId) ?? []);
@@ -111,57 +105,13 @@ export default function AttendeeTicketsScreen() {
   if (loading) {
     return (
       <Screen scroll contentClassName="gap-3 pb-8" edges={['top', 'left', 'right']}>
-        <Header name={user?.fullName} />
+        <View className="gap-1 pb-2">
+          <Text className="text-display text-foreground">Vé của tôi</Text>
+          <Text className="text-body text-muted-foreground">Xin chào, {user?.fullName ?? 'bạn'}.</Text>
+        </View>
         <TicketSkeleton />
         <TicketSkeleton />
         <TicketSkeleton />
-      </Screen>
-    );
-  }
-
-  if (rows.length === 0) {
-    return (
-      <Screen contentClassName="p-0" edges={['top', 'left', 'right']}>
-        <ScrollView
-          contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}
-          keyboardShouldPersistTaps="handled">
-          <Header name={user?.fullName} />
-          <View className="items-center gap-3 rounded-card bg-card px-6 py-10 shadow-sm shadow-black/5">
-            <View className="size-14 items-center justify-center rounded-full bg-secondary">
-              <Icon as={TicketIcon} className="size-7 text-muted-foreground" />
-            </View>
-            <Text className="text-section text-foreground">Chưa có vé nào</Text>
-            <Text className="text-center text-body text-muted-foreground">
-              Vé sẽ xuất hiện ở đây sau khi bạn nhận lời mời hoặc đơn vé được xác nhận.
-            </Text>
-            <View className="w-full gap-2 pt-2">
-              <Text className="text-label text-muted-foreground">Có mã mời?</Text>
-              <Input
-                accessibilityLabel="Mã mời"
-                className="min-h-12 border-0 bg-secondary text-body"
-                placeholder="Dán mã mời từ ban tổ chức"
-                autoCapitalize="none"
-                autoCorrect={false}
-                value={inviteCode}
-                onChangeText={setInviteCode}
-              />
-              <Button
-                className="min-h-12"
-                disabled={!inviteCode.trim()}
-                onPress={() =>
-                  router.push({
-                    pathname: '/join/[code]',
-                    params: { code: inviteCode.trim() },
-                  })
-                }>
-                <Text>Mở lời mời</Text>
-              </Button>
-            </View>
-            <Button variant="outline" className="mt-1 min-h-12" onPress={() => tickets.refetch()}>
-              <Text>Tải lại</Text>
-            </Button>
-          </View>
-        </ScrollView>
       </Screen>
     );
   }
@@ -184,8 +134,22 @@ export default function AttendeeTicketsScreen() {
           />
         }
         ListHeaderComponent={
-          <View className="gap-2">
-            <Header name={user?.fullName} />
+          <View className="gap-2 pb-2">
+            <View className="flex-row items-start gap-3">
+              <View className="flex-1 gap-1">
+                <Text className="text-display text-foreground">Vé của tôi</Text>
+                <Text className="text-body text-muted-foreground">
+                  Xin chào, {user?.fullName ?? 'bạn'}.
+                </Text>
+              </View>
+              <Button
+                variant="secondary"
+                className="min-h-12"
+                accessibilityLabel="Nhập mã mời"
+                onPress={() => setInviteOpen(true)}>
+                <Text>Mã mời</Text>
+              </Button>
+            </View>
             {events.error ? (
               <Text className="text-label text-destructive-strong">
                 Không tải được thông tin sự kiện. Kéo xuống để thử lại.
@@ -193,10 +157,57 @@ export default function AttendeeTicketsScreen() {
             ) : null}
           </View>
         }
+        ListEmptyComponent={
+          <Card className="gap-3 py-8">
+            <CardContent className="items-center gap-2 px-6">
+              <View className="size-14 items-center justify-center rounded-full bg-secondary">
+                <Icon as={TicketIcon} className="size-7 text-muted-foreground" />
+              </View>
+              <Text className="text-section text-foreground">Chưa có vé nào</Text>
+              <Text className="text-center text-body text-muted-foreground">
+                Vé xuất hiện sau khi bạn nhận lời mời hoặc đơn vé được xác nhận.
+              </Text>
+              <Button
+                variant="secondary"
+                className="mt-1 min-h-12"
+                onPress={() => setInviteOpen(true)}>
+                <Text>Nhập mã mời</Text>
+              </Button>
+            </CardContent>
+          </Card>
+        }
         renderItem={({ item }) => (
           <TicketCard ticket={item} event={events.byId.get(item.eventId)} />
         )}
       />
+
+      <ModalSheet
+        visible={inviteOpen}
+        title="Mở lời mời"
+        onClose={() => setInviteOpen(false)}>
+        <Text className="text-body text-muted-foreground">
+          Dán mã mời bạn nhận được từ ban tổ chức để xem sự kiện và nhận vé.
+        </Text>
+        <Input
+          accessibilityLabel="Mã mời"
+          placeholder="Ví dụ: QE-INV-7F3A91C2"
+          autoCapitalize="none"
+          autoCorrect={false}
+          value={inviteCode}
+          onChangeText={setInviteCode}
+        />
+        <Button
+          className="min-h-12"
+          disabled={!inviteCode.trim()}
+          onPress={() => {
+            const code = inviteCode.trim();
+            setInviteOpen(false);
+            setInviteCode('');
+            router.push({ pathname: '/join/[code]', params: { code } });
+          }}>
+          <Text>Mở lời mời</Text>
+        </Button>
+      </ModalSheet>
     </Screen>
   );
 }

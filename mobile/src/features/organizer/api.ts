@@ -29,7 +29,11 @@ export type CreateInviteInput = AdmissionComponents['schemas']['InviteCreateRequ
 export type StaffTicket = AdmissionComponents['schemas']['StaffTicket'];
 export type StaffTicketDetail = AdmissionComponents['schemas']['TicketDetailResponse'];
 export type StaffOrder = AdmissionComponents['schemas']['StaffOrder'];
+export type StaffOrderDetail = AdmissionComponents['schemas']['OrderDetailResponse'];
 export type Order = AdmissionComponents['schemas']['Order'];
+export type PaymentTransaction = AdmissionComponents['schemas']['PaymentTransaction'];
+export type ManagedUserAssignment = AdmissionComponents['schemas']['ManagedUserAssignment'];
+export type ApproveRefundInput = AdmissionComponents['schemas']['ApproveRefundRequest'];
 export type CheckinFeedItem = AdmissionComponents['schemas']['CheckinFeedItem'];
 export type AdmissionStats = AdmissionComponents['schemas']['AdmissionStatsResponse'];
 export type QrTokenResponse = AdmissionComponents['schemas']['QrTokenResponse'];
@@ -50,6 +54,7 @@ export const organizerKeys = {
   order: (orderId: string) => ['organizer', 'orders', 'detail', orderId] as const,
   checkins: (eventId: string, gate: string) => ['organizer', 'checkins', eventId, gate] as const,
   users: (role: 'HOST' | 'STAFF') => ['organizer', 'users', role] as const,
+  userAssignments: (userId: string) => ['organizer', 'users', 'assignments', userId] as const,
   hosts: (eventId: string) => ['organizer', 'events', eventId, 'hosts'] as const,
   staff: (eventId: string) => ['organizer', 'events', eventId, 'staff'] as const,
   invites: (eventId: string) => ['organizer', 'invites', eventId] as const,
@@ -117,6 +122,22 @@ export function useUpdateEvent(eventId: string) {
     onSuccess: (event) => {
       queryClient.setQueryData(organizerKeys.event(event.id), event);
       void queryClient.invalidateQueries({ queryKey: organizerKeys.events });
+    },
+  });
+}
+
+export function useDeleteEvent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (eventId: string) => {
+      const result = await api.DELETE('/api/events/{id}', {
+        params: { path: { id: eventId }, header: ORGANIZER_HEADER },
+      });
+      return unwrap(result);
+    },
+    onSuccess: (_data, eventId) => {
+      void queryClient.invalidateQueries({ queryKey: organizerKeys.events });
+      queryClient.removeQueries({ queryKey: organizerKeys.event(eventId) });
     },
   });
 }
@@ -254,6 +275,32 @@ export function useCreateManagedUser() {
     onSuccess: (_user, variables) => {
       void queryClient.invalidateQueries({ queryKey: organizerKeys.users(variables.role) });
       void queryClient.invalidateQueries({ queryKey: ['organizer', 'users'] });
+    },
+  });
+}
+
+export function useManagedUserAssignments(userId: string | null) {
+  return useQuery({
+    queryKey: organizerKeys.userAssignments(userId ?? 'none'),
+    queryFn: async () => {
+      if (!userId) throw new Error('Chưa chọn tài khoản.');
+      return unwrap(
+        await api.GET('/api/users/{id}/assignments', { params: { path: { id: userId } } })
+      ).assignments;
+    },
+    enabled: Boolean(userId),
+  });
+}
+
+export function useDeleteManagedUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (userId: string) => {
+      const result = await api.DELETE('/api/users/{id}', { params: { path: { id: userId } } });
+      return unwrap(result);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['organizer'] });
     },
   });
 }
@@ -424,6 +471,7 @@ export function useTicketQrToken(ticketId: string | undefined) {
 export type OrdersFilter = {
   eventId: string;
   status?: OrderStatus;
+  source?: 'PURCHASE' | 'INVITE';
   q?: string;
   cursor?: string;
 };
@@ -452,9 +500,40 @@ export function useStaffOrder(orderId: string | undefined) {
         params: { path: { id: requireId(orderId, 'Đơn hàng') } },
       });
       recordServerDate(result.response);
-      return unwrap(result).order;
+      return unwrap(result);
     },
     enabled: Boolean(orderId),
+  });
+}
+
+export function useApproveRefund(orderId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: ApproveRefundInput) =>
+      unwrap(
+        await api.POST('/api/orders/{id}/approve-refund', {
+          params: { path: { id: requireId(orderId, 'Đơn hàng') } },
+          body: input,
+        })
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: organizerKeys.order(orderId ?? 'none') });
+      void queryClient.invalidateQueries({ queryKey: ['organizer', 'orders'] });
+    },
+  });
+}
+
+export function useSessionStats(sessionId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['organizer', 'session-stats', sessionId ?? 'none'],
+    queryFn: async () => {
+      const result = await api.GET('/api/sessions/{sessionId}/stats', {
+        params: { path: { sessionId: requireId(sessionId, 'Phiên') } },
+      });
+      recordServerDate(result.response);
+      return unwrap(result);
+    },
+    enabled: Boolean(sessionId),
   });
 }
 

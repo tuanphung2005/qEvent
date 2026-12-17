@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { CalendarPlusIcon, SearchIcon } from 'lucide-react-native';
+import { CalendarPlusIcon, SearchIcon, Trash2Icon } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
@@ -10,19 +10,24 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
-import { useOrganizerEvents } from '@/features/organizer/api';
+import { useDeleteEvent, useOrganizerEvents, type Event } from '@/features/organizer/api';
 import { useEventSelection } from '@/features/organizer/event-selection';
 import {
   BadgeTone,
   EmptyNotice,
   ErrorNotice,
   FilterChips,
+  ModalSheet,
+  Notice,
   ScreenHeader,
   SkeletonList,
+  asApiError,
 } from '@/features/organizer/components';
 import {
   EVENT_PHASE,
+  eventErrorText,
   eventPhase,
+  eventStatus,
   formatNumber,
   formatPercent,
   formatRange,
@@ -47,7 +52,31 @@ export default function OrganizerEventsScreen() {
   const events = useMemo(() => eventsQuery.data?.events ?? [], [eventsQuery.data]);
   const [search, setSearch] = useState('');
   const [phase, setPhase] = useState<PhaseFilter>('ALL');
+  const [eventToDelete, setEventToDelete] = useState<Event | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const deleteEvent = useDeleteEvent();
   const canCreate = user?.role === 'ORGANIZER';
+  const deleteBlocked = eventToDelete
+    ? eventToDelete.reservedCount > 0 ||
+      eventToDelete.ticketTypes.some((ticketType) => ticketType.soldCount > 0)
+    : false;
+
+  function openDelete(event: Event) {
+    setDeleteError(null);
+    setEventToDelete(event);
+  }
+
+  async function confirmDelete() {
+    if (!eventToDelete) return;
+    setDeleteError(null);
+    try {
+      await deleteEvent.mutateAsync(eventToDelete.id);
+      if (selection.eventId === eventToDelete.id) selection.select(null);
+      setEventToDelete(null);
+    } catch (error) {
+      setDeleteError(eventErrorText(asApiError(error)));
+    }
+  }
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -148,6 +177,7 @@ export default function OrganizerEventsScreen() {
 
       {filtered.map((event) => {
         const eventState = eventPhase(event);
+        const lifecycle = eventStatus(event.status);
         const reservedRatio =
           event.maxCapacity > 0 ? Math.min(1, event.reservedCount / event.maxCapacity) : 0;
         const soldTickets = event.ticketTypes.reduce((sum, type) => sum + type.soldCount, 0);
@@ -155,15 +185,17 @@ export default function OrganizerEventsScreen() {
         return (
           <Card key={event.id} className="shadow-none">
             <CardContent className="gap-3 p-4">
-              <View className="flex-row items-start gap-2">
-                <View className="flex-1 gap-0.5">
-                  <Text className="text-section text-foreground">{event.name}</Text>
-                  <Text className="text-label text-muted-foreground">{event.venue}</Text>
-                </View>
+              <View className="gap-0.5">
+                <Text className="text-section text-foreground">{event.name}</Text>
+                <Text className="text-label text-muted-foreground">{event.venue}</Text>
+              </View>
+
+              <View className="flex-row flex-wrap items-center gap-2">
                 <BadgeTone
                   label={EVENT_PHASE[eventState].label}
                   tone={EVENT_PHASE[eventState].tone}
                 />
+                <BadgeTone label={lifecycle.label} tone={lifecycle.tone} />
               </View>
 
               <Text className="text-label text-muted-foreground">
@@ -178,34 +210,38 @@ export default function OrganizerEventsScreen() {
                   />
                 </View>
                 <Text className="text-label text-muted-foreground">
-                  Đã giữ chỗ {formatNumber(event.reservedCount)} / {formatNumber(event.maxCapacity)}{' '}
-                  · {formatPercent(event.reservedCount, event.maxCapacity)}
+                  Đã giữ chỗ {formatNumber(event.reservedCount)}/{formatNumber(event.maxCapacity)} ·{' '}
+                  {formatPercent(event.reservedCount, event.maxCapacity)}
                 </Text>
               </View>
 
-              <View className="flex-row flex-wrap gap-x-3 gap-y-1">
-                <Text className="text-label text-muted-foreground">
-                  {formatNumber(event.rooms.length)} phòng
-                </Text>
-                <Text className="text-label text-muted-foreground">
-                  {formatNumber(event.sessions.length)} phiên
-                </Text>
-                <Text className="text-label text-muted-foreground">
-                  {formatNumber(event.ticketTypes.length)} loại vé · {formatNumber(soldTickets)} đã
-                  bán
-                </Text>
-              </View>
+              <Text className="text-label text-muted-foreground">
+                {formatNumber(event.rooms.length)} phòng · {formatNumber(event.sessions.length)} phiên ·{' '}
+                {formatNumber(event.ticketTypes.length)} loại vé · {formatNumber(soldTickets)} đã bán
+              </Text>
 
-              <Button
-                variant="secondary"
-                className="self-start"
-                accessibilityLabel={`Mở chi tiết sự kiện ${event.name}`}
-                onPress={() => {
-                  selection.select(event.id);
-                  router.push(org.event(event.id));
-                }}>
-                <Text>Chi tiết sự kiện</Text>
-              </Button>
+              <View className="flex-row items-center gap-2">
+                <Button
+                  variant="secondary"
+                  className="min-h-12 flex-1"
+                  accessibilityLabel={`Mở chi tiết sự kiện ${event.name}`}
+                  onPress={() => {
+                    selection.select(event.id);
+                    router.push(org.event(event.id));
+                  }}>
+                  <Text>Chi tiết</Text>
+                </Button>
+                {canCreate ? (
+                  <Button
+                    variant="ghost"
+                    className="min-h-12"
+                    accessibilityLabel={`Xoá sự kiện ${event.name}`}
+                    onPress={() => openDelete(event)}>
+                    <Icon as={Trash2Icon} className="size-4 text-destructive-strong" />
+                    <Text className="text-destructive-strong">Xoá</Text>
+                  </Button>
+                ) : null}
+              </View>
             </CardContent>
           </Card>
         );
@@ -219,6 +255,55 @@ export default function OrganizerEventsScreen() {
           <Text>Làm mới</Text>
         </Button>
       ) : null}
+
+      <ModalSheet
+        visible={eventToDelete !== null}
+        title="Xoá sự kiện?"
+        onClose={() => {
+          if (!deleteEvent.isPending) {
+            setEventToDelete(null);
+            setDeleteError(null);
+          }
+        }}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              className="min-h-12 flex-1"
+              disabled={deleteEvent.isPending}
+              onPress={() => {
+                setEventToDelete(null);
+                setDeleteError(null);
+              }}>
+              <Text>Huỷ</Text>
+            </Button>
+            <Button
+              variant="destructive"
+              className="min-h-12 flex-1"
+              disabled={deleteBlocked || deleteEvent.isPending}
+              onPress={() => void confirmDelete()}>
+              <Text>{deleteEvent.isPending ? 'Đang xoá…' : 'Xoá sự kiện'}</Text>
+            </Button>
+          </>
+        }>
+        {eventToDelete ? (
+          <>
+            <Text className="text-body text-muted-foreground">
+              {`${eventToDelete.name} cùng phòng, phiên, loại vé và phân công đội ngũ sẽ bị xoá. Không thể hoàn tác.`}
+            </Text>
+            {deleteBlocked ? (
+              <Notice
+                tone="error"
+                title="Sự kiện đã có vé bán hoặc ghế đang giữ"
+                message="Không thể xoá vì đơn vé bên dịch vụ soát vé vẫn tham chiếu sự kiện này."
+              />
+            ) : null}
+            {deleteError ? (
+              <Notice tone="error" title="Chưa xoá được sự kiện" message={deleteError} />
+            ) : null}
+          </>
+        ) : null}
+      </ModalSheet>
     </Screen>
   );
 }

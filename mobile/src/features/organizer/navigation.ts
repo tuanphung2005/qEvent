@@ -26,6 +26,10 @@ export const org = {
   orders: href('/(organizer)/orders'),
   order: (orderId: string) => href(`/(organizer)/orders/${orderId}`),
   checkins: href('/(organizer)/checkins'),
+  engagement: (sessionId?: string) =>
+    href(
+      `/(organizer)/engagement${sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ''}`
+    ),
   profile: href('/(organizer)/profile'),
   scanner: '/(staff)/scanner' as Href,
   sync: '/(staff)/sync' as Href,

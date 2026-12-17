@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 import { ApiError } from '@/api/errors';
 import { useAuth } from '@/auth/auth-context';
+import { postAuthTarget } from '@/auth/home';
 import { Screen } from '@/components/screen';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -37,8 +38,9 @@ function param(value: string | string[] | undefined): string {
 
 export default function RegisterScreen() {
   const { register } = useAuth();
-  const params = useLocalSearchParams<{ returnTo?: string }>();
+  const params = useLocalSearchParams<{ returnTo?: string; eventId?: string }>();
   const returnTo = param(params.returnTo);
+  const eventId = param(params.eventId);
   const [formError, setFormError] = useState<string | null>(null);
 
   const {
@@ -53,12 +55,8 @@ export default function RegisterScreen() {
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
     try {
-      await register(values.fullName, values.email, values.password);
-      if (returnTo) {
-        router.replace({ pathname: '/join/[code]', params: { code: returnTo } });
-      } else {
-        router.replace('/(attendee)/(tabs)/tickets');
-      }
+      const user = await register(values.fullName, values.email, values.password);
+      router.replace(postAuthTarget(user.role, { eventId, returnTo }));
     } catch (error) {
       setFormError(
         error instanceof ApiError && error.code === 'EMAIL_TAKEN'
@@ -228,7 +226,10 @@ export default function RegisterScreen() {
           onPress={() =>
             router.replace({
               pathname: '/(auth)/login',
-              params: returnTo ? { returnTo } : {},
+              params: {
+                ...(returnTo ? { returnTo } : {}),
+                ...(eventId ? { eventId } : {}),
+              },
             })
           }>
           <Text className="text-body font-semibold text-primary">Đăng nhập</Text>

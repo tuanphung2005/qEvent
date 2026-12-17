@@ -1,5 +1,10 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ScanLineIcon, UserRoundPlusIcon, UsersRoundIcon } from 'lucide-react-native';
+import {
+  ScanLineIcon,
+  Trash2Icon,
+  UserRoundPlusIcon,
+  UsersRoundIcon,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
@@ -14,8 +19,10 @@ import {
   useAssignEventHost,
   useAssignEventStaff,
   useCreateManagedUser,
+  useDeleteManagedUser,
   useEventHosts,
   useEventStaff,
+  useManagedUserAssignments,
   useManagedUsers,
   useOrganizerEvent,
   useUnassignEventHost,
@@ -26,6 +33,7 @@ import {
   BadgeTone,
   ErrorNotice,
   Field,
+  ModalSheet,
   Notice,
   ScreenHeader,
   SkeletonList,
@@ -55,6 +63,7 @@ export default function EventTeamScreen() {
   const assignStaff = useAssignEventStaff(eventId ?? '');
   const unassignStaff = useUnassignEventStaff(eventId ?? '');
   const createUser = useCreateManagedUser();
+  const deleteUser = useDeleteManagedUser();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -62,6 +71,28 @@ export default function EventTeamScreen() {
   const [role, setRole] = useState<'HOST' | 'STAFF'>('STAFF');
   const [createErrors, setCreateErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ManagedUser | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const assignmentsQuery = useManagedUserAssignments(deleteTarget?.id ?? null);
+  const assignments = assignmentsQuery.data ?? [];
+
+  function openDelete(account: ManagedUser) {
+    setDeleteError(null);
+    setDeleteTarget(account);
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleteError(null);
+    const name = deleteTarget.fullName;
+    try {
+      await deleteUser.mutateAsync(deleteTarget.id);
+      setDeleteTarget(null);
+      setNotice({ tone: 'success', message: `Đã xoá tài khoản ${name}.` });
+    } catch (error) {
+      setDeleteError(eventErrorText(asApiError(error)));
+    }
+  }
 
   const mutationPending =
     assignHost.isPending ||
@@ -320,14 +351,26 @@ export default function EventTeamScreen() {
                     </Text>
                   </View>
                   {canEdit ? (
-                    <Button
-                      variant="ghost"
-                      className="min-h-11"
-                      accessibilityLabel={`Bỏ phân công host ${account?.fullName ?? host.userId}`}
-                      disabled={mutationPending}
-                      onPress={() => confirmRemove('HOST', account, host.userId)}>
-                      <Text>Bỏ</Text>
-                    </Button>
+                    <>
+                      <Button
+                        variant="ghost"
+                        className="min-h-11"
+                        accessibilityLabel={`Bỏ phân công host ${account?.fullName ?? host.userId}`}
+                        disabled={mutationPending}
+                        onPress={() => confirmRemove('HOST', account, host.userId)}>
+                        <Text>Bỏ</Text>
+                      </Button>
+                      {account ? (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          accessibilityLabel={`Xoá tài khoản host ${account.fullName}`}
+                          disabled={deleteUser.isPending}
+                          onPress={() => openDelete(account)}>
+                          <Icon as={Trash2Icon} className="size-4 text-destructive-strong" />
+                        </Button>
+                      ) : null}
+                    </>
                   ) : null}
                 </View>
               );
@@ -357,6 +400,14 @@ export default function EventTeamScreen() {
                       disabled={mutationPending}
                       onPress={() => void assignHostToEvent(account)}>
                       <Text>Phân công</Text>
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      accessibilityLabel={`Xoá tài khoản host ${account.fullName}`}
+                      disabled={deleteUser.isPending}
+                      onPress={() => openDelete(account)}>
+                      <Icon as={Trash2Icon} className="size-4 text-destructive-strong" />
                     </Button>
                   </View>
                 ))
@@ -397,14 +448,26 @@ export default function EventTeamScreen() {
                     </Text>
                   </View>
                   {canEdit ? (
-                    <Button
-                      variant="ghost"
-                      className="min-h-11"
-                      accessibilityLabel={`Bỏ phân công nhân sự ${account?.fullName ?? member.userId}`}
-                      disabled={mutationPending}
-                      onPress={() => confirmRemove('STAFF', account, member.userId)}>
-                      <Text>Bỏ</Text>
-                    </Button>
+                    <>
+                      <Button
+                        variant="ghost"
+                        className="min-h-11"
+                        accessibilityLabel={`Bỏ phân công nhân sự ${account?.fullName ?? member.userId}`}
+                        disabled={mutationPending}
+                        onPress={() => confirmRemove('STAFF', account, member.userId)}>
+                        <Text>Bỏ</Text>
+                      </Button>
+                      {account ? (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          accessibilityLabel={`Xoá tài khoản nhân sự ${account.fullName}`}
+                          disabled={deleteUser.isPending}
+                          onPress={() => openDelete(account)}>
+                          <Icon as={Trash2Icon} className="size-4 text-destructive-strong" />
+                        </Button>
+                      ) : null}
+                    </>
                   ) : null}
                 </View>
               );
@@ -437,6 +500,14 @@ export default function EventTeamScreen() {
                       onPress={() => void assignStaffToEvent(account)}>
                       <Text>Phân công</Text>
                     </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      accessibilityLabel={`Xoá tài khoản nhân sự ${account.fullName}`}
+                      disabled={deleteUser.isPending}
+                      onPress={() => openDelete(account)}>
+                      <Icon as={Trash2Icon} className="size-4 text-destructive-strong" />
+                    </Button>
                   </View>
                 ))
               )}
@@ -444,6 +515,77 @@ export default function EventTeamScreen() {
           ) : null}
         </CardContent>
       </Card>
+
+      <ModalSheet
+        visible={deleteTarget !== null}
+        title="Xoá tài khoản?"
+        onClose={() => {
+          if (!deleteUser.isPending) {
+            setDeleteTarget(null);
+            setDeleteError(null);
+          }
+        }}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              className="min-h-12 flex-1"
+              disabled={deleteUser.isPending}
+              onPress={() => {
+                setDeleteTarget(null);
+                setDeleteError(null);
+              }}>
+              <Text>Huỷ</Text>
+            </Button>
+            <Button
+              variant="destructive"
+              className="min-h-12 flex-1"
+              disabled={
+                deleteUser.isPending || assignmentsQuery.isLoading || assignmentsQuery.isError
+              }
+              onPress={() => void confirmDelete()}>
+              <Text>{deleteUser.isPending ? 'Đang xoá…' : 'Xoá tài khoản'}</Text>
+            </Button>
+          </>
+        }>
+        {deleteTarget ? (
+          <>
+            <Text className="text-body text-muted-foreground">
+              {`${deleteTarget.fullName} (${deleteTarget.email}) sẽ bị xoá khỏi đội ngũ. Không thể hoàn tác.`}
+            </Text>
+            {assignmentsQuery.isLoading ? (
+              <Text className="text-label text-muted-foreground">
+                Đang kiểm tra phân công sự kiện…
+              </Text>
+            ) : assignmentsQuery.isError ? (
+              <View className="gap-2">
+                <Notice
+                  tone="error"
+                  title="Không tải được phân công sự kiện"
+                  message="Chưa kiểm tra được tài khoản đang phụ trách sự kiện nào."
+                />
+                <Button
+                  variant="secondary"
+                  className="min-h-12 self-start"
+                  onPress={() => void assignmentsQuery.refetch()}>
+                  <Text>Thử lại</Text>
+                </Button>
+              </View>
+            ) : assignments.length > 0 ? (
+              <Notice
+                tone="warning"
+                title={`Đang được phân công vào ${assignments.length} sự kiện`}
+                message={`${assignments
+                  .map((assignment) => `${assignment.eventName} · ${ROLE_LABEL[assignment.role]}`)
+                  .join('\n')}\nXoá tài khoản sẽ bỏ toàn bộ phân công này.`}
+              />
+            ) : null}
+            {deleteError ? (
+              <Notice tone="error" title="Chưa xoá được tài khoản" message={deleteError} />
+            ) : null}
+          </>
+        ) : null}
+      </ModalSheet>
     </Screen>
   );
 }
