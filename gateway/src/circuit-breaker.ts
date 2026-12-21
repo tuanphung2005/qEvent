@@ -10,11 +10,11 @@ export interface CircuitBreakerOptions {
 }
 
 const DEFAULT_OPTIONS: CircuitBreaker.Options = {
-  timeout: 2000, // 2s hard timeout
-  errorThresholdPercentage: 50, // Trip if >= 50% errors
-  resetTimeout: 10000, // 10s cooldown before half-open
-  volumeThreshold: 5, // Minimum 5 requests to trip
-  rollingCountTimeout: 30000, // 30s rolling statistical window
+  timeout: 2000,
+  errorThresholdPercentage: 50,
+  resetTimeout: 10000,
+  volumeThreshold: 5,
+  rollingCountTimeout: 30000,
   rollingCountBuckets: 10,
 };
 
@@ -28,8 +28,6 @@ export class ServiceCircuitBreakers {
       ["event", this.createBreaker("event-service", opts)],
       [
         "admission",
-        // Payment IPN plus provider create/refund/query calls can take longer
-        // than the 2s default. Admission owns a 15s provider HTTP timeout.
         this.createBreaker("admission-service", { ...opts, timeout: 20000 }),
       ],
       ["engagement", this.createBreaker("engagement-service", opts)],
@@ -37,10 +35,10 @@ export class ServiceCircuitBreakers {
   }
 
   private createBreaker(serviceName: string, opts: CircuitBreaker.Options): CircuitBreaker {
-    // Action wrapped by opossum
+
     const action = async (fn: () => Promise<Response>): Promise<Response> => {
       const response = await fn();
-      // Downstream gateway/infrastructure error codes trip the circuit
+
       if (response.status === 502 || response.status === 503 || response.status === 504) {
         throw new Error(`Downstream ${serviceName} responded with HTTP ${response.status}`);
       }

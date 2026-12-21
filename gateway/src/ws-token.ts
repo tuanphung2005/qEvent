@@ -1,8 +1,4 @@
-/**
- * Browsers cannot set an Authorization header on a WebSocket handshake, so the
- * token may arrive as `?token=`, as a Bearer header (non-browser clients), or as
- * a `bearer,<jwt>` / `bearer.<jwt>` subprotocol.
- */
+// auth cant be set on ws handshake -> token arrive as bearer header
 export function extractWsToken(request: Request): string | null {
   const url = new URL(request.url);
   const queryToken = url.searchParams.get("token") ?? url.searchParams.get("access_token");

@@ -1,7 +1,3 @@
-/**
- * Sliding-window limiter for failed logins. Successful logins are never
- * counted, so a busy desk (or e2e) hitting the same IP is not rate limited.
- */
 export function createFailureLimiter(options: { windowMs?: number; max?: number } = {}) {
   const windowMs = options.windowMs ?? 5 * 60_000;
   const max = options.max ?? 10;
