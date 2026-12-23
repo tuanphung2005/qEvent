@@ -15,6 +15,7 @@ export const att = {
   orders: href('/(attendee)/(tabs)/orders'),
   order: (orderId: string, paymentReturn = false) =>
     href(`/(attendee)/orders/${orderId}${paymentReturn ? '?payment=return' : ''}`),
+  live: href('/(attendee)/(tabs)/live'),
   tickets: href('/(attendee)/(tabs)/tickets'),
   ticket: (ticketId: string, eventId?: string) =>
     href(

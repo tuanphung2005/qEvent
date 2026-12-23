@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { AppHeader } from '@/components/app-header';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -32,7 +33,6 @@ import {
   Field,
   FilterChips,
   Notice,
-  ScreenHeader,
   SkeletonList,
   StatTile,
   asApiError,
@@ -54,6 +54,7 @@ import {
   type EventStatus,
 } from '@/features/organizer/format';
 import { org } from '@/features/organizer/navigation';
+import { goBack } from '@/lib/navigation';
 
 type FormState = {
   name: string;
@@ -239,16 +240,16 @@ export default function EventDetailScreen() {
   if (!eventId) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader
+        <AppHeader
           title="Sự kiện"
           backLabel="Danh sách"
-          onBack={() => router.push(org.events)}
+          onBack={() => goBack(org.events)}
         />
         <EmptyNotice
           title="Không tìm thấy sự kiện"
           description="Đường dẫn thiếu mã sự kiện."
           actionLabel="Về danh sách sự kiện"
-          onAction={() => router.push(org.events)}
+          onAction={() => router.navigate(org.events)}
         />
       </Screen>
     );
@@ -257,10 +258,10 @@ export default function EventDetailScreen() {
   if (eventQuery.isLoading) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader
+        <AppHeader
           title="Sự kiện"
           backLabel="Danh sách"
-          onBack={() => router.push(org.events)}
+          onBack={() => goBack(org.events)}
         />
         <SkeletonList rows={4} />
       </Screen>
@@ -271,17 +272,17 @@ export default function EventDetailScreen() {
     const apiError = asApiError(eventQuery.error);
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader
+        <AppHeader
           title="Sự kiện"
           backLabel="Danh sách"
-          onBack={() => router.push(org.events)}
+          onBack={() => goBack(org.events)}
         />
         {apiError.status === 404 ? (
           <EmptyNotice
             title="Không tìm thấy sự kiện"
             description="Sự kiện đã bị xoá hoặc mã chưa đúng."
             actionLabel="Về danh sách sự kiện"
-            onAction={() => router.push(org.events)}
+            onAction={() => router.navigate(org.events)}
           />
         ) : (
           <ErrorNotice
@@ -297,16 +298,16 @@ export default function EventDetailScreen() {
   if (!event) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader
+        <AppHeader
           title="Sự kiện"
           backLabel="Danh sách"
-          onBack={() => router.push(org.events)}
+          onBack={() => goBack(org.events)}
         />
         <EmptyNotice
           title="Không tìm thấy sự kiện"
           description="Dữ liệu sự kiện trống."
           actionLabel="Về danh sách sự kiện"
-          onAction={() => router.push(org.events)}
+          onAction={() => router.navigate(org.events)}
         />
       </Screen>
     );
@@ -320,11 +321,11 @@ export default function EventDetailScreen() {
 
   return (
     <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-      <ScreenHeader
+      <AppHeader
         title={event.name}
         subtitle={`${event.venue} · ${formatRange(event.startTime, event.endTime)}`}
         backLabel="Danh sách sự kiện"
-        onBack={() => router.push(org.events)}
+        onBack={() => goBack(org.events)}
         right={
           canEdit && !editing ? (
             <Button
@@ -372,7 +373,7 @@ export default function EventDetailScreen() {
       ) : null}
 
       {editing ? (
-        <Card className="shadow-none">
+        <Card>
           <CardHeader className="px-4">
             <CardTitle className="text-section">Sửa thông tin sự kiện</CardTitle>
           </CardHeader>
@@ -503,7 +504,7 @@ export default function EventDetailScreen() {
             />
           </View>
 
-          <Card className="shadow-none">
+          <Card>
             <CardHeader className="px-4">
               <CardTitle className="text-section">Thông tin sự kiện</CardTitle>
             </CardHeader>
@@ -521,7 +522,7 @@ export default function EventDetailScreen() {
             </CardContent>
           </Card>
 
-          <Card className="shadow-none">
+          <Card>
             <CardHeader className="px-4">
               <CardTitle className="text-section">Cấu trúc sự kiện</CardTitle>
             </CardHeader>
@@ -565,7 +566,7 @@ export default function EventDetailScreen() {
             </CardContent>
           </Card>
 
-          <Card className="shadow-none">
+          <Card>
             <CardHeader className="px-4">
               <CardTitle className="text-section">Vận hành</CardTitle>
             </CardHeader>
@@ -585,14 +586,14 @@ export default function EventDetailScreen() {
                 description="Số lượt soát, cổng và lượt gần nhất"
                 onPress={() => {
                   selection.select(event.id);
-                  router.push(org.checkins);
+                  router.navigate(org.checkins);
                 }}
               />
               <ActionRow
                 icon={CalendarCogIcon}
                 title="Danh sách sự kiện"
                 description="Chuyển sang sự kiện khác"
-                onPress={() => router.push(org.events)}
+                onPress={() => router.navigate(org.events)}
               />
             </CardContent>
           </Card>

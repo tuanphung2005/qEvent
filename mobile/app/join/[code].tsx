@@ -41,7 +41,7 @@ export default function JoinScreen() {
       </View>
 
       {preview.isLoading ? (
-        <Card className="border-0 shadow-none">
+        <Card className="border-0">
           <CardContent className="gap-3 px-4 py-2">
             <Skeleton className="h-7 w-3/4" />
             <Skeleton className="h-4 w-1/2" />
@@ -49,7 +49,7 @@ export default function JoinScreen() {
           </CardContent>
         </Card>
       ) : error ? (
-        <Card className="border-0 shadow-none">
+        <Card className="border-0">
           <CardContent className="items-center gap-3 px-6 py-8">
             <View className="size-14 items-center justify-center rounded-full bg-secondary">
               <Icon as={TicketIcon} className="size-7 text-muted-foreground" />
@@ -79,7 +79,7 @@ export default function JoinScreen() {
           </CardContent>
         </Card>
       ) : preview.data ? (
-        <Card className="border-0 shadow-none">
+        <Card className="border-0">
           <CardHeader className="px-4">
             <Text className="text-label uppercase text-muted-foreground">Bạn được mời tham dự</Text>
             <CardTitle className="text-title">{preview.data.event.name}</CardTitle>

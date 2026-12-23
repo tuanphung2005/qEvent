@@ -53,7 +53,7 @@ export function EmptyBlock({
   action?: ReactNode;
 }) {
   return (
-    <View className="items-center gap-2 rounded-card bg-card px-5 py-8 shadow-sm shadow-black/5">
+    <View className="items-center gap-2 rounded-card bg-card px-5 py-8 shadow-elevation-card">
       <View className="size-12 items-center justify-center rounded-full bg-secondary">
         <Icon as={icon} className="size-6 text-muted-foreground" />
       </View>

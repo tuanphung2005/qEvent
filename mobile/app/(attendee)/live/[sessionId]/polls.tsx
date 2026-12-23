@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import {
-  ArrowLeftIcon,
   BarChart3Icon,
   CheckCircle2Icon,
   WifiIcon,
@@ -12,6 +11,7 @@ import { FlatList, Pressable, View } from 'react-native';
 
 import { api } from '@/api/client';
 import { unwrap } from '@/api/errors';
+import { AppHeader } from '@/components/app-header';
 import { ErrorState } from '@/components/error-state';
 import { Screen } from '@/components/screen';
 import { Icon } from '@/components/ui/icon';
@@ -29,6 +29,8 @@ import {
   pollPercent,
   pollTotal,
 } from '@/features/engagement/lib';
+import { att } from '@/features/attendee/navigation';
+import { goBack } from '@/lib/navigation';
 import { useRealtime } from '@/lib/realtime/use-realtime';
 import { cn } from '@/lib/utils';
 
@@ -49,7 +51,7 @@ function PollCard({
   const closed = !poll.isActive;
 
   return (
-    <View className="gap-3 rounded-card bg-card p-4 shadow-sm shadow-black/5">
+    <View className="gap-3 rounded-card bg-card p-4 shadow-elevation-card">
       <View className="flex-row items-start justify-between gap-3">
         <Text className="flex-1 text-section text-foreground">{poll.title}</Text>
         <View className="shrink-0 flex-row items-center gap-1.5 rounded-badge bg-secondary px-2 py-1">
@@ -189,25 +191,13 @@ export default function PollsScreen() {
 
   return (
     <Screen contentClassName="p-0" edges={['top', 'left', 'right']}>
-      <View className="flex-row items-center gap-3 px-4 pb-3 pt-4">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Quay lại"
-          onPress={() => router.back()}
-          className="size-12 items-center justify-center rounded-control bg-card shadow-sm shadow-black/5 active:bg-secondary">
-          <Icon as={ArrowLeftIcon} className="size-5 text-foreground" />
-        </Pressable>
-        <View className="flex-1 gap-0.5">
-          <Text className="text-title text-foreground" numberOfLines={1}>
-            Bình chọn
-          </Text>
-          {sessionTitle ? (
-            <Text className="text-label text-muted-foreground" numberOfLines={1}>
-              {sessionTitle}
-            </Text>
-          ) : null}
-        </View>
-      </View>
+      <AppHeader
+        title="Bình chọn"
+        subtitle={sessionTitle}
+        backLabel="Quay lại"
+        onBack={() => goBack(att.live)}
+        className="px-4 pb-3 pt-4"
+      />
 
       {polls.isError ? (
         <ErrorState
@@ -253,7 +243,7 @@ export default function PollsScreen() {
                 <Skeleton className="h-32 rounded-card" />
               </View>
             ) : (
-              <View className="items-center gap-2 rounded-card bg-card px-6 py-10 shadow-sm shadow-black/5">
+              <View className="items-center gap-2 rounded-card bg-card px-6 py-10 shadow-elevation-card">
                 <View className="size-14 items-center justify-center rounded-full bg-secondary">
                   <Icon as={BarChart3Icon} className="size-7 text-muted-foreground" />
                 </View>

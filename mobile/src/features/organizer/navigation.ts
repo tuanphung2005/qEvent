@@ -3,17 +3,18 @@ import type { Href } from 'expo-router';
 import { loadStaffSelection, saveStaffSelection } from '@/features/sync/staff-selection';
 
 /**
- * Typed routes are generated from the filesystem by `expo start`. The new
- * `(organizer)` group exists only after that regeneration, so organizer hrefs
- * are built here and cast once instead of scattering `as any` through screens.
+ * Typed routes are generated from the filesystem by `expo start`, so organizer
+ * hrefs are built here and cast once instead of scattering `as any` through
+ * screens. Tab screens live inside the `(tabs)` group; detail screens sit in
+ * the organizer stack above those tabs.
  */
 function href(path: string): Href {
   return path as unknown as Href;
 }
 
 export const org = {
-  dashboard: href('/(organizer)/dashboard'),
-  events: href('/(organizer)/events'),
+  dashboard: href('/(organizer)/(tabs)/dashboard'),
+  events: href('/(organizer)/(tabs)/events'),
   newEvent: href('/(organizer)/events/new'),
   event: (eventId: string) => href(`/(organizer)/events/${eventId}`),
   eventRooms: (eventId: string) => href(`/(organizer)/events/${eventId}/rooms`),
@@ -21,18 +22,18 @@ export const org = {
   eventTicketTypes: (eventId: string) => href(`/(organizer)/events/${eventId}/ticket-types`),
   eventTeam: (eventId: string) => href(`/(organizer)/events/${eventId}/team`),
   eventInvites: (eventId: string) => href(`/(organizer)/events/${eventId}/invites`),
-  tickets: href('/(organizer)/tickets'),
+  tickets: href('/(organizer)/(tabs)/tickets'),
   ticket: (ticketId: string) => href(`/(organizer)/tickets/${ticketId}`),
   orders: href('/(organizer)/orders'),
   order: (orderId: string) => href(`/(organizer)/orders/${orderId}`),
-  checkins: href('/(organizer)/checkins'),
+  checkins: href('/(organizer)/(tabs)/checkins'),
   engagement: (sessionId?: string) =>
     href(
       `/(organizer)/engagement${sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ''}`
     ),
-  profile: href('/(organizer)/profile'),
-  scanner: '/(staff)/scanner' as Href,
-  sync: '/(staff)/sync' as Href,
+  profile: href('/(organizer)/(tabs)/profile'),
+  scanner: href('/(organizer)/scanner'),
+  sync: href('/(organizer)/sync'),
 };
 
 /**

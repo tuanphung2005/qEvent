@@ -1,6 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import {
-  ArrowLeftIcon,
   CalendarDaysIcon,
   CheckCircle2Icon,
   ClockIcon,
@@ -9,10 +8,11 @@ import {
   WifiOffIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { serverNow } from '@/api/client';
 import { useAuth } from '@/auth/auth-context';
+import { AppHeader } from '@/components/app-header';
 import { ErrorState } from '@/components/error-state';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
@@ -25,7 +25,9 @@ import { QrCountdown } from '@/features/tickets/components/qr-countdown';
 import { QrGuard } from '@/features/tickets/components/qr-guard';
 import { StatusPill } from '@/features/tickets/components/status-pill';
 import { TicketQr } from '@/features/tickets/components/ticket-qr';
+import { att } from '@/features/attendee/navigation';
 import { formatDateTime } from '@/lib/format';
+import { goBack } from '@/lib/navigation';
 
 function param(value: string | string[] | undefined): string | undefined {
   return typeof value === 'string' ? value : value?.[0];
@@ -72,27 +74,16 @@ export default function TicketDetailScreen() {
     : false;
 
   return (
-    <Screen scroll contentClassName="gap-4 pb-8">
-      <View className="flex-row items-center gap-3">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Quay lại"
-          onPress={() => router.back()}
-          className="size-12 items-center justify-center rounded-control bg-card shadow-sm shadow-black/5 active:bg-secondary">
-          <Icon as={ArrowLeftIcon} className="size-5 text-foreground" />
-        </Pressable>
-        <View className="flex-1 gap-0.5">
-          <Text className="text-title text-foreground" numberOfLines={1}>
-            Vé của bạn
-          </Text>
-          <Text className="text-label text-muted-foreground" numberOfLines={1}>
-            {ticket ? ticketTypeName(event.data, ticket.ticketTypeId) : 'Đang tải thông tin vé…'}
-          </Text>
-        </View>
-        {status ? <StatusPill label={status.label} tone={status.tone} /> : null}
-      </View>
+    <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
+      <AppHeader
+        title="Vé của bạn"
+        subtitle={ticket ? ticketTypeName(event.data, ticket.ticketTypeId) : 'Đang tải thông tin vé…'}
+        backLabel="Quay lại"
+        onBack={() => goBack(att.tickets)}
+        right={status ? <StatusPill label={status.label} tone={status.tone} /> : undefined}
+      />
 
-      <View className="gap-2 rounded-card bg-card p-4 shadow-sm shadow-black/5">
+      <View className="gap-2 rounded-card bg-card p-4 shadow-elevation-card">
         <Text className="text-section text-foreground" numberOfLines={2}>
           {event.data?.name ?? 'Sự kiện'}
         </Text>
@@ -120,7 +111,7 @@ export default function TicketDetailScreen() {
       </View>
 
       {checkedIn ? (
-        <View className="items-center gap-3 rounded-card bg-card px-6 py-8 shadow-sm shadow-black/5">
+        <View className="items-center gap-3 rounded-card bg-card px-6 py-8 shadow-elevation-card">
           <View className="size-14 items-center justify-center rounded-full bg-success/15">
             <Icon as={CheckCircle2Icon} className="size-7 text-success" />
           </View>
@@ -130,7 +121,7 @@ export default function TicketDetailScreen() {
           </Text>
         </View>
       ) : unusable ? (
-        <View className="items-center gap-3 rounded-card bg-card px-6 py-8 shadow-sm shadow-black/5">
+        <View className="items-center gap-3 rounded-card bg-card px-6 py-8 shadow-elevation-card">
           <View className="size-14 items-center justify-center rounded-full bg-warning/15">
             <Icon as={ClockIcon} className="size-7 text-warning-foreground" />
           </View>
@@ -138,7 +129,7 @@ export default function TicketDetailScreen() {
           <Text className="text-center text-body text-muted-foreground">{blockedBody}</Text>
         </View>
       ) : qr.isLoading ? (
-        <View className="items-center gap-4 rounded-card bg-card p-6 shadow-sm shadow-black/5">
+        <View className="items-center gap-4 rounded-card bg-card p-6 shadow-elevation-card">
           <Skeleton className="size-56 rounded-card" />
           <Skeleton className="h-1.5 w-full rounded-full" />
           <Skeleton className="h-4 w-40" />
@@ -150,7 +141,7 @@ export default function TicketDetailScreen() {
           onRetry={() => qr.refetch()}
         />
       ) : qr.data && expired ? (
-        <View className="items-center gap-3 rounded-card bg-card px-6 py-8 shadow-sm shadow-black/5">
+        <View className="items-center gap-3 rounded-card bg-card px-6 py-8 shadow-elevation-card">
           <View className="size-14 items-center justify-center rounded-full bg-warning/15">
             <Icon as={ClockIcon} className="size-7 text-warning-foreground" />
           </View>
@@ -171,7 +162,7 @@ export default function TicketDetailScreen() {
           </Button>
         </View>
       ) : qr.data ? (
-        <View className="items-center gap-4 rounded-card bg-card p-6 shadow-sm shadow-black/5">
+        <View className="items-center gap-4 rounded-card bg-card p-6 shadow-elevation-card">
           <QrGuard />
           <TicketQr value={qr.data.qrToken} />
           <QrCountdown
@@ -197,7 +188,7 @@ export default function TicketDetailScreen() {
       ) : null}
 
       {qrStatus ? (
-        <View className="flex-row items-center justify-between rounded-card bg-card px-4 py-3 shadow-sm shadow-black/5">
+        <View className="flex-row items-center justify-between rounded-card bg-card px-4 py-3 shadow-elevation-card">
           <Text className="text-label text-muted-foreground">Trạng thái vé</Text>
           <StatusPill
             label={

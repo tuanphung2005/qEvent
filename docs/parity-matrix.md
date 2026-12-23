@@ -11,16 +11,16 @@ exception with the reason.
 | Attendee polls | `/my/live/:sessionId?tab=polls` | Attendee live polls | One vote per attendee |
 | Attendee quiz | `/my/live/:sessionId?tab=quiz` | Attendee live quiz | Leaderboard after reveal |
 | Invite preview + redeem | `/join/:code` | `qevent://join/<code>`, code entry in tickets | Raw code returned once |
-| Organizer dashboard | `/dashboard` | `(organizer)/dashboard` | Event-scoped stats |
-| Events CRUD | `/events`, `/events/new`, event tabs | `(organizer)/events/**` | Create, edit, rooms, sessions, ticket types |
+| Organizer dashboard | `/dashboard` | `(organizer)/(tabs)/dashboard` | Event-scoped stats |
+| Events CRUD | `/events`, `/events/new`, event tabs | `(organizer)/(tabs)/events`, `(organizer)/events/**` | Create, edit, rooms, sessions, ticket types |
 | Host/staff assignment | Event “Đội ngũ” tab | `(organizer)/events/[id]/team` | Organizer-only writes |
 | Managed HOST/STAFF accounts | `/team` | Team screen in organizer event | Initial password, no email delivery |
 | Invite management | Event “Lời mời” tab | `(organizer)/events/[id]/invites` | Create, list, revoke, share |
-| Orders | `/orders`, `/orders/:id` | `(organizer)/orders` | Event-scoped, cursor pagination |
-| Tickets admin + QR | `/tickets`, `/tickets/:id` | `(organizer)/tickets` | Reveal uses the same 30s token |
-| Check-in feed + stats | `/checkins` | `(organizer)/checkins` | Scanner/sync reuse staff screens |
-| Scanner + sync screen | `/scan`, `/sync` | `(staff)/scanner`, `(staff)/sync` | Web scans online only; the offline queue is mobile-only and `/sync` explains the limit. Event assignment enforced server-side |
-| Host Q&A/polls/quiz controls | `/engagement/:sessionId` | `(host)/engagement` | Assigned events only |
+| Orders | `/orders`, `/orders/:id` | `(organizer)/orders`, `(organizer)/orders/[id]` | Event-scoped, cursor pagination |
+| Tickets admin + QR | `/tickets`, `/tickets/:id` | `(organizer)/(tabs)/tickets`, `(organizer)/tickets/[id]` | Reveal uses the same 30s token |
+| Check-in feed + stats | `/checkins` | `(organizer)/(tabs)/checkins` | Scanner/sync reuse the shared staff screens |
+| Scanner + sync screen | `/scan`, `/sync` | `(staff)/scanner`, `(staff)/(tabs)/sync`, `(organizer)/scanner`, `(organizer)/sync` | Shared screen code; each role has its own route copy. Web scans online only; the offline queue is mobile-only and `/sync` explains the limit. Event assignment enforced server-side |
+| Host Q&A/polls/quiz controls | `/engagement/:sessionId` | `(host)/(tabs)/engagement` | Assigned events only |
 | Presenter wall | `/present/:sessionId` | Remote link to web | **Exception:** projected wall stays web |
 | Account | `/settings` | Role-specific profile tabs | Logout clears token |
 

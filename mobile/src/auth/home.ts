@@ -6,11 +6,11 @@ import type { Role } from '@/api/types';
 export function homeForRole(role: Role | null | undefined): Href {
   switch (role) {
     case 'ORGANIZER':
-      return '/(organizer)/dashboard' as Href;
+      return '/(organizer)/(tabs)/dashboard' as Href;
     case 'HOST':
-      return '/(host)/events' as Href;
+      return '/(host)/(tabs)/events' as Href;
     case 'STAFF':
-      return '/(staff)/events' as Href;
+      return '/(staff)/(tabs)/events' as Href;
     default:
       return '/(attendee)/(tabs)/tickets' as Href;
   }

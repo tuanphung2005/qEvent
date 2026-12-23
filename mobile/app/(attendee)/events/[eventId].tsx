@@ -1,6 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  ArrowLeftIcon,
   CalendarDaysIcon,
   MapPinIcon,
   MinusIcon,
@@ -8,10 +7,11 @@ import {
   TicketIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { toNetworkError } from '@/api/errors';
 import { useAuth } from '@/auth/auth-context';
+import { AppHeader } from '@/components/app-header';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -32,6 +32,7 @@ import {
 import { att } from '@/features/attendee/navigation';
 import { formatMoney, formatRange } from '@/features/organizer/format';
 import { useEvent } from '@/features/tickets/data';
+import { goBack } from '@/lib/navigation';
 
 function param(value: string | string[] | undefined): string {
   return typeof value === 'string' ? value : (value?.[0] ?? '');
@@ -54,7 +55,6 @@ export default function CheckoutScreen() {
   const [holders, setHolders] = useState<HolderInput[]>([]);
   const [method, setMethod] = useState<PaymentMethod | null>(null);
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace(att.events));
   const methods = (providers.data ?? []).filter((item): item is PaymentMethod => item in PAYMENT_METHODS);
   const selectedMethod =
     method && methods.includes(method) ? method : (methods[0] ?? null);
@@ -118,18 +118,7 @@ export default function CheckoutScreen() {
     );
   };
 
-  const header = (
-    <View className="flex-row items-center gap-3">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Quay lại"
-        onPress={goBack}
-        className="size-12 items-center justify-center rounded-control bg-card shadow-sm shadow-black/5 active:bg-secondary">
-        <Icon as={ArrowLeftIcon} className="size-5 text-foreground" />
-      </Pressable>
-      <Text className="flex-1 text-title text-foreground">Mua vé</Text>
-    </View>
-  );
+  const header = <AppHeader title="Mua vé" backLabel="Quay lại" onBack={() => goBack(att.events)} />;
 
   if (eventQuery.isLoading) {
     return (
@@ -156,7 +145,10 @@ export default function CheckoutScreen() {
               Không mở được sự kiện
             </Text>
             <Text className="text-center text-body text-muted-foreground">{message}</Text>
-            <Button variant="secondary" className="mt-1 min-h-12" onPress={() => router.replace(att.events)}>
+            <Button
+              variant="secondary"
+              className="mt-1 min-h-12"
+              onPress={() => router.navigate(att.events)}>
               <Text>Về danh sách sự kiện</Text>
             </Button>
           </CardContent>

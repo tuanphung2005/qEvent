@@ -3,7 +3,6 @@
 Frontend cho STAFF/ORGANIZER: nền tảng, UI kit, AppShell, `/login`, `/dashboard`, `/settings`,
 E2E harness và deploy. Kế hoạch gốc: `docs/STAFF_WEB_CONSOLE_PLAN.md`, chia việc:
 `docs/STAFF_WEB_TEAM_SPLIT.md`. Design system ràng buộc: `DESIGN.md` (mode **Operate**).
-Cách prompt agent để làm tiếp: `docs/WEB_AGENT_PROMPTS.md`.
 
 ## Chạy
 

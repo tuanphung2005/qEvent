@@ -20,7 +20,10 @@ function Alert({
   }) {
   return (
     <TextClassContext.Provider
-      value={cn('text-sm text-foreground', variant === 'destructive' && 'text-destructive-strong')}>
+      value={cn(
+        'text-body text-foreground',
+        variant === 'destructive' && 'text-destructive-strong'
+      )}>
       <View
         role="alert"
         className={cn('relative w-full rounded-card border-0 bg-card px-4 pb-2 pt-3.5', className)}
@@ -40,7 +43,7 @@ function Alert({
 function AlertTitle({ className, ...props }: React.ComponentProps<typeof Text>) {
   return (
     <Text
-      className={cn('mb-1 ml-0.5 min-h-4 pl-6 font-medium leading-none tracking-tight', className)}
+      className={cn('mb-1 ml-0.5 min-h-4 pl-6 text-body font-semibold tracking-tight', className)}
       {...props}
     />
   );
@@ -51,7 +54,7 @@ function AlertDescription({ className, ...props }: React.ComponentProps<typeof T
   return (
     <Text
       className={cn(
-        'ml-0.5 pb-1.5 pl-6 text-sm leading-relaxed text-muted-foreground',
+        'ml-0.5 pb-1.5 pl-6 text-body text-muted-foreground',
         textClass?.includes('text-destructive') && 'text-destructive-strong',
         className
       )}

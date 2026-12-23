@@ -1,9 +1,10 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Building2Icon, PencilLineIcon, PlusIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { AppHeader } from '@/components/app-header';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -22,17 +23,16 @@ import {
   Field,
   ModalSheet,
   Notice,
-  ScreenHeader,
   SkeletonList,
   asApiError,
 } from '@/features/organizer/components';
 import { eventErrorText, formatNumber } from '@/features/organizer/format';
 import { org } from '@/features/organizer/navigation';
+import { goBack } from '@/lib/navigation';
 
 type Editor = { room: Room | null };
 
 export default function EventRoomsScreen() {
-  const router = useRouter();
   const params = useLocalSearchParams<{ eventId?: string | string[] }>();
   const eventId = Array.isArray(params.eventId) ? params.eventId[0] : params.eventId;
   const { user } = useAuth();
@@ -92,12 +92,12 @@ export default function EventRoomsScreen() {
     }
   }
 
-  const back = () => router.push(org.event(eventId ?? ''));
+  const back = () => goBack(eventId ? org.event(eventId) : org.events);
 
   if (eventQuery.isLoading) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Phòng" backLabel="Sự kiện" onBack={back} />
+        <AppHeader title="Phòng" backLabel="Sự kiện" onBack={back} />
         <SkeletonList rows={3} />
       </Screen>
     );
@@ -106,7 +106,7 @@ export default function EventRoomsScreen() {
   if (eventQuery.isError || !event) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Phòng" backLabel="Sự kiện" onBack={back} />
+        <AppHeader title="Phòng" backLabel="Sự kiện" onBack={back} />
         <ErrorNotice
           title="Không tải được phòng"
           error={eventQuery.error}
@@ -120,7 +120,7 @@ export default function EventRoomsScreen() {
 
   return (
     <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-      <ScreenHeader
+      <AppHeader
         title="Phòng"
         subtitle={`${formatNumber(event.rooms.length)} phòng · tổng ${formatNumber(totalCapacity)} chỗ`}
         backLabel={event.name}
@@ -147,7 +147,7 @@ export default function EventRoomsScreen() {
         />
       ) : (
         event.rooms.map((room) => (
-          <Card key={room.id} className="shadow-none">
+          <Card key={room.id}>
             <CardContent className="flex-row items-center gap-3 p-4">
               <View className="flex-1 gap-0.5">
                 <Text className="text-body font-medium text-foreground">{room.name}</Text>

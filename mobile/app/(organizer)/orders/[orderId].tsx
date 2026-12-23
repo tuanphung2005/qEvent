@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { AppHeader } from '@/components/app-header';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,7 +20,6 @@ import {
   Field,
   ModalSheet,
   Notice,
-  ScreenHeader,
   SkeletonList,
   StatTile,
   asApiError,
@@ -36,6 +36,7 @@ import {
 } from '@/features/organizer/format';
 import { org } from '@/features/organizer/navigation';
 import { orderSourceLabel, paymentMethodLabel } from '@/lib/format';
+import { goBack } from '@/lib/navigation';
 
 export default function OrganizerOrderDetailScreen() {
   const router = useRouter();
@@ -54,12 +55,12 @@ export default function OrganizerOrderDetailScreen() {
   const [refundNote, setRefundNote] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [refundError, setRefundError] = useState<string | null>(null);
-  const back = () => router.push(org.orders);
+  const back = () => goBack(org.orders);
 
   if (orderQuery.isLoading) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Chi tiết đơn" backLabel="Danh sách đơn" onBack={back} />
+        <AppHeader title="Chi tiết đơn" backLabel="Danh sách đơn" onBack={back} />
         <SkeletonList rows={4} />
       </Screen>
     );
@@ -69,7 +70,7 @@ export default function OrganizerOrderDetailScreen() {
     const apiError = asApiError(orderQuery.error);
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Chi tiết đơn" backLabel="Danh sách đơn" onBack={back} />
+        <AppHeader title="Chi tiết đơn" backLabel="Danh sách đơn" onBack={back} />
         {apiError.status === 404 ? (
           <EmptyNotice
             title="Không tìm thấy đơn hàng"
@@ -91,7 +92,7 @@ export default function OrganizerOrderDetailScreen() {
   if (!order) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Chi tiết đơn" backLabel="Danh sách đơn" onBack={back} />
+        <AppHeader title="Chi tiết đơn" backLabel="Danh sách đơn" onBack={back} />
         <EmptyNotice
           title="Không tìm thấy đơn hàng"
           description="Dữ liệu đơn hàng trống."
@@ -133,7 +134,7 @@ export default function OrganizerOrderDetailScreen() {
 
   return (
     <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-      <ScreenHeader
+      <AppHeader
         title="Chi tiết đơn"
         subtitle={`${order.quantity} vé · ${formatMoney(order.totalAmount)}`}
         backLabel="Danh sách đơn"
@@ -195,7 +196,7 @@ export default function OrganizerOrderDetailScreen() {
         <StatTile label="Tổng tiền" value={formatMoney(order.totalAmount)} />
       </View>
 
-      <Card className="shadow-none">
+      <Card>
         <CardHeader className="px-4">
           <CardTitle className="text-section">Thông tin đơn</CardTitle>
         </CardHeader>
@@ -218,7 +219,7 @@ export default function OrganizerOrderDetailScreen() {
         </CardContent>
       </Card>
 
-      <Card className="shadow-none">
+      <Card>
         <CardHeader className="px-4">
           <CardTitle className="text-section">Giao dịch thanh toán</CardTitle>
         </CardHeader>
@@ -260,7 +261,7 @@ export default function OrganizerOrderDetailScreen() {
         </CardContent>
       </Card>
 
-      <Card className="shadow-none">
+      <Card>
         <CardHeader className="px-4">
           <CardTitle className="text-section">Tiến trình</CardTitle>
         </CardHeader>
@@ -287,7 +288,7 @@ export default function OrganizerOrderDetailScreen() {
         </CardContent>
       </Card>
 
-      <Card className="shadow-none">
+      <Card>
         <CardHeader className="px-4">
           <CardTitle className="text-section">Vé trong đơn</CardTitle>
         </CardHeader>

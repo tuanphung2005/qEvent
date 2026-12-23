@@ -1,10 +1,11 @@
-import { LogOutIcon, ShieldCheckIcon, UserRoundIcon } from 'lucide-react-native';
-import { Alert, View } from 'react-native';
+import { ShieldCheckIcon, UserRoundIcon } from 'lucide-react-native';
+import { View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { AppHeader } from '@/components/app-header';
+import { LogoutButton } from '@/components/logout-button';
 import { Screen } from '@/components/screen';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import type { Role } from '@/api/types';
@@ -27,22 +28,13 @@ function initials(name: string | undefined): string {
 }
 
 export default function ProfileScreen() {
-  const { user, logout } = useAuth();
-
-  const confirmLogout = () => {
-    Alert.alert('Đăng xuất', 'Bạn sẽ cần đăng nhập lại để xem vé và tham gia phiên live.', [
-      { text: 'Ở lại', style: 'cancel' },
-      { text: 'Đăng xuất', style: 'destructive', onPress: () => void logout() },
-    ]);
-  };
+  const { user } = useAuth();
 
   return (
-    <Screen scroll contentClassName="gap-4 pb-8">
-      <View className="gap-1">
-        <Text className="text-display text-foreground">Tài khoản</Text>
-      </View>
+    <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
+      <AppHeader title="Tài khoản" />
 
-      <View className="items-center gap-3 rounded-card bg-card px-6 py-8 shadow-sm shadow-black/5">
+      <View className="items-center gap-3 rounded-card bg-card px-6 py-8 shadow-elevation-card">
         <Avatar alt="Ảnh đại diện" className="size-16">
           <AvatarFallback className="bg-primary/10">
             <Text className="text-title text-primary">{initials(user?.fullName)}</Text>
@@ -60,7 +52,7 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      <View className="gap-3 rounded-card bg-card p-4 shadow-sm shadow-black/5">
+      <View className="gap-3 rounded-card bg-card p-4 shadow-elevation-card">
         <View className="flex-row items-center gap-2">
           <Icon as={UserRoundIcon} className="size-4 text-muted-foreground" />
           <Text className="text-body text-foreground">Phiên đăng nhập</Text>
@@ -70,14 +62,7 @@ export default function ProfileScreen() {
         </Text>
       </View>
 
-      <Button
-        variant="outline"
-        className="min-h-12"
-        accessibilityLabel="Đăng xuất"
-        onPress={confirmLogout}>
-        <Icon as={LogOutIcon} className="size-5 text-secondary-foreground" />
-        <Text>Đăng xuất</Text>
-      </Button>
+      <LogoutButton />
     </Screen>
   );
 }

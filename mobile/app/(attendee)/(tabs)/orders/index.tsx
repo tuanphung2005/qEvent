@@ -149,7 +149,7 @@ export default function AttendeeOrdersScreen() {
               <Button
                 variant="secondary"
                 className="mt-1 min-h-12"
-                onPress={() => router.push(att.events)}>
+                onPress={() => router.navigate(att.events)}>
                 <Text>Xem sự kiện</Text>
               </Button>
             </CardContent>

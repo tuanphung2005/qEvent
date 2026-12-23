@@ -69,7 +69,7 @@ export default function LoginScreen() {
         <Text className="text-display text-foreground">qEvent</Text>
       </View>
 
-      <Card className="rounded-card border-0 shadow-none">
+      <Card className="rounded-card border-0">
         <CardHeader>
           <CardTitle className="text-title">Đăng nhập</CardTitle>
         </CardHeader>

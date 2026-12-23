@@ -3,6 +3,7 @@ import { QrCodeIcon, ScanLineIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { AppHeader } from '@/components/app-header';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,7 +18,6 @@ import {
   EmptyNotice,
   ErrorNotice,
   Notice,
-  ScreenHeader,
   SkeletonList,
   asApiError,
 } from '@/features/organizer/components';
@@ -32,6 +32,7 @@ import {
   truncateId,
 } from '@/features/organizer/format';
 import { org } from '@/features/organizer/navigation';
+import { goBack } from '@/lib/navigation';
 
 export default function OrganizerTicketDetailScreen() {
   const router = useRouter();
@@ -52,12 +53,12 @@ export default function OrganizerTicketDetailScreen() {
     }
   }
 
-  const back = () => router.push(org.tickets);
+  const back = () => goBack(org.tickets);
 
   if (ticketQuery.isLoading) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Chi tiết vé" backLabel="Danh sách vé" onBack={back} />
+        <AppHeader title="Chi tiết vé" backLabel="Danh sách vé" onBack={back} />
         <SkeletonList rows={4} />
       </Screen>
     );
@@ -67,7 +68,7 @@ export default function OrganizerTicketDetailScreen() {
     const apiError = asApiError(ticketQuery.error);
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Chi tiết vé" backLabel="Danh sách vé" onBack={back} />
+        <AppHeader title="Chi tiết vé" backLabel="Danh sách vé" onBack={back} />
         {apiError.status === 404 ? (
           <EmptyNotice
             title="Không tìm thấy vé"
@@ -89,7 +90,7 @@ export default function OrganizerTicketDetailScreen() {
   if (!ticket || !detail) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Chi tiết vé" backLabel="Danh sách vé" onBack={back} />
+        <AppHeader title="Chi tiết vé" backLabel="Danh sách vé" onBack={back} />
         <EmptyNotice
           title="Không tìm thấy vé"
           description="Dữ liệu vé trống."
@@ -105,7 +106,7 @@ export default function OrganizerTicketDetailScreen() {
 
   return (
     <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-      <ScreenHeader
+      <AppHeader
         title="Chi tiết vé"
         backLabel="Danh sách vé"
         onBack={back}
@@ -140,7 +141,7 @@ export default function OrganizerTicketDetailScreen() {
       ) : null}
 
       {qr ? (
-        <Card className="shadow-none">
+        <Card>
           <CardHeader className="px-4">
             <CardTitle className="text-section">Mã QR vào cổng</CardTitle>
           </CardHeader>
@@ -160,7 +161,7 @@ export default function OrganizerTicketDetailScreen() {
           </CardContent>
         </Card>
       ) : (
-        <Card className="shadow-none">
+        <Card>
           <CardContent className="items-center gap-2 p-4">
             <Icon as={QrCodeIcon} className="size-8 text-muted-foreground" />
             <Text className="text-center text-body text-foreground">
@@ -176,7 +177,7 @@ export default function OrganizerTicketDetailScreen() {
         </Card>
       )}
 
-      <Card className="shadow-none">
+      <Card>
         <CardHeader className="px-4">
           <CardTitle className="text-section">Người sở hữu</CardTitle>
         </CardHeader>
@@ -203,7 +204,7 @@ export default function OrganizerTicketDetailScreen() {
         </CardContent>
       </Card>
 
-      <Card className="shadow-none">
+      <Card>
         <CardHeader className="px-4">
           <CardTitle className="text-section">Đơn hàng</CardTitle>
         </CardHeader>
@@ -227,7 +228,7 @@ export default function OrganizerTicketDetailScreen() {
         </CardContent>
       </Card>
 
-      <Card className="shadow-none">
+      <Card>
         <CardHeader className="px-4">
           <CardTitle className="text-section">Lịch sử soát vé</CardTitle>
         </CardHeader>

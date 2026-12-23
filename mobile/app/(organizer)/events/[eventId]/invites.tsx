@@ -3,6 +3,7 @@ import { Share2Icon, TicketPlusIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Share, View } from 'react-native';
 
+import { AppHeader } from '@/components/app-header';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,7 +25,6 @@ import {
   FilterChips,
   ModalSheet,
   Notice,
-  ScreenHeader,
   SkeletonList,
   asApiError,
 } from '@/features/organizer/components';
@@ -36,6 +36,7 @@ import {
   inviteStatus,
 } from '@/features/organizer/format';
 import { org } from '@/features/organizer/navigation';
+import { goBack } from '@/lib/navigation';
 
 type CreatedInvite = { code: string; invite: EventInvite };
 
@@ -64,7 +65,7 @@ export default function EventInvitesScreen() {
   const selectableTypeId = freeTypes.some((type) => type.id === ticketTypeId)
     ? ticketTypeId
     : (freeTypes[0]?.id ?? '');
-  const back = () => router.push(eventId ? org.event(eventId) : org.events);
+  const back = () => goBack(eventId ? org.event(eventId) : org.events);
 
   async function submit() {
     setFormError(null);
@@ -150,7 +151,7 @@ export default function EventInvitesScreen() {
   if (eventQuery.isLoading) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Lời mời" backLabel="Sự kiện" onBack={back} />
+        <AppHeader title="Lời mời" backLabel="Sự kiện" onBack={back} />
         <SkeletonList rows={3} />
       </Screen>
     );
@@ -159,7 +160,7 @@ export default function EventInvitesScreen() {
   if (eventQuery.isError || !event) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Lời mời" backLabel="Sự kiện" onBack={back} />
+        <AppHeader title="Lời mời" backLabel="Sự kiện" onBack={back} />
         <ErrorNotice
           title="Không tải được lời mời"
           error={eventQuery.error}
@@ -171,7 +172,7 @@ export default function EventInvitesScreen() {
 
   return (
     <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-      <ScreenHeader
+      <AppHeader
         title="Lời mời"
         subtitle={`${event.name} · ${formatNumber(invites.length)} lời mời`}
         backLabel={event.name}
@@ -180,7 +181,7 @@ export default function EventInvitesScreen() {
 
       {notice ? <Notice tone={notice.tone} message={notice.message} /> : null}
 
-      <Card className="shadow-none">
+      <Card>
         <CardHeader className="px-4">
           <CardTitle className="text-section">Tạo lời mời</CardTitle>
         </CardHeader>
@@ -253,7 +254,7 @@ export default function EventInvitesScreen() {
         </CardContent>
       </Card>
 
-      <Card className="shadow-none">
+      <Card>
         <CardHeader className="flex-row items-center justify-between gap-2 px-4">
           <CardTitle className="text-section">Lời mời của sự kiện</CardTitle>
           <Text className="text-label text-muted-foreground">{formatNumber(invites.length)}</Text>

@@ -1,6 +1,6 @@
 # Kế hoạch triển khai: Trọng — Engagement Web (G1–G5)
 
-Nguồn: `docs/STAFF_WEB_TEAM_SPLIT.md` §6.4 & `docs/WEB_AGENT_PROMPTS.md`.
+Nguồn: `docs/STAFF_WEB_TEAM_SPLIT.md` §6.4.
 Phạm vi: Chỉ tạo và sửa trong `web/src/features/engagement/**`, `web/e2e/engagement.spec.ts`, `docs/plans/engagement-web-trong.md`, `docs/evidence/ui/engagement/**`.
 Tuyệt đối KHÔNG sửa file nhóm 1 (foundation) và KHÔNG commit/push khi chưa có lệnh.
 

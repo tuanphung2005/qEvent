@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import {
-  ArrowLeftIcon,
   CheckCircle2Icon,
   CheckIcon,
   ClockIcon,
@@ -17,6 +16,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { api, serverNow } from '@/api/client';
 import { ApiError, unwrap } from '@/api/errors';
 import { useAuth } from '@/auth/auth-context';
+import { AppHeader } from '@/components/app-header';
 import { ErrorState } from '@/components/error-state';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
@@ -37,6 +37,8 @@ import {
   optionLetter,
   secondsLeft,
 } from '@/features/engagement/lib';
+import { att } from '@/features/attendee/navigation';
+import { goBack } from '@/lib/navigation';
 import { useRealtime } from '@/lib/realtime/use-realtime';
 import { cn } from '@/lib/utils';
 
@@ -213,43 +215,33 @@ export default function QuizScreen() {
 
   return (
     <Screen contentClassName="p-0" edges={['top', 'left', 'right']}>
-      <View className="flex-row items-center gap-3 px-4 pb-3 pt-4">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Quay lại"
-          onPress={() => router.back()}
-          className="size-12 items-center justify-center rounded-control bg-card shadow-sm shadow-black/5 active:bg-secondary">
-          <Icon as={ArrowLeftIcon} className="size-5 text-foreground" />
-        </Pressable>
-        <View className="flex-1 gap-0.5">
-          <Text className="text-title text-foreground" numberOfLines={1}>
-            Quiz
-          </Text>
-          {sessionTitle ? (
-            <Text className="text-label text-muted-foreground" numberOfLines={1}>
-              {sessionTitle}
-            </Text>
-          ) : null}
-        </View>
-        {game?.status ? (
-          <StatusLine
-            label={
-              game.status === 'WAITING'
-                ? 'Chờ bắt đầu'
-                : game.status === 'QUESTION_ACTIVE'
-                  ? 'Đang hỏi'
-                  : game.status === 'ROUND_REVEALED'
-                    ? 'Đã công bố'
-                    : 'Kết thúc'
-            }
-            tone={
-              game.status === 'QUESTION_ACTIVE' || game.status === 'ROUND_REVEALED'
-                ? 'success'
-                : 'neutral'
-            }
-          />
-        ) : null}
-      </View>
+      <AppHeader
+        title="Quiz"
+        subtitle={sessionTitle}
+        backLabel="Quay lại"
+        onBack={() => goBack(att.live)}
+        className="px-4 pb-3 pt-4"
+        right={
+          game?.status ? (
+            <StatusLine
+              label={
+                game.status === 'WAITING'
+                  ? 'Chờ bắt đầu'
+                  : game.status === 'QUESTION_ACTIVE'
+                    ? 'Đang hỏi'
+                    : game.status === 'ROUND_REVEALED'
+                      ? 'Đã công bố'
+                      : 'Kết thúc'
+              }
+              tone={
+                game.status === 'QUESTION_ACTIVE' || game.status === 'ROUND_REVEALED'
+                  ? 'success'
+                  : 'neutral'
+              }
+            />
+          ) : undefined
+        }
+      />
 
       {gameQuery.isError ? (
         gameNotFound ? (
@@ -306,7 +298,7 @@ export default function QuizScreen() {
               ) : null}
 
               {status === 'WAITING' ? (
-                <View className="items-center gap-3 rounded-card bg-card px-6 py-10 shadow-sm shadow-black/5">
+                <View className="items-center gap-3 rounded-card bg-card px-6 py-10 shadow-elevation-card">
                   <View className="size-14 items-center justify-center rounded-full bg-secondary">
                     <Icon as={HourglassIcon} className="size-7 text-muted-foreground" />
                   </View>
@@ -320,7 +312,7 @@ export default function QuizScreen() {
               ) : null}
 
               {question && (status === 'QUESTION_ACTIVE' || status === 'ROUND_REVEALED') ? (
-                <View className="gap-4 rounded-card bg-card p-4 shadow-sm shadow-black/5">
+                <View className="gap-4 rounded-card bg-card p-4 shadow-elevation-card">
                   <View className="flex-row items-center justify-between gap-2">
                     <Text className="text-label text-muted-foreground">
                       Câu {(game.currentQuestionIndex ?? 0) + 1}
@@ -463,7 +455,7 @@ export default function QuizScreen() {
               ) : null}
 
               {status === 'FINISHED' ? (
-                <View className="gap-3 rounded-card bg-card p-4 shadow-sm shadow-black/5">
+                <View className="gap-3 rounded-card bg-card p-4 shadow-elevation-card">
                   <View className="flex-row items-center gap-2">
                     <Icon as={TrophyIcon} className="size-5 text-primary" />
                     <Text className="text-section text-foreground">Bảng xếp hạng</Text>

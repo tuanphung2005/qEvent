@@ -80,7 +80,7 @@ export default function RegisterScreen() {
         <Text className="text-display text-foreground">qEvent</Text>
       </View>
 
-      <Card className="rounded-card border-0 shadow-none">
+      <Card className="rounded-card border-0">
         <CardHeader>
           <CardTitle className="text-title">Tạo tài khoản</CardTitle>
           <Text className="text-body text-muted-foreground">

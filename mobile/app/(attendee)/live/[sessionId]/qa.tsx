@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import {
-  ArrowLeftIcon,
   MessageCircleIcon,
   SendIcon,
   ThumbsUpIcon,
@@ -19,6 +18,7 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { api } from '@/api/client';
 import { unwrap } from '@/api/errors';
 import { useAuth } from '@/auth/auth-context';
+import { AppHeader } from '@/components/app-header';
 import { ErrorState } from '@/components/error-state';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
@@ -26,6 +26,7 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
+import { att } from '@/features/attendee/navigation';
 import {
   engagementKeys,
   useQuestions,
@@ -33,6 +34,7 @@ import {
   type QuestionsResponse,
 } from '@/features/engagement/data';
 import { connectionNote, engagementErrorText } from '@/features/engagement/lib';
+import { goBack } from '@/lib/navigation';
 import { useRealtime } from '@/lib/realtime/use-realtime';
 import { cn } from '@/lib/utils';
 
@@ -52,7 +54,7 @@ function QuestionCard({
   disabled: boolean;
 }) {
   return (
-    <View className="gap-3 rounded-card bg-card p-4 shadow-sm shadow-black/5">
+    <View className="gap-3 rounded-card bg-card p-4 shadow-elevation-card">
       <Text className="text-body text-foreground">{question.content}</Text>
       <View className="flex-row items-center justify-between">
         <Text className="text-label text-muted-foreground">{question.upvotes} lượt thích</Text>
@@ -171,30 +173,45 @@ export default function QaScreen() {
     createQuestion.mutate(content);
   };
 
+  const listHeader = (
+    <View className="gap-2">
+      {note ? (
+        <View
+          className={cn(
+            'flex-row items-center gap-2 rounded-control px-3 py-2',
+            note.tone === 'success' ? 'bg-success/10' : 'bg-warning/10'
+          )}>
+          <Icon
+            as={note.tone === 'success' ? WifiIcon : WifiOffIcon}
+            className={cn(
+              'size-4',
+              note.tone === 'success' ? 'text-success' : 'text-warning-foreground'
+            )}
+          />
+          <Text className="flex-1 text-label text-foreground">{note.label}</Text>
+        </View>
+      ) : null}
+      {actionError ? (
+        <View className="flex-row items-start gap-2 rounded-control bg-destructive/10 px-3 py-2">
+          <Icon as={WifiOffIcon} className="mt-0.5 size-4 text-destructive-strong" />
+          <Text className="flex-1 text-label text-destructive-strong">{actionError}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+
   return (
     <Screen contentClassName="p-0" edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView
         behavior="padding"
         style={{ flex: 1 }}>
-        <View className="flex-row items-center gap-3 px-4 pb-3 pt-4">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Quay lại"
-            onPress={() => router.back()}
-            className="size-12 items-center justify-center rounded-control bg-card shadow-sm shadow-black/5 active:bg-secondary">
-            <Icon as={ArrowLeftIcon} className="size-5 text-foreground" />
-          </Pressable>
-          <View className="flex-1 gap-0.5">
-            <Text className="text-title text-foreground" numberOfLines={1}>
-              Hỏi đáp
-            </Text>
-            {sessionTitle ? (
-              <Text className="text-label text-muted-foreground" numberOfLines={1}>
-                {sessionTitle}
-              </Text>
-            ) : null}
-          </View>
-        </View>
+        <AppHeader
+          title="Hỏi đáp"
+          subtitle={sessionTitle}
+          backLabel="Quay lại"
+          onBack={() => goBack(att.live)}
+          className="px-4 pb-3 pt-4"
+        />
 
         {questions.isError ? (
           <ErrorState
@@ -204,57 +221,33 @@ export default function QaScreen() {
             }
             onRetry={() => questions.refetch()}
           />
+        ) : questions.isLoading ? (
+          <View className="flex-1 gap-3 px-4 pt-2">
+            {listHeader}
+            <Skeleton className="h-24 rounded-card" />
+            <Skeleton className="h-24 rounded-card" />
+            <Skeleton className="h-24 rounded-card" />
+          </View>
+        ) : questionsData.length === 0 ? (
+          <View className="flex-1 gap-3 px-4 pt-2">
+            {listHeader}
+            <View className="items-center gap-2 rounded-card bg-card px-6 py-10 shadow-elevation-card">
+              <View className="size-14 items-center justify-center rounded-full bg-secondary">
+                <Icon as={MessageCircleIcon} className="size-7 text-muted-foreground" />
+              </View>
+              <Text className="text-section text-foreground">Chưa có câu hỏi</Text>
+              <Text className="text-center text-body text-muted-foreground">
+                Gửi câu hỏi đầu tiên cho diễn giả ở ô bên dưới.
+              </Text>
+            </View>
+          </View>
         ) : (
           <FlatList
             data={questionsData}
             keyExtractor={(question) => question.id}
             contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16, gap: 12 }}
             keyboardShouldPersistTaps="handled"
-            ListHeaderComponent={
-              <View className="gap-2">
-                {note ? (
-                  <View
-                    className={cn(
-                      'flex-row items-center gap-2 rounded-control px-3 py-2',
-                      note.tone === 'success' ? 'bg-success/10' : 'bg-warning/10'
-                    )}>
-                    <Icon
-                      as={note.tone === 'success' ? WifiIcon : WifiOffIcon}
-                      className={cn(
-                        'size-4',
-                        note.tone === 'success' ? 'text-success' : 'text-warning-foreground'
-                      )}
-                    />
-                    <Text className="flex-1 text-label text-foreground">{note.label}</Text>
-                  </View>
-                ) : null}
-                {actionError ? (
-                  <View className="flex-row items-start gap-2 rounded-control bg-destructive/10 px-3 py-2">
-                    <Icon as={WifiOffIcon} className="mt-0.5 size-4 text-destructive-strong" />
-                    <Text className="flex-1 text-label text-destructive-strong">{actionError}</Text>
-                  </View>
-                ) : null}
-              </View>
-            }
-            ListEmptyComponent={
-              questions.isLoading ? (
-                <View className="gap-3 pt-2">
-                  <Skeleton className="h-24 rounded-card" />
-                  <Skeleton className="h-24 rounded-card" />
-                  <Skeleton className="h-24 rounded-card" />
-                </View>
-              ) : (
-                <View className="items-center gap-2 rounded-card bg-card px-6 py-10 shadow-sm shadow-black/5">
-                  <View className="size-14 items-center justify-center rounded-full bg-secondary">
-                    <Icon as={MessageCircleIcon} className="size-7 text-muted-foreground" />
-                  </View>
-                  <Text className="text-section text-foreground">Chưa có câu hỏi</Text>
-                  <Text className="text-center text-body text-muted-foreground">
-                    Gửi câu hỏi đầu tiên cho diễn giả ở ô bên dưới.
-                  </Text>
-                </View>
-              )
-            }
+            ListHeaderComponent={listHeader}
             renderItem={({ item }) => (
               <QuestionCard
                 question={item}
@@ -267,7 +260,7 @@ export default function QaScreen() {
         )}
 
         {!readOnly ? (
-          <View className="gap-2 bg-card px-4 pb-4 pt-3 shadow-sm shadow-black/5">
+          <View className="gap-2 bg-card px-4 pb-4 pt-3 shadow-elevation-card">
             <Input
               testID="qa-input"
               accessibilityLabel="Nội dung câu hỏi"

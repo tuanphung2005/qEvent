@@ -1,9 +1,10 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { PencilLineIcon, PlusIcon, PresentationIcon, RadioIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { AppHeader } from '@/components/app-header';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -23,7 +24,6 @@ import {
   Field,
   ModalSheet,
   Notice,
-  ScreenHeader,
   SkeletonList,
   asApiError,
 } from '@/features/organizer/components';
@@ -34,11 +34,11 @@ import {
   toLocalDateTimeInput,
 } from '@/features/organizer/format';
 import { org } from '@/features/organizer/navigation';
+import { goBack } from '@/lib/navigation';
 
 type Editor = { session: Session | null };
 
 export default function EventSessionsScreen() {
-  const router = useRouter();
   const params = useLocalSearchParams<{ eventId?: string | string[] }>();
   const eventId = Array.isArray(params.eventId) ? params.eventId[0] : params.eventId;
   const { user } = useAuth();
@@ -137,12 +137,12 @@ export default function EventSessionsScreen() {
     }
   }
 
-  const back = () => router.push(eventId ? org.event(eventId) : org.events);
+  const back = () => goBack(eventId ? org.event(eventId) : org.events);
 
   if (eventQuery.isLoading) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Phiên" backLabel="Sự kiện" onBack={back} />
+        <AppHeader title="Phiên" backLabel="Sự kiện" onBack={back} />
         <SkeletonList rows={3} />
       </Screen>
     );
@@ -151,7 +151,7 @@ export default function EventSessionsScreen() {
   if (eventQuery.isError || !event) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Phiên" backLabel="Sự kiện" onBack={back} />
+        <AppHeader title="Phiên" backLabel="Sự kiện" onBack={back} />
         <ErrorNotice
           title="Không tải được phiên"
           error={eventQuery.error}
@@ -165,7 +165,7 @@ export default function EventSessionsScreen() {
 
   return (
     <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-      <ScreenHeader
+      <AppHeader
         title="Phiên"
         subtitle={`${event.sessions.length} phiên · ${liveCount} đang live`}
         backLabel={event.name}
@@ -192,7 +192,7 @@ export default function EventSessionsScreen() {
         />
       ) : (
         event.sessions.map((session) => (
-          <Card key={session.id} className="shadow-none">
+          <Card key={session.id}>
             <CardContent className="gap-2 p-4">
               <View className="flex-row items-start gap-2">
                 <View className="flex-1 gap-0.5">

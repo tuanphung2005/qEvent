@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { AppHeader } from '@/components/app-header';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,7 +16,6 @@ import {
   Field,
   FilterChips,
   Notice,
-  ScreenHeader,
   asApiError,
 } from '@/features/organizer/components';
 import {
@@ -27,6 +27,7 @@ import {
 } from '@/features/organizer/format';
 import { useEventSelection } from '@/features/organizer/event-selection';
 import { org } from '@/features/organizer/navigation';
+import { goBack } from '@/lib/navigation';
 
 type FormErrors = Partial<
   Record<
@@ -140,12 +141,12 @@ export default function NewEventScreen() {
   if (!canCreate) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader
+        <AppHeader
           title="Tạo sự kiện"
           backLabel="Sự kiện"
-          onBack={() => router.push(org.events)}
+          onBack={() => goBack(org.events)}
         />
-        <Card className="shadow-none">
+        <Card>
           <CardContent className="gap-2 p-5">
             <Text className="text-section text-foreground">Bạn không có quyền tạo sự kiện</Text>
             <Text className="text-label text-muted-foreground">
@@ -155,7 +156,7 @@ export default function NewEventScreen() {
             <Button
               variant="secondary"
               className="mt-2 self-start"
-              onPress={() => router.push(org.events)}>
+              onPress={() => router.navigate(org.events)}>
               <Text>Về danh sách sự kiện</Text>
             </Button>
           </CardContent>
@@ -166,16 +167,16 @@ export default function NewEventScreen() {
 
   return (
     <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-      <ScreenHeader
+      <AppHeader
         title="Tạo sự kiện"
         subtitle="Tạo khung sự kiện trước; thêm phòng, phiên và loại vé ở trang chi tiết."
         backLabel="Danh sách sự kiện"
-        onBack={() => router.push(org.events)}
+        onBack={() => goBack(org.events)}
       />
 
       {formError ? <Notice tone="error" title="Chưa tạo được sự kiện" message={formError} /> : null}
 
-      <Card className="shadow-none">
+      <Card>
         <CardHeader className="px-4">
           <CardTitle className="text-section">Thông tin sự kiện</CardTitle>
         </CardHeader>
@@ -286,7 +287,7 @@ export default function NewEventScreen() {
           variant="secondary"
           className="flex-1"
           disabled={createEvent.isPending}
-          onPress={() => router.push(org.events)}>
+          onPress={() => goBack(org.events)}>
           <Text>Huỷ</Text>
         </Button>
         <Button className="flex-1" disabled={createEvent.isPending} onPress={() => void submit()}>

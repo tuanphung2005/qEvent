@@ -11,6 +11,7 @@ import {
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
+import { AppHeader } from '@/components/app-header';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -53,7 +54,13 @@ type Selection = {
   sessionId: string;
 };
 
-export function HostEngagementScreen() {
+export function HostEngagementScreen({
+  backLabel,
+  onBack,
+}: {
+  backLabel?: string;
+  onBack?: () => void;
+} = {}) {
   const params = useLocalSearchParams<{ eventId?: string; sessionId?: string }>();
   const paramEventId = routeParam(params.eventId);
   const paramSessionId = routeParam(params.sessionId);
@@ -121,12 +128,12 @@ export function HostEngagementScreen() {
 
   return (
     <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-      <View className="gap-1">
-        <Text className="text-title text-foreground">Tương tác trực tiếp</Text>
-        <Text className="text-body text-muted-foreground">
-          Điều khiển Hỏi &amp; Đáp, bình chọn và quiz theo thời gian thực.
-        </Text>
-      </View>
+      <AppHeader
+        title="Tương tác trực tiếp"
+        subtitle="Điều khiển Hỏi & Đáp, bình chọn và quiz theo thời gian thực."
+        backLabel={backLabel}
+        onBack={onBack}
+      />
 
       {eventsQuery.isPending ? (
         <LoadingBlock rows={3} label="Đang tải sự kiện" />

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="$lang$">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>$title$ — qEvent Mobile</title>
+  <meta name="author" content="$author$" />
+  <meta name="description" content="$subtitle$" />
+  <meta name="generator" content="Pandoc + WeasyPrint" />
+$for(css)$
+  <link rel="stylesheet" href="$css$" />
+$endfor$
+  <style>
+    body { string-set: doctitle "$doc-kind$"; }
+  </style>
+</head>
+<body class="report">
+  <header class="cover">
+    <div class="cover-band"></div>
+    <div class="cover-version">Phiên bản $version$</div>
+    <div class="cover-inner">
+      <div class="cover-kicker">$institution$</div>
+      <div class="cover-course">$course$</div>
+      <div class="cover-rule"></div>
+      <div class="cover-kind">$doc-kind$</div>
+      <h1 class="cover-title">$title$</h1>
+      <p class="cover-subtitle">$subtitle$</p>
+      <table class="cover-meta">
+        $for(cover-meta)$
+        <tr><th>$it.label$</th><td>$it.value$</td></tr>
+        $endfor$
+      </table>
+    </div>
+    <div class="cover-note">$cover-note$</div>
+    <div class="cover-footer"><span>qEvent Mobile · PTIT</span><span>$date$</span></div>
+  </header>
+
+  <nav class="toc-page" id="toc">
+    <div class="toc-kicker">MỤC LỤC</div>
+    <h1 class="toc-title">Nội dung tài liệu</h1>
+    <div id="TOC">$toc$</div>
+  </nav>
+
+  <main class="report-body">
+$body$
+  </main>
+</body>
+</html>

@@ -1,9 +1,10 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { PencilLineIcon, PlusIcon, TicketIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { AppHeader } from '@/components/app-header';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -22,17 +23,16 @@ import {
   Field,
   ModalSheet,
   Notice,
-  ScreenHeader,
   SkeletonList,
   asApiError,
 } from '@/features/organizer/components';
 import { eventErrorText, formatMoney, formatNumber } from '@/features/organizer/format';
 import { org } from '@/features/organizer/navigation';
+import { goBack } from '@/lib/navigation';
 
 type Editor = { ticketType: TicketType | null };
 
 export default function EventTicketTypesScreen() {
-  const router = useRouter();
   const params = useLocalSearchParams<{ eventId?: string | string[] }>();
   const eventId = Array.isArray(params.eventId) ? params.eventId[0] : params.eventId;
   const { user } = useAuth();
@@ -100,12 +100,12 @@ export default function EventTicketTypesScreen() {
     }
   }
 
-  const back = () => router.push(eventId ? org.event(eventId) : org.events);
+  const back = () => goBack(eventId ? org.event(eventId) : org.events);
 
   if (eventQuery.isLoading) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Loại vé" backLabel="Sự kiện" onBack={back} />
+        <AppHeader title="Loại vé" backLabel="Sự kiện" onBack={back} />
         <SkeletonList rows={3} />
       </Screen>
     );
@@ -114,7 +114,7 @@ export default function EventTicketTypesScreen() {
   if (eventQuery.isError || !event) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Loại vé" backLabel="Sự kiện" onBack={back} />
+        <AppHeader title="Loại vé" backLabel="Sự kiện" onBack={back} />
         <ErrorNotice
           title="Không tải được loại vé"
           error={eventQuery.error}
@@ -133,7 +133,7 @@ export default function EventTicketTypesScreen() {
 
   return (
     <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-      <ScreenHeader
+      <AppHeader
         title="Loại vé"
         subtitle={`${formatNumber(event.ticketTypes.length)} loại · ${formatNumber(sold)} vé đã bán`}
         backLabel={event.name}
@@ -187,7 +187,7 @@ export default function EventTicketTypesScreen() {
         />
       ) : (
         event.ticketTypes.map((type) => (
-          <Card key={type.id} className="shadow-none">
+          <Card key={type.id}>
             <CardContent className="gap-2 p-4">
               <View className="flex-row items-start gap-2">
                 <View className="flex-1 gap-0.5">

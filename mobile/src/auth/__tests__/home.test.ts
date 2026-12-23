@@ -2,9 +2,9 @@ import { homeForRole, postAuthTarget } from '@/auth/home';
 
 describe('homeForRole', () => {
   it.each([
-    ['ORGANIZER', '/(organizer)/dashboard'],
-    ['HOST', '/(host)/events'],
-    ['STAFF', '/(staff)/events'],
+    ['ORGANIZER', '/(organizer)/(tabs)/dashboard'],
+    ['HOST', '/(host)/(tabs)/events'],
+    ['STAFF', '/(staff)/(tabs)/events'],
     ['ATTENDEE', '/(attendee)/(tabs)/tickets'],
   ] as const)('routes %s to %s', (role, href) => {
     expect(homeForRole(role)).toBe(href);
@@ -24,6 +24,8 @@ describe('postAuthTarget', () => {
   });
 
   it('ignores attendee deep-link params for staff roles', () => {
-    expect(postAuthTarget('ORGANIZER', { eventId: 'event-1' })).toBe('/(organizer)/dashboard');
+    expect(postAuthTarget('ORGANIZER', { eventId: 'event-1' })).toBe(
+      '/(organizer)/(tabs)/dashboard'
+    );
   });
 });

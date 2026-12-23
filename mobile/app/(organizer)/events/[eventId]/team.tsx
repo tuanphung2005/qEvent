@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import {
   ScanLineIcon,
   Trash2Icon,
@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { AppHeader } from '@/components/app-header';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -35,17 +36,16 @@ import {
   Field,
   ModalSheet,
   Notice,
-  ScreenHeader,
   SkeletonList,
   asApiError,
 } from '@/features/organizer/components';
 import { eventErrorText, formatNumber } from '@/features/organizer/format';
 import { org } from '@/features/organizer/navigation';
+import { goBack } from '@/lib/navigation';
 
 const ROLE_LABEL = { HOST: 'Người dẫn', STAFF: 'Nhân sự soát vé' } as const;
 
 export default function EventTeamScreen() {
-  const router = useRouter();
   const params = useLocalSearchParams<{ eventId?: string | string[] }>();
   const eventId = Array.isArray(params.eventId) ? params.eventId[0] : params.eventId;
   const { user } = useAuth();
@@ -198,12 +198,12 @@ export default function EventTeamScreen() {
     }
   }
 
-  const back = () => router.push(eventId ? org.event(eventId) : org.events);
+  const back = () => goBack(eventId ? org.event(eventId) : org.events);
 
   if (eventQuery.isLoading || hostsQuery.isLoading || staffQuery.isLoading) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Đội ngũ" backLabel="Sự kiện" onBack={back} />
+        <AppHeader title="Đội ngũ" backLabel="Sự kiện" onBack={back} />
         <SkeletonList rows={3} />
       </Screen>
     );
@@ -212,7 +212,7 @@ export default function EventTeamScreen() {
   if (eventQuery.isError || !event) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Đội ngũ" backLabel="Sự kiện" onBack={back} />
+        <AppHeader title="Đội ngũ" backLabel="Sự kiện" onBack={back} />
         <ErrorNotice
           title="Không tải được đội ngũ"
           error={eventQuery.error}
@@ -227,7 +227,7 @@ export default function EventTeamScreen() {
 
   return (
     <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-      <ScreenHeader
+      <AppHeader
         title="Đội ngũ"
         subtitle={`${event.name} · ${formatNumber(hosts.length)} host · ${formatNumber(staff.length)} nhân sự`}
         backLabel={event.name}
@@ -250,7 +250,7 @@ export default function EventTeamScreen() {
       ) : null}
 
       {canEdit ? (
-        <Card className="shadow-none">
+        <Card>
           <CardHeader className="px-4">
             <CardTitle className="text-section">Tạo tài khoản</CardTitle>
           </CardHeader>
@@ -320,7 +320,7 @@ export default function EventTeamScreen() {
         </Card>
       ) : null}
 
-      <Card className="shadow-none">
+      <Card>
         <CardHeader className="flex-row items-center justify-between gap-2 px-4">
           <View className="flex-row items-center gap-2">
             <Icon as={UsersRoundIcon} className="size-4 text-primary" />
@@ -417,7 +417,7 @@ export default function EventTeamScreen() {
         </CardContent>
       </Card>
 
-      <Card className="shadow-none">
+      <Card>
         <CardHeader className="flex-row items-center justify-between gap-2 px-4">
           <View className="flex-row items-center gap-2">
             <Icon as={ScanLineIcon} className="size-4 text-primary" />

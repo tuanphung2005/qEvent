@@ -3,6 +3,7 @@ import { ReceiptTextIcon, SearchIcon } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { AppHeader } from '@/components/app-header';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -21,7 +22,6 @@ import {
   ErrorNotice,
   EventPicker,
   FilterChips,
-  ScreenHeader,
   SkeletonList,
 } from '@/features/organizer/components';
 import {
@@ -33,6 +33,7 @@ import {
   truncateId,
 } from '@/features/organizer/format';
 import { org } from '@/features/organizer/navigation';
+import { goBack } from '@/lib/navigation';
 
 type StatusFilter = 'ALL' | OrderStatus;
 type SourceFilter = 'ALL' | 'PURCHASE' | 'INVITE';
@@ -102,9 +103,11 @@ export default function OrganizerOrdersScreen() {
   if (!eventId) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <ScreenHeader
+        <AppHeader
           title="Đơn hàng"
           subtitle="Chọn sự kiện để xem đơn và trạng thái thanh toán."
+          backLabel="Quay lại"
+          onBack={() => goBack(org.dashboard)}
         />
         <EventPicker
           events={events}
@@ -134,9 +137,11 @@ export default function OrganizerOrdersScreen() {
 
   return (
     <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-      <ScreenHeader
+      <AppHeader
         title="Đơn hàng"
         subtitle={`${formatNumber(orders.length)} đơn trong trang này`}
+        backLabel="Quay lại"
+        onBack={() => goBack(org.dashboard)}
       />
 
       <EventPicker
@@ -235,7 +240,7 @@ export default function OrganizerOrdersScreen() {
         const state = orderStatus(order.status);
         const payment = order.paymentStatus ? paymentStatus(order.paymentStatus) : null;
         return (
-          <Card key={order.id} className="shadow-none">
+          <Card key={order.id}>
             <CardContent className="gap-2 p-4">
               <View className="flex-row items-start gap-2">
                 <View className="flex-1 gap-0.5">

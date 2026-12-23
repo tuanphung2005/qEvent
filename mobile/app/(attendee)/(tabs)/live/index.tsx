@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
+import { att } from '@/features/attendee/navigation';
 import { useEvents, useMyTickets } from '@/features/tickets/data';
 import { formatSessionTime, type Event } from '@/features/tickets/lib';
 import type { EventSession } from '@/features/tickets/data';
@@ -35,7 +36,7 @@ function sessionLink(screen: 'qa' | 'polls' | 'quiz', entry: LiveSession) {
 
 function SessionCard({ entry }: { entry: LiveSession }) {
   return (
-    <View className="gap-3 rounded-card bg-card p-4 shadow-sm shadow-black/5">
+    <View className="gap-3 rounded-card bg-card p-4 shadow-elevation-card">
       <View className="flex-row items-center justify-between gap-3">
         <Text className="flex-1 text-label text-muted-foreground" numberOfLines={1}>
           {entry.event.name}
@@ -92,7 +93,7 @@ function SessionCard({ entry }: { entry: LiveSession }) {
 
 function SessionSkeleton() {
   return (
-    <View className="gap-3 rounded-card bg-card p-4 shadow-sm shadow-black/5">
+    <View className="gap-3 rounded-card bg-card p-4 shadow-elevation-card">
       <Skeleton className="h-4 w-2/5" />
       <Skeleton className="h-5 w-3/4" />
       <Skeleton className="h-4 w-1/2" />
@@ -173,7 +174,7 @@ export default function AttendeeLiveScreen() {
                 <SessionSkeleton />
               </View>
             ) : checkedIn.length === 0 ? (
-              <View className="items-center gap-3 rounded-card bg-card px-6 py-10 shadow-sm shadow-black/5">
+              <View className="items-center gap-3 rounded-card bg-card px-6 py-10 shadow-elevation-card">
                 <View className="size-14 items-center justify-center rounded-full bg-secondary">
                   <Icon as={TicketIcon} className="size-7 text-muted-foreground" />
                 </View>
@@ -184,12 +185,12 @@ export default function AttendeeLiveScreen() {
                 <Button
                   variant="outline"
                   className="mt-1 min-h-12"
-                  onPress={() => router.push('/(attendee)/(tabs)/tickets')}>
+                  onPress={() => router.navigate(att.tickets)}>
                   <Text>Xem vé của tôi</Text>
                 </Button>
               </View>
             ) : (
-              <View className="items-center gap-3 rounded-card bg-card px-6 py-10 shadow-sm shadow-black/5">
+              <View className="items-center gap-3 rounded-card bg-card px-6 py-10 shadow-elevation-card">
                 <View className="size-14 items-center justify-center rounded-full bg-secondary">
                   <Icon as={RadioIcon} className="size-7 text-muted-foreground" />
                 </View>

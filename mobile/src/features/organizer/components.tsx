@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, ChevronDownIcon, ChevronRightIcon, XIcon } from 'lucide-react-native';
+import { ChevronDownIcon, ChevronRightIcon, XIcon } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -29,42 +29,6 @@ export function asApiError(error: unknown): ApiError {
   return toNetworkError(error);
 }
 
-export function ScreenHeader({
-  title,
-  subtitle,
-  backLabel,
-  onBack,
-  right,
-}: {
-  title: string;
-  subtitle?: string;
-  backLabel?: string;
-  onBack?: () => void;
-  right?: ReactNode;
-}) {
-  return (
-    <View className="gap-2">
-      {backLabel && onBack ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={backLabel}
-          onPress={onBack}
-          className="min-h-11 flex-row items-center gap-1 self-start pr-3">
-          <Icon as={ArrowLeftIcon} className="size-4 text-muted-foreground" />
-          <Text className="text-label text-muted-foreground">{backLabel}</Text>
-        </Pressable>
-      ) : null}
-      <View className="flex-row items-start justify-between gap-3">
-        <View className="flex-1 gap-1">
-          <Text className="text-display text-foreground">{title}</Text>
-          {subtitle ? <Text className="text-body text-muted-foreground">{subtitle}</Text> : null}
-        </View>
-        {right}
-      </View>
-    </View>
-  );
-}
-
 export function ErrorNotice({
   title = 'Không tải được dữ liệu',
   error,
@@ -77,7 +41,7 @@ export function ErrorNotice({
   const apiError = asApiError(error);
   const forbidden = apiError.status === 403;
   return (
-    <Card className="border border-destructive/30 bg-destructive/5 shadow-none">
+    <Card className="border border-destructive/30 bg-destructive/5">
       <CardContent className="gap-3 p-4">
         <Text className="text-section text-destructive-strong">
           {forbidden ? 'Bạn không có quyền xem dữ liệu này' : title}
@@ -114,7 +78,7 @@ export function EmptyNotice({
   icon?: LucideIcon;
 }) {
   return (
-    <Card className="border border-dashed border-border bg-card shadow-none">
+    <Card className="border border-dashed border-border bg-card">
       <CardContent className="items-center gap-2 p-6">
         {icon ? <Icon as={icon} className="size-8 text-muted-foreground" /> : null}
         <Text className="text-center text-section text-foreground">{title}</Text>
@@ -133,7 +97,7 @@ export function SkeletonList({ rows = 3 }: { rows?: number }) {
   return (
     <View className="gap-3">
       {Array.from({ length: rows }, (_, index) => (
-        <Card key={index} className="shadow-none">
+        <Card key={index}>
           <CardContent className="gap-2 p-4">
             <Skeleton className="h-4 w-2/3" />
             <Skeleton className="h-3 w-1/2" />
@@ -201,7 +165,7 @@ export function StatTile({
   valueClassName?: string;
 }) {
   return (
-    <Card className="min-w-0 flex-1 shadow-none">
+    <Card className="min-w-0 flex-1">
       <CardContent className="gap-1 p-3">
         <Text className="text-label uppercase text-muted-foreground">{label}</Text>
         <Text className={cn('text-title tabular-nums text-foreground', valueClassName)}>
@@ -237,7 +201,10 @@ export function FilterChips<T extends string>({
       horizontal
       showsHorizontalScrollIndicator={false}
       accessibilityLabel={label}
-      contentContainerStyle={{ gap: 8 }}>
+      // ScrollView defaults to flexGrow: 1; inside a flex-grow column with spare
+      // height (e.g. short filtered lists) that stretches the pills vertically.
+      style={{ flexGrow: 0 }}
+      contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -247,7 +214,7 @@ export function FilterChips<T extends string>({
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
             className={cn(
-              'min-h-11 items-center justify-center rounded-full px-3',
+              'min-h-11 shrink-0 items-center justify-center rounded-full px-3',
               selected ? 'bg-primary' : 'bg-secondary'
             )}>
             <Text
@@ -296,7 +263,7 @@ export function ModalSheet({
           onPress={onClose}
         />
         <View
-          className="max-h-[92%] rounded-t-card bg-card"
+          className="max-h-[92%] rounded-t-card bg-card shadow-elevation-float"
           style={{ paddingBottom: Math.max(insets.bottom, 8) }}>
           <View className="flex-row items-center justify-between gap-3 px-4 py-3">
             <Text className="flex-1 text-section text-foreground">{title}</Text>

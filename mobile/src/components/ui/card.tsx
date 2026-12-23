@@ -1,18 +1,21 @@
 import { Text, TextClassContext } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
-import { View } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
+
+const cardShadow: ViewStyle = {
+  boxShadow: '0 6px 16px rgba(15, 23, 42, 0.16)',
+};
 
 function Card({
   className,
+  style,
   ...props
 }: React.ComponentProps<typeof View> & React.RefAttributes<View>) {
   return (
     <TextClassContext.Provider value="text-card-foreground">
       <View
-        className={cn(
-          'flex flex-col gap-6 rounded-card border-0 bg-card py-6 shadow-sm shadow-black/5',
-          className
-        )}
+        className={cn('flex flex-col gap-6 rounded-card border-0 bg-card py-6', className)}
+        style={[cardShadow, style]}
         {...props}
       />
     </TextClassContext.Provider>
@@ -36,7 +39,7 @@ function CardTitle({
       ref={ref}
       role="heading"
       aria-level={3}
-      className={cn('font-semibold leading-none', className)}
+      className={cn('text-section', className)}
       {...props}
     />
   );
@@ -46,7 +49,7 @@ function CardDescription({
   className,
   ...props
 }: React.ComponentProps<typeof Text> & React.RefAttributes<typeof Text>) {
-  return <Text className={cn('text-sm text-muted-foreground', className)} {...props} />;
+  return <Text className={cn('text-body text-muted-foreground', className)} {...props} />;
 }
 
 function CardContent({

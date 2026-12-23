@@ -69,6 +69,15 @@ module.exports = {
         body: ['16px', { lineHeight: '24px', fontWeight: '400' }],
         label: ['13px', { lineHeight: '18px', fontWeight: '500' }],
       },
+      // Figma effect styles: Elevation/Card and Elevation/Float.
+      boxShadow: {
+        'elevation-card': '0 6px 16px rgba(15, 23, 42, 0.16)',
+        'elevation-float': '0 8px 24px rgba(15, 23, 42, 0.14)',
+      },
+      elevation: {
+        'elevation-card': '6',
+        'elevation-float': '8',
+      },
       keyframes: {
         'accordion-down': {
           from: { height: '0' },

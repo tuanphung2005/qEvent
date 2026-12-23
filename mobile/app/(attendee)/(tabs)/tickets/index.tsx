@@ -37,7 +37,7 @@ function TicketCard({ ticket, event }: { ticket: TicketSummary; event: Event | u
           params: { ticketId: ticket.id, eventId: ticket.eventId },
         })
       }
-      className="rounded-card bg-card p-4 shadow-sm shadow-black/5 active:bg-secondary/60">
+      className="rounded-card bg-card p-4 shadow-elevation-card active:bg-secondary/60">
       <View className="flex-row items-start justify-between gap-3">
         <View className="flex-1 gap-1">
           <Text className="text-section text-foreground" numberOfLines={2}>
@@ -70,7 +70,7 @@ function TicketCard({ ticket, event }: { ticket: TicketSummary; event: Event | u
 
 function TicketSkeleton() {
   return (
-    <View className="gap-3 rounded-card bg-card p-4 shadow-sm shadow-black/5">
+    <View className="gap-3 rounded-card bg-card p-4 shadow-elevation-card">
       <View className="flex-row justify-between gap-3">
         <Skeleton className="h-5 w-3/5" />
         <Skeleton className="h-5 w-16" />

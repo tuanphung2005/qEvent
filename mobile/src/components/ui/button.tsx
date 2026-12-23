@@ -14,11 +14,11 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: cn(
-          'bg-primary shadow-sm shadow-black/5 active:bg-primary/90',
+          'bg-primary shadow-elevation-card active:bg-primary/90',
           Platform.select({ web: 'hover:bg-primary/90' })
         ),
         destructive: cn(
-          'bg-destructive-strong shadow-sm shadow-black/5 active:bg-destructive-strong/90',
+          'bg-destructive-strong shadow-elevation-card active:bg-destructive-strong/90',
           Platform.select({
             web: 'hover:bg-destructive-strong/90 focus-visible:ring-destructive/20',
           })
@@ -30,7 +30,7 @@ const buttonVariants = cva(
           })
         ),
         secondary: cn(
-          'bg-secondary shadow-sm shadow-black/5 active:bg-secondary/80',
+          'bg-secondary shadow-elevation-card active:bg-secondary/80',
           Platform.select({ web: 'hover:bg-secondary/80' })
         ),
         ghost: cn(
@@ -54,7 +54,7 @@ const buttonVariants = cva(
 
 const buttonTextVariants = cva(
   cn(
-    'text-sm font-medium text-foreground',
+    'text-body font-semibold text-foreground',
     Platform.select({ web: 'pointer-events-none transition-colors' })
   ),
   {

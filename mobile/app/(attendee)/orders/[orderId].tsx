@@ -1,16 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  ArrowLeftIcon,
   CalendarDaysIcon,
   ExternalLinkIcon,
   MapPinIcon,
   TicketIcon,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { toNetworkError } from '@/api/errors';
+import { AppHeader } from '@/components/app-header';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -43,21 +43,10 @@ import {
   ticketStatus,
 } from '@/features/organizer/format';
 import { useEvent } from '@/features/tickets/data';
+import { goBack } from '@/lib/navigation';
 
 function param(value: string | string[] | undefined): string {
   return typeof value === 'string' ? value : (value?.[0] ?? '');
-}
-
-function BackButton({ onPress }: { onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Quay lại"
-      onPress={onPress}
-      className="size-12 items-center justify-center rounded-control bg-card shadow-sm shadow-black/5 active:bg-secondary">
-      <Icon as={ArrowLeftIcon} className="size-5 text-foreground" />
-    </Pressable>
-  );
 }
 
 export default function AttendeeOrderDetailScreen() {
@@ -87,7 +76,6 @@ export default function AttendeeOrderDetailScreen() {
     void queryClient.invalidateQueries({ queryKey: ['orders', 'my'] });
   }, [orderStatusValue, queryClient]);
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace(att.orders));
   const openCheckout = () => {
     const url = detail?.payment?.checkoutUrl;
     if (!url) return;
@@ -98,10 +86,11 @@ export default function AttendeeOrderDetailScreen() {
   if (detailQuery.isLoading) {
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <View className="flex-row items-center gap-3">
-          <BackButton onPress={goBack} />
-          <Skeleton className="h-7 w-40" />
-        </View>
+        <AppHeader
+          title="Đơn hàng"
+          backLabel="Quay lại"
+          onBack={() => goBack(att.orders)}
+        />
         <Skeleton className="h-24 rounded-card" />
         <Skeleton className="h-44 rounded-card" />
         <Skeleton className="h-40 rounded-card" />
@@ -113,10 +102,11 @@ export default function AttendeeOrderDetailScreen() {
     const error = detailQuery.isError ? toNetworkError(detailQuery.error) : null;
     return (
       <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-        <View className="flex-row items-center gap-3">
-          <BackButton onPress={goBack} />
-          <Text className="text-title text-foreground">Đơn hàng</Text>
-        </View>
+        <AppHeader
+          title="Đơn hàng"
+          backLabel="Quay lại"
+          onBack={() => goBack(att.orders)}
+        />
         <Card className="gap-3 py-6">
           <CardContent className="items-center gap-2 px-6">
             <Text className="text-center text-section text-foreground">
@@ -155,11 +145,12 @@ export default function AttendeeOrderDetailScreen() {
 
   return (
     <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
-      <View className="flex-row items-center gap-3">
-        <BackButton onPress={goBack} />
-        <Text className="flex-1 text-title text-foreground">Đơn hàng</Text>
-        <BadgeTone label={state.label} tone={state.tone} />
-      </View>
+      <AppHeader
+        title="Đơn hàng"
+        backLabel="Quay lại"
+        onBack={() => goBack(att.orders)}
+        right={<BadgeTone label={state.label} tone={state.tone} />}
+      />
 
       {event ? (
         <Card className="gap-3 py-4">

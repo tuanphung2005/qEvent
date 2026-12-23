@@ -20,11 +20,11 @@ export default function Index() {
 
   const target: Href =
     user.role === 'ORGANIZER'
-      ? '/(organizer)/dashboard'
+      ? '/(organizer)/(tabs)/dashboard'
       : user.role === 'HOST'
-        ? '/(host)/events'
+        ? '/(host)/(tabs)/events'
         : user.role === 'STAFF'
-          ? '/(staff)/events'
+          ? '/(staff)/(tabs)/events'
           : '/(attendee)/(tabs)/tickets';
   return <Redirect href={target} />;
 }
