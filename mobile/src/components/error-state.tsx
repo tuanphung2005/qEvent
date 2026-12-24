@@ -46,7 +46,7 @@ export function ErrorState({
           {onRetry ? (
             <Button
               variant="secondary"
-              className="self-start"
+              className="self-stretch"
               accessibilityLabel="Thử tải lại"
               onPress={onRetry}>
               <Text>{retryLabel}</Text>
@@ -62,7 +62,7 @@ export function ErrorState({
       <View className="gap-2 rounded-card bg-destructive/10 p-3">
         {detail ? <Text className="text-body text-destructive-strong">{detail}</Text> : null}
         {onRetry ? (
-          <Button variant="outline" className="min-h-11 self-start" onPress={onRetry}>
+          <Button variant="outline" className="min-h-11 self-stretch" onPress={onRetry}>
             <Icon as={RefreshCwIcon} className="size-4" />
             <Text>{retryLabel}</Text>
           </Button>

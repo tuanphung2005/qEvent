@@ -34,7 +34,7 @@ export function EmptyState({
         (actionLabel && onAction ? (
           <Button
             variant="secondary"
-            className="mt-1 min-h-12 self-center"
+            className="mt-1 min-h-12 self-stretch"
             onPress={onAction}>
             <Text>{actionLabel}</Text>
           </Button>

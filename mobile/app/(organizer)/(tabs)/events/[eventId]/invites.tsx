@@ -20,6 +20,7 @@ import {
 import { toNetworkError } from '@/api/errors';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
+import { DateTimeInput } from '@/features/organizer/date-time-input';
 import { Field } from '@/components/field';
 import { FilterChips } from '@/components/filter-chips';
 import { LoadingBlock } from '@/components/loading-state';
@@ -82,7 +83,7 @@ export default function EventInvitesScreen() {
     if (expiresAt.trim()) {
       const parsed = fromLocalDateTimeInput(expiresAt);
       if (!parsed) {
-        next.expiresAt = 'Sai định dạng YYYY-MM-DDTHH:mm.';
+        next.expiresAt = 'Chọn thời điểm hết hạn hợp lệ.';
       } else if (Date.parse(parsed) <= Date.now()) {
         next.expiresAt = 'Thời điểm hết hạn phải ở tương lai.';
       } else {
@@ -229,19 +230,16 @@ export default function EventInvitesScreen() {
               <Field
                 label="Hết hạn"
                 error={errors.expiresAt}
-                hint="Không bắt buộc. Giờ Việt Nam, YYYY-MM-DDTHH:mm.">
-                <Input
+                hint="Không bắt buộc. Giờ Việt Nam.">
+                <DateTimeInput
                   accessibilityLabel="Thời điểm hết hạn lời mời"
-                  placeholder="2026-12-19T23:59"
-                  autoCapitalize="none"
-                  autoCorrect={false}
                   value={expiresAt}
-                  onChangeText={setExpiresAt}
+                  onChange={setExpiresAt}
                   editable={!createInvite.isPending}
                 />
               </Field>
               <Button
-                className="self-start"
+                className="self-stretch"
                 disabled={createInvite.isPending || !selectableTypeId}
                 onPress={() => void submit()}>
                 <Icon as={TicketPlusIcon} className="size-4" />
@@ -295,7 +293,7 @@ export default function EventInvitesScreen() {
                 {invite.status === 'ACTIVE' ? (
                   <Button
                     variant="ghost"
-                    className="min-h-11 self-start"
+                    className="min-h-11 self-stretch"
                     accessibilityLabel={`Thu hồi lời mời ${invite.label ?? invite.id}`}
                     disabled={revokeInvite.isPending}
                     onPress={() => confirmRevoke(invite)}>

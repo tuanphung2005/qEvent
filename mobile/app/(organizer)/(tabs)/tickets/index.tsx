@@ -229,7 +229,7 @@ export default function OrganizerTicketsScreen() {
               </Text>
               <Button
                 variant="secondary"
-                className="min-h-11 self-start"
+                className="min-h-11 self-stretch"
                 accessibilityLabel={`Xem vé ${truncateId(ticket.id)}`}
                 onPress={() => router.push(org.ticket(ticket.id))}>
                 <Text>Xem vé</Text>

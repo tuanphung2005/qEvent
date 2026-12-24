@@ -280,7 +280,7 @@ export default function AttendeeOrderDetailScreen() {
                   </View>
                   {ticket.status === 'PAID' || ticket.status === 'CHECKED_IN' ? (
                     <Button
-                      className="min-h-12 self-start"
+                      className="min-h-12 self-stretch"
                       accessibilityLabel={`Mở vé ${ticket.id.slice(0, 12)}`}
                       onPress={() => router.push(att.ticket(ticket.id, order.eventId))}>
                       <Icon as={TicketIcon} className="size-4" />

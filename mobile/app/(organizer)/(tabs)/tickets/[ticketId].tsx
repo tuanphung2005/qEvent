@@ -167,6 +167,7 @@ export default function OrganizerTicketDetailScreen() {
             </Text>
             <Button
               variant="secondary"
+              className="self-stretch"
               disabled={qrMutation.isPending}
               onPress={() => void reveal()}>
               <Text>{qrMutation.isPending ? 'Đang tạo…' : 'Hiện mã QR'}</Text>
@@ -239,7 +240,7 @@ export default function OrganizerTicketDetailScreen() {
               </Text>
               <Button
                 variant="secondary"
-                className="min-h-11"
+                className="min-h-11 self-stretch"
                 onPress={() => router.push(org.scanner)}>
                 <Text>Mở quét vé</Text>
               </Button>

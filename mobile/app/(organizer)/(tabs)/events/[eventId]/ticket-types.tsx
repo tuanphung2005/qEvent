@@ -202,7 +202,7 @@ export default function EventTicketTypesScreen() {
               {canEdit ? (
                 <Button
                   variant="secondary"
-                  className="min-h-11 self-start"
+                  className="min-h-11 self-stretch"
                   accessibilityLabel={`Sửa loại vé ${type.name}`}
                   onPress={() => openEditor(type)}>
                   <Icon as={PencilLineIcon} className="size-4" />

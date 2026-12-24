@@ -308,7 +308,7 @@ export default function EventTeamScreen() {
               </View>
             </Field>
             <Button
-              className="self-start"
+              className="self-stretch"
               disabled={createUser.isPending}
               onPress={() => void submitAccount()}>
               <Icon as={UserRoundPlusIcon} className="size-4" />

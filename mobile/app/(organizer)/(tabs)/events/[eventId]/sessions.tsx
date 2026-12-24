@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
 import { AppHeader } from '@/components/app-header';
+import { DateTimeInput } from '@/features/organizer/date-time-input';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -82,8 +83,8 @@ export default function EventSessionsScreen() {
     if (!speaker.trim()) next.speaker = 'Nhập tên diễn giả.';
     const startIso = fromLocalDateTimeInput(startTime);
     const endIso = fromLocalDateTimeInput(endTime);
-    if (!startIso) next.startTime = 'Sai định dạng YYYY-MM-DDTHH:mm.';
-    if (!endIso) next.endTime = 'Sai định dạng YYYY-MM-DDTHH:mm.';
+    if (!startIso) next.startTime = 'Chọn giờ bắt đầu.';
+    if (!endIso) next.endTime = 'Chọn giờ kết thúc.';
     if (startIso && endIso && Date.parse(endIso) <= Date.parse(startIso)) {
       next.endTime = 'Giờ kết thúc phải sau giờ bắt đầu.';
     }
@@ -272,23 +273,19 @@ export default function EventSessionsScreen() {
             editable={!pending}
           />
         </Field>
-        <Field label="Bắt đầu" error={errors.startTime} hint="Giờ Việt Nam, YYYY-MM-DDTHH:mm.">
-          <Input
+        <Field label="Bắt đầu" error={errors.startTime} hint="Giờ Việt Nam.">
+          <DateTimeInput
             accessibilityLabel="Giờ bắt đầu phiên"
-            autoCapitalize="none"
-            autoCorrect={false}
             value={startTime}
-            onChangeText={setStartTime}
+            onChange={setStartTime}
             editable={!pending}
           />
         </Field>
         <Field label="Kết thúc" error={errors.endTime} hint="Phải sau giờ bắt đầu.">
-          <Input
+          <DateTimeInput
             accessibilityLabel="Giờ kết thúc phiên"
-            autoCapitalize="none"
-            autoCorrect={false}
             value={endTime}
-            onChangeText={setEndTime}
+            onChange={setEndTime}
             editable={!pending}
           />
         </Field>

@@ -271,7 +271,7 @@ export default function OrganizerOrdersScreen() {
               ) : null}
               <Button
                 variant="secondary"
-                className="min-h-11 self-start"
+                className="min-h-11 self-stretch"
                 accessibilityLabel={`Xem đơn ${truncateId(order.id)}`}
                 onPress={() => router.push(org.order(order.id))}>
                 <Text>Xem đơn</Text>

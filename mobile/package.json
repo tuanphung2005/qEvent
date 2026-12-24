@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",
+    "@react-native-community/datetimepicker": "9.1.0",
     "@rn-primitives/avatar": "^1.5.2",
     "@rn-primitives/dialog": "^1.5.2",
     "@rn-primitives/label": "^1.5.2",

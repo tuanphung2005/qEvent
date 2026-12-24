@@ -326,7 +326,7 @@ export default function OrganizerOrderDetailScreen() {
                     <StatusPill label={ticketState.label} tone={ticketState.tone} />
                   </View>
                   <Button
-                    className="min-h-12 self-start"
+                    className="min-h-12 self-stretch"
                     accessibilityLabel={`Xem vé ${truncateId(ticket.id)}`}
                     onPress={() => router.push(org.ticket(ticket.id))}>
                     <Text>Xem vé</Text>

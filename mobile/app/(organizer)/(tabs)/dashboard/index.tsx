@@ -138,7 +138,7 @@ export default function OrganizerDashboardScreen() {
             </Text>
             <Button
               variant="secondary"
-              className="mt-1 self-start"
+              className="mt-1 self-stretch"
               onPress={() => router.push(org.event(selectedEvent.id))}>
               <Text>Chi tiết sự kiện</Text>
             </Button>
@@ -224,7 +224,7 @@ export default function OrganizerDashboardScreen() {
                 </Text>
                 <Button
                   variant="secondary"
-                  className="min-h-12 self-start"
+                  className="min-h-12 self-stretch"
                   onPress={() => router.push(org.eventSessions(selectedEvent.id))}>
                   <Text>Thêm phiên</Text>
                 </Button>

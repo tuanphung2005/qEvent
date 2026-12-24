@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { useCreateEvent } from '@/features/organizer/api';
 import { toNetworkError } from '@/api/errors';
+import { DateTimeInput } from '@/features/organizer/date-time-input';
 import { Field } from '@/components/field';
 import { FilterChips } from '@/components/filter-chips';
 import { Notice } from '@/components/notice';
@@ -65,12 +66,10 @@ export default function NewEventScreen() {
 
     const startIso = fromLocalDateTimeInput(startTime);
     const endIso = fromLocalDateTimeInput(endTime);
-    if (!startTime.trim()) next.startTime = 'Nhập giờ bắt đầu.';
-    else if (!startIso)
-      next.startTime = 'Sai định dạng. Dùng YYYY-MM-DDTHH:mm, ví dụ 2026-12-20T09:00.';
-    if (!endTime.trim()) next.endTime = 'Nhập giờ kết thúc.';
-    else if (!endIso)
-      next.endTime = 'Sai định dạng. Dùng YYYY-MM-DDTHH:mm, ví dụ 2026-12-20T18:00.';
+    if (!startTime.trim()) next.startTime = 'Chọn giờ bắt đầu.';
+    else if (!startIso) next.startTime = 'Giờ bắt đầu không hợp lệ.';
+    if (!endTime.trim()) next.endTime = 'Chọn giờ kết thúc.';
+    else if (!endIso) next.endTime = 'Giờ kết thúc không hợp lệ.';
 
     if (startIso && endIso && Date.parse(endIso) <= Date.parse(startIso)) {
       next.endTime = 'Giờ kết thúc phải sau giờ bắt đầu.';
@@ -82,10 +81,10 @@ export default function NewEventScreen() {
     const salesStartIso = salesStartAt.trim() ? fromLocalDateTimeInput(salesStartAt) : null;
     const salesEndIso = salesEndAt.trim() ? fromLocalDateTimeInput(salesEndAt) : null;
     if (salesStartAt.trim() && !salesStartIso) {
-      next.salesStartAt = 'Sai định dạng YYYY-MM-DDTHH:mm.';
+      next.salesStartAt = 'Thời gian mở bán không hợp lệ.';
     }
     if (salesEndAt.trim() && !salesEndIso) {
-      next.salesEndAt = 'Sai định dạng YYYY-MM-DDTHH:mm.';
+      next.salesEndAt = 'Thời gian dừng bán không hợp lệ.';
     }
     if (salesStartIso && salesEndIso && Date.parse(salesEndIso) <= Date.parse(salesStartIso)) {
       next.salesEndAt = 'Dừng bán phải sau mở bán.';
@@ -153,7 +152,7 @@ export default function NewEventScreen() {
             </Text>
             <Button
               variant="secondary"
-              className="mt-2 self-start"
+              className="mt-2 self-stretch"
               onPress={() => router.navigate(org.events)}>
               <Text>Về danh sách sự kiện</Text>
             </Button>
@@ -199,29 +198,20 @@ export default function NewEventScreen() {
             />
           </Field>
 
-          <Field
-            label="Bắt đầu"
-            error={errors.startTime}
-            hint="Giờ Việt Nam, định dạng YYYY-MM-DDTHH:mm.">
-            <Input
+          <Field label="Bắt đầu" error={errors.startTime} hint="Giờ Việt Nam.">
+            <DateTimeInput
               accessibilityLabel="Thời gian bắt đầu"
-              placeholder="2026-12-20T09:00"
               value={startTime}
-              onChangeText={setStartTime}
-              autoCapitalize="none"
-              autoCorrect={false}
+              onChange={setStartTime}
               editable={!createEvent.isPending}
             />
           </Field>
 
           <Field label="Kết thúc" error={errors.endTime} hint="Phải sau giờ bắt đầu.">
-            <Input
+            <DateTimeInput
               accessibilityLabel="Thời gian kết thúc"
-              placeholder="2026-12-20T18:00"
               value={endTime}
-              onChangeText={setEndTime}
-              autoCapitalize="none"
-              autoCorrect={false}
+              onChange={setEndTime}
               editable={!createEvent.isPending}
             />
           </Field>
@@ -251,14 +241,11 @@ export default function NewEventScreen() {
           <Field
             label="Mở bán (tuỳ chọn)"
             error={errors.salesStartAt}
-            hint="Giờ Việt Nam, định dạng YYYY-MM-DDTHH:mm.">
-            <Input
+            hint="Giờ Việt Nam.">
+            <DateTimeInput
               accessibilityLabel="Thời gian bắt đầu bán vé"
-              placeholder="2026-12-10T09:00"
               value={salesStartAt}
-              onChangeText={setSalesStartAt}
-              autoCapitalize="none"
-              autoCorrect={false}
+              onChange={setSalesStartAt}
               editable={!createEvent.isPending}
             />
           </Field>
@@ -267,13 +254,10 @@ export default function NewEventScreen() {
             label="Dừng bán (tuỳ chọn)"
             error={errors.salesEndAt}
             hint="Không muộn hơn giờ khai mạc.">
-            <Input
+            <DateTimeInput
               accessibilityLabel="Thời gian dừng bán vé"
-              placeholder="2026-12-20T08:00"
               value={salesEndAt}
-              onChangeText={setSalesEndAt}
-              autoCapitalize="none"
-              autoCorrect={false}
+              onChange={setSalesEndAt}
               editable={!createEvent.isPending}
             />
           </Field>

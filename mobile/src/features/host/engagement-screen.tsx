@@ -184,7 +184,7 @@ export function HostEngagementScreen({
               </View>
               <Button
                 variant="outline"
-                className="min-h-11 self-start"
+                className="min-h-11 self-stretch"
                 accessibilityLabel="Chọn phiên tương tác khác"
                 onPress={openPicker}>
                 <Text>Đổi phiên</Text>

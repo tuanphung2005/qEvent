@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { useOrganizerEvent, useUpdateEvent } from '@/features/organizer/api';
 import { useEventSelection } from '@/features/organizer/event-selection';
+import { DateTimeInput } from '@/features/organizer/date-time-input';
 import { toNetworkError } from '@/api/errors';
 import { ActionRow, DetailRow, StatTile } from '@/components/data-display';
 import { EmptyState } from '@/components/empty-state';
@@ -154,8 +155,8 @@ export default function EventDetailScreen() {
 
     const startIso = fromLocalDateTimeInput(form.startTime);
     const endIso = fromLocalDateTimeInput(form.endTime);
-    if (!startIso) next.startTime = 'Sai định dạng YYYY-MM-DDTHH:mm.';
-    if (!endIso) next.endTime = 'Sai định dạng YYYY-MM-DDTHH:mm.';
+    if (!startIso) next.startTime = 'Giờ bắt đầu không hợp lệ.';
+    if (!endIso) next.endTime = 'Giờ kết thúc không hợp lệ.';
     if (startIso && endIso && Date.parse(endIso) <= Date.parse(startIso)) {
       next.endTime = 'Giờ kết thúc phải sau giờ bắt đầu.';
     }
@@ -165,10 +166,10 @@ export default function EventDetailScreen() {
       : null;
     const salesEndIso = form.salesEndAt.trim() ? fromLocalDateTimeInput(form.salesEndAt) : null;
     if (form.salesStartAt.trim() && !salesStartIso) {
-      next.salesStartAt = 'Sai định dạng YYYY-MM-DDTHH:mm.';
+      next.salesStartAt = 'Thời gian mở bán không hợp lệ.';
     }
     if (form.salesEndAt.trim() && !salesEndIso) {
-      next.salesEndAt = 'Sai định dạng YYYY-MM-DDTHH:mm.';
+      next.salesEndAt = 'Thời gian dừng bán không hợp lệ.';
     }
     if (salesStartIso && salesEndIso && Date.parse(salesEndIso) <= Date.parse(salesStartIso)) {
       next.salesEndAt = 'Dừng bán phải sau mở bán.';
@@ -391,22 +392,18 @@ export default function EventDetailScreen() {
               />
             </Field>
             <Field label="Bắt đầu" error={errors.startTime} hint="Giờ Việt Nam.">
-              <Input
+              <DateTimeInput
                 accessibilityLabel="Thời gian bắt đầu"
-                autoCapitalize="none"
-                autoCorrect={false}
                 value={form.startTime}
-                onChangeText={(value) => setForm((state) => ({ ...state, startTime: value }))}
+                onChange={(value) => setForm((state) => ({ ...state, startTime: value }))}
                 editable={!updateEvent.isPending}
               />
             </Field>
             <Field label="Kết thúc" error={errors.endTime} hint="Giờ Việt Nam.">
-              <Input
+              <DateTimeInput
                 accessibilityLabel="Thời gian kết thúc"
-                autoCapitalize="none"
-                autoCorrect={false}
                 value={form.endTime}
-                onChangeText={(value) => setForm((state) => ({ ...state, endTime: value }))}
+                onChange={(value) => setForm((state) => ({ ...state, endTime: value }))}
                 editable={!updateEvent.isPending}
               />
             </Field>
@@ -433,13 +430,11 @@ export default function EventDetailScreen() {
             <Field
               label="Mở bán (tuỳ chọn)"
               error={errors.salesStartAt}
-              hint="Giờ Việt Nam, định dạng YYYY-MM-DDTHH:mm.">
-              <Input
+              hint="Giờ Việt Nam.">
+              <DateTimeInput
                 accessibilityLabel="Thời gian bắt đầu bán vé"
-                autoCapitalize="none"
-                autoCorrect={false}
                 value={form.salesStartAt}
-                onChangeText={(value) => setForm((state) => ({ ...state, salesStartAt: value }))}
+                onChange={(value) => setForm((state) => ({ ...state, salesStartAt: value }))}
                 editable={!updateEvent.isPending}
               />
             </Field>
@@ -447,12 +442,10 @@ export default function EventDetailScreen() {
               label="Dừng bán (tuỳ chọn)"
               error={errors.salesEndAt}
               hint="Không muộn hơn giờ khai mạc.">
-              <Input
+              <DateTimeInput
                 accessibilityLabel="Thời gian dừng bán vé"
-                autoCapitalize="none"
-                autoCorrect={false}
                 value={form.salesEndAt}
-                onChangeText={(value) => setForm((state) => ({ ...state, salesEndAt: value }))}
+                onChange={(value) => setForm((state) => ({ ...state, salesEndAt: value }))}
                 editable={!updateEvent.isPending}
               />
             </Field>
