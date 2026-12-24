@@ -18,7 +18,7 @@ describe('homeForRole', () => {
 describe('postAuthTarget', () => {
   it('returns attendees to the event checkout or invite after auth', () => {
     expect(postAuthTarget('ATTENDEE', { eventId: 'event-1' })).toBe(
-      '/(attendee)/events/event-1'
+      '/(attendee)/(tabs)/events/event-1'
     );
     expect(postAuthTarget('ATTENDEE', { returnTo: 'QE-INV-42' })).toBe('/join/QE-INV-42');
   });

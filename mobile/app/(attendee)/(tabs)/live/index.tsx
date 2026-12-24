@@ -8,8 +8,10 @@ import {
 } from 'lucide-react-native';
 import { FlatList, RefreshControl, View } from 'react-native';
 
+import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { Screen } from '@/components/screen';
+import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -26,11 +28,11 @@ function sessionLink(screen: 'qa' | 'polls' | 'quiz', entry: LiveSession) {
   const params = { sessionId: entry.session.id, title: entry.session.title };
   switch (screen) {
     case 'qa':
-      return { pathname: '/(attendee)/live/[sessionId]/qa' as const, params };
+      return { pathname: '/(attendee)/(tabs)/live/[sessionId]/qa' as const, params };
     case 'polls':
-      return { pathname: '/(attendee)/live/[sessionId]/polls' as const, params };
+      return { pathname: '/(attendee)/(tabs)/live/[sessionId]/polls' as const, params };
     case 'quiz':
-      return { pathname: '/(attendee)/live/[sessionId]/quiz' as const, params };
+      return { pathname: '/(attendee)/(tabs)/live/[sessionId]/quiz' as const, params };
   }
 }
 
@@ -41,12 +43,7 @@ function SessionCard({ entry }: { entry: LiveSession }) {
         <Text className="flex-1 text-label text-muted-foreground" numberOfLines={1}>
           {entry.event.name}
         </Text>
-        <View className="shrink-0 flex-row items-center gap-1.5 rounded-badge bg-success/15 px-2 py-1">
-          <View className="size-1.5 rounded-full bg-success" />
-          <Text className="text-label text-foreground" numberOfLines={1}>
-            Đang live
-          </Text>
-        </View>
+        <StatusPill label="Đang live" tone="success" />
       </View>
 
       <View className="gap-1">
@@ -174,31 +171,25 @@ export default function AttendeeLiveScreen() {
                 <SessionSkeleton />
               </View>
             ) : checkedIn.length === 0 ? (
-              <View className="items-center gap-3 rounded-card bg-card px-6 py-10 shadow-elevation-card">
-                <View className="size-14 items-center justify-center rounded-full bg-secondary">
-                  <Icon as={TicketIcon} className="size-7 text-muted-foreground" />
-                </View>
-                <Text className="text-section text-foreground">Chưa check-in sự kiện nào</Text>
-                <Text className="text-center text-body text-muted-foreground">
-                  Check-in tại cổng soát vé để mở phần hỏi đáp, bình chọn và quiz.
-                </Text>
-                <Button
-                  variant="outline"
-                  className="mt-1 min-h-12"
-                  onPress={() => router.navigate(att.tickets)}>
-                  <Text>Xem vé của tôi</Text>
-                </Button>
-              </View>
+              <EmptyState
+                icon={TicketIcon}
+                title="Chưa check-in sự kiện nào"
+                description="Check-in tại cổng soát vé để mở phần hỏi đáp, bình chọn và quiz."
+                action={
+                  <Button
+                    variant="outline"
+                    className="mt-1 min-h-12"
+                    onPress={() => router.navigate(att.tickets)}>
+                    <Text>Xem vé của tôi</Text>
+                  </Button>
+                }
+              />
             ) : (
-              <View className="items-center gap-3 rounded-card bg-card px-6 py-10 shadow-elevation-card">
-                <View className="size-14 items-center justify-center rounded-full bg-secondary">
-                  <Icon as={RadioIcon} className="size-7 text-muted-foreground" />
-                </View>
-                <Text className="text-section text-foreground">Chưa có phiên nào live</Text>
-                <Text className="text-center text-body text-muted-foreground">
-                  Kéo xuống để làm mới khi host bắt đầu phiên tiếp theo.
-                </Text>
-              </View>
+              <EmptyState
+                icon={RadioIcon}
+                title="Chưa có phiên nào live"
+                description="Kéo xuống để làm mới khi host bắt đầu phiên tiếp theo."
+              />
             )
           }
           renderItem={({ item }) => <SessionCard entry={item} />}

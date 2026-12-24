@@ -16,14 +16,12 @@ import {
   type TicketsFilter,
   type TicketStatus,
 } from '@/features/organizer/api';
-import {
-  BadgeTone,
-  EmptyNotice,
-  ErrorNotice,
-  EventPicker,
-  FilterChips,
-  SkeletonList,
-} from '@/features/organizer/components';
+import { EmptyState } from '@/components/empty-state';
+import { ErrorState } from '@/components/error-state';
+import { FilterChips } from '@/components/filter-chips';
+import { LoadingBlock } from '@/components/loading-state';
+import { StatusPill } from '@/components/status-pill';
+import { EventPicker } from '@/features/organizer/components';
 import {
   formatDateTime,
   formatNumber,
@@ -85,14 +83,14 @@ export default function OrganizerTicketsScreen() {
           loading={eventsQuery.isLoading || !ready}
         />
         {eventsQuery.isError ? (
-          <ErrorNotice
+          <ErrorState variant="card"
             title="Không tải được sự kiện"
             error={eventsQuery.error}
             onRetry={() => void eventsQuery.refetch()}
           />
         ) : null}
         {!eventsQuery.isLoading && !eventsQuery.isError && events.length === 0 ? (
-          <EmptyNotice
+          <EmptyState
             icon={TicketIcon}
             title="Chưa có sự kiện nào"
             description="Tạo sự kiện trước khi xem danh sách vé."
@@ -166,10 +164,10 @@ export default function OrganizerTicketsScreen() {
         </Button>
       ) : null}
 
-      {ticketsQuery.isLoading ? <SkeletonList rows={4} /> : null}
+      {ticketsQuery.isLoading ? <LoadingBlock rows={4} /> : null}
 
       {ticketsQuery.isError ? (
-        <ErrorNotice
+        <ErrorState variant="card"
           title="Không tải được danh sách vé"
           error={ticketsQuery.error}
           onRetry={() => void ticketsQuery.refetch()}
@@ -177,7 +175,7 @@ export default function OrganizerTicketsScreen() {
       ) : null}
 
       {!ticketsQuery.isLoading && !ticketsQuery.isError && tickets.length === 0 ? (
-        <EmptyNotice
+        <EmptyState
           icon={TicketIcon}
           title={filtering ? 'Không có vé khớp bộ lọc' : 'Chưa có vé để hiển thị'}
           description={
@@ -219,7 +217,7 @@ export default function OrganizerTicketsScreen() {
                     </Text>
                   ) : null}
                 </View>
-                <BadgeTone label={state.label} tone={state.tone} />
+                <StatusPill label={state.label} tone={state.tone} />
               </View>
               <Text className="text-label text-muted-foreground">
                 Đơn {truncateId(ticket.orderId)} · {formatDateTime(ticket.createdAt)}

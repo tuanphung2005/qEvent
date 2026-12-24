@@ -9,7 +9,12 @@ import {
 import { Pressable, View } from 'react-native';
 
 import { AppHeader } from '@/components/app-header';
+import { EmptyState } from '@/components/empty-state';
+import { ErrorState } from '@/components/error-state';
+import { LoadingBlock } from '@/components/loading-state';
+import { PanelHeader } from '@/components/panel-header';
 import { Screen } from '@/components/screen';
+import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -17,13 +22,6 @@ import { Text } from '@/components/ui/text';
 import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useHostEvents, type HostEvent, type HostSession } from '@/features/host/api';
-import {
-  EmptyBlock,
-  InlineError,
-  LoadingBlock,
-  PanelHeader,
-  StatusPill,
-} from '@/features/host/components';
 import {
   eventSessions,
   firstHostSession,
@@ -60,7 +58,8 @@ export default function HostEventsScreen() {
       {eventsQuery.isPending ? (
         <LoadingBlock rows={3} label="Đang tải sự kiện" />
       ) : eventsQuery.isError ? (
-        <InlineError
+        <ErrorState
+          variant="inline"
           message={hostErrorText(
             eventsQuery.error,
             'Không tải được danh sách sự kiện. Thử lại sau ít phút.'
@@ -68,7 +67,7 @@ export default function HostEventsScreen() {
           onRetry={() => void eventsQuery.refetch()}
         />
       ) : events.length === 0 ? (
-        <EmptyBlock
+        <EmptyState
           icon={CalendarDaysIcon}
           title="Chưa được phân công sự kiện"
           description="Liên hệ ban tổ chức để được gán vào sự kiện bạn phụ trách."

@@ -12,7 +12,12 @@ import { useMemo, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
 import { AppHeader } from '@/components/app-header';
+import { EmptyState } from '@/components/empty-state';
+import { ErrorState } from '@/components/error-state';
+import { LoadingBlock } from '@/components/loading-state';
 import { Screen } from '@/components/screen';
+import { SegmentedTabs, type SegmentItem } from '@/components/segmented-tabs';
+import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -20,14 +25,6 @@ import { Text } from '@/components/ui/text';
 import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useHostEvents, type HostEvent } from '@/features/host/api';
-import {
-  EmptyBlock,
-  InlineError,
-  LoadingBlock,
-  SegmentedTabs,
-  StatusPill,
-  type SegmentItem,
-} from '@/features/host/components';
 import {
   eventSessions,
   findEventForSession,
@@ -138,7 +135,8 @@ export function HostEngagementScreen({
       {eventsQuery.isPending ? (
         <LoadingBlock rows={3} label="Đang tải sự kiện" />
       ) : eventsQuery.isError ? (
-        <InlineError
+        <ErrorState
+          variant="inline"
           message={hostErrorText(
             eventsQuery.error,
             'Không tải được sự kiện được phân công. Thử lại sau ít phút.'
@@ -146,7 +144,7 @@ export function HostEngagementScreen({
           onRetry={() => void eventsQuery.refetch()}
         />
       ) : events.length === 0 ? (
-        <EmptyBlock
+        <EmptyState
           icon={CalendarDaysIcon}
           title="Chưa được phân công sự kiện"
           description="Liên hệ ban tổ chức để được gán vào sự kiện bạn phụ trách."
@@ -155,7 +153,8 @@ export function HostEngagementScreen({
         <SessionPicker events={events} preferredEventId={paramEventId} onChoose={chooseSession} />
       ) : !selectedEvent || !selectedSession ? (
         <View className="gap-3">
-          <InlineError
+          <ErrorState
+            variant="inline"
             message="Phiên đã chọn không còn tồn tại. Chọn phiên khác để tiếp tục."
             onRetry={openPicker}
             retryLabel="Chọn phiên khác"

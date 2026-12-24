@@ -4,17 +4,17 @@ import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
+import { ModalSheet } from '@/components/modal-sheet';
 import { Screen } from '@/components/screen';
+import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
-import { ModalSheet } from '@/features/organizer/components';
 import { formatDateTime } from '@/lib/format';
-import { StatusPill } from '@/features/tickets/components/status-pill';
 import {
   ticketStatus,
   ticketTypeName,
@@ -33,7 +33,7 @@ function TicketCard({ ticket, event }: { ticket: TicketSummary; event: Event | u
       accessibilityLabel={`Vé ${ticketTypeName(event, ticket.ticketTypeId)}, ${status.label}`}
       onPress={() =>
         router.push({
-          pathname: '/(attendee)/tickets/[ticketId]',
+          pathname: '/(attendee)/(tabs)/tickets/[ticketId]',
           params: { ticketId: ticket.id, eventId: ticket.eventId },
         })
       }
@@ -158,23 +158,19 @@ export default function AttendeeTicketsScreen() {
           </View>
         }
         ListEmptyComponent={
-          <Card className="gap-3 py-8">
-            <CardContent className="items-center gap-2 px-6">
-              <View className="size-14 items-center justify-center rounded-full bg-secondary">
-                <Icon as={TicketIcon} className="size-7 text-muted-foreground" />
-              </View>
-              <Text className="text-section text-foreground">Chưa có vé nào</Text>
-              <Text className="text-center text-body text-muted-foreground">
-                Vé xuất hiện sau khi bạn nhận lời mời hoặc đơn vé được xác nhận.
-              </Text>
+          <EmptyState
+            icon={TicketIcon}
+            title="Chưa có vé nào"
+            description="Vé xuất hiện sau khi bạn nhận lời mời hoặc đơn vé được xác nhận."
+            action={
               <Button
                 variant="secondary"
                 className="mt-1 min-h-12"
                 onPress={() => setInviteOpen(true)}>
                 <Text>Nhập mã mời</Text>
               </Button>
-            </CardContent>
-          </Card>
+            }
+          />
         }
         renderItem={({ item }) => (
           <TicketCard ticket={item} event={events.byId.get(item.eventId)} />

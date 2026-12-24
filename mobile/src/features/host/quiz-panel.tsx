@@ -14,6 +14,11 @@ import {
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
+import { EmptyState } from '@/components/empty-state';
+import { ErrorState } from '@/components/error-state';
+import { LoadingBlock } from '@/components/loading-state';
+import { PanelHeader } from '@/components/panel-header';
+import { StatusPill, type StatusTone } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -37,16 +42,12 @@ import {
   useUpdateHostGameSettings,
   type HostGameQuestion,
 } from './api';
-import { EmptyBlock, InlineError, LoadingBlock, PanelHeader, StatusPill } from './components';
 import { hostErrorText } from './lib';
 
 const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 6;
 
-const GAME_STATUS: Record<
-  string,
-  { label: string; tone: 'success' | 'warning' | 'neutral' | 'destructive' }
-> = {
+const GAME_STATUS: Record<string, { label: string; tone: StatusTone }> = {
   WAITING: { label: 'Đang chuẩn bị', tone: 'neutral' },
   QUESTION_ACTIVE: { label: 'Đang trả lời', tone: 'warning' },
   ROUND_REVEALED: { label: 'Đã công bố đáp án', tone: 'success' },
@@ -246,22 +247,26 @@ export function QuizPanel({ sessionId }: { sessionId: string }) {
         refreshing={gameQuery.isFetching}
       />
       <Text className="text-label text-muted-foreground">
-        Tự động làm mới mỗi 5 giây. Host điều khiển từng câu và công bố đáp án.
+        Host điều khiển từng câu và công bố đáp án.
       </Text>
 
       {actionError ? (
-        <InlineError message={hostErrorText(actionError, 'Không thực hiện được thao tác.')} />
+        <ErrorState
+          variant="inline"
+          message={hostErrorText(actionError, 'Không thực hiện được thao tác.')}
+        />
       ) : null}
 
       {gameQuery.isPending ? (
         <LoadingBlock rows={3} label="Đang tải quiz" />
       ) : gameQuery.isError ? (
-        <InlineError
+        <ErrorState
+          variant="inline"
           message={hostErrorText(gameQuery.error, 'Không tải được quiz. Thử lại sau ít phút.')}
           onRetry={() => void gameQuery.refetch()}
         />
       ) : !game ? (
-        <EmptyBlock
+        <EmptyState
           icon={RadioIcon}
           title="Chưa có quiz"
           description="Khởi tạo game trắc nghiệm tương tác để khán giả trả lời trong phiên này."
@@ -641,7 +646,8 @@ export function QuizPanel({ sessionId }: { sessionId: string }) {
               {leaderboardQuery.isPending ? (
                 <LoadingBlock rows={2} label="Đang tải bảng xếp hạng" />
               ) : leaderboardQuery.isError ? (
-                <InlineError
+                <ErrorState
+                  variant="inline"
                   message={hostErrorText(leaderboardQuery.error, 'Không tải được bảng xếp hạng.')}
                   onRetry={() => void leaderboardQuery.refetch()}
                 />

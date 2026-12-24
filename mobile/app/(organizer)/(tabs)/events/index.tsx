@@ -13,16 +13,14 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { useDeleteEvent, useOrganizerEvents, type Event } from '@/features/organizer/api';
 import { useEventSelection } from '@/features/organizer/event-selection';
-import {
-  BadgeTone,
-  EmptyNotice,
-  ErrorNotice,
-  FilterChips,
-  ModalSheet,
-  Notice,
-  SkeletonList,
-  asApiError,
-} from '@/features/organizer/components';
+import { toNetworkError } from '@/api/errors';
+import { EmptyState } from '@/components/empty-state';
+import { ErrorState } from '@/components/error-state';
+import { FilterChips } from '@/components/filter-chips';
+import { LoadingBlock } from '@/components/loading-state';
+import { ModalSheet } from '@/components/modal-sheet';
+import { Notice } from '@/components/notice';
+import { StatusPill } from '@/components/status-pill';
 import {
   EVENT_PHASE,
   eventErrorText,
@@ -74,7 +72,7 @@ export default function OrganizerEventsScreen() {
       if (selection.eventId === eventToDelete.id) selection.select(null);
       setEventToDelete(null);
     } catch (error) {
-      setDeleteError(eventErrorText(asApiError(error)));
+      setDeleteError(eventErrorText(toNetworkError(error)));
     }
   }
 
@@ -140,10 +138,10 @@ export default function OrganizerEventsScreen() {
         </Button>
       ) : null}
 
-      {eventsQuery.isLoading ? <SkeletonList rows={4} /> : null}
+      {eventsQuery.isLoading ? <LoadingBlock rows={4} /> : null}
 
       {eventsQuery.isError ? (
-        <ErrorNotice
+        <ErrorState variant="card"
           title="Không tải được danh sách sự kiện"
           error={eventsQuery.error}
           onRetry={() => void eventsQuery.refetch()}
@@ -151,7 +149,7 @@ export default function OrganizerEventsScreen() {
       ) : null}
 
       {!eventsQuery.isLoading && !eventsQuery.isError && filtered.length === 0 ? (
-        <EmptyNotice
+        <EmptyState
           icon={CalendarPlusIcon}
           title={filtering ? 'Không có sự kiện khớp bộ lọc' : 'Chưa có sự kiện nào'}
           description={
@@ -191,11 +189,11 @@ export default function OrganizerEventsScreen() {
               </View>
 
               <View className="flex-row flex-wrap items-center gap-2">
-                <BadgeTone
+                <StatusPill
                   label={EVENT_PHASE[eventState].label}
                   tone={EVENT_PHASE[eventState].tone}
                 />
-                <BadgeTone label={lifecycle.label} tone={lifecycle.tone} />
+                <StatusPill label={lifecycle.label} tone={lifecycle.tone} />
               </View>
 
               <Text className="text-label text-muted-foreground">

@@ -30,7 +30,7 @@ describe('ticketStatus', () => {
   it('lets cancellation win over a paid status', () => {
     expect(ticketStatus(ticket({ status: 'CANCELLED' }))).toEqual({
       label: 'Đã huỷ',
-      tone: 'danger',
+      tone: 'error',
     });
   });
 

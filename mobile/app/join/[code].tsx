@@ -3,6 +3,7 @@ import { CalendarDaysIcon, MapPinIcon, TicketIcon } from 'lucide-react-native';
 import { Image, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { ErrorState } from '@/components/error-state';
 import { Screen } from '@/components/screen';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -49,35 +50,27 @@ export default function JoinScreen() {
           </CardContent>
         </Card>
       ) : error ? (
-        <Card className="border-0">
-          <CardContent className="items-center gap-3 px-6 py-8">
-            <View className="size-14 items-center justify-center rounded-full bg-secondary">
-              <Icon as={TicketIcon} className="size-7 text-muted-foreground" />
-            </View>
-            <Text className="text-section text-foreground">
-              {error.status === 404
-                ? 'Không tìm thấy lời mời'
-                : error.status === 410
-                  ? 'Lời mời không còn dùng được'
-                  : 'Không mở được lời mời'}
-            </Text>
-            <Text className="text-center text-body text-muted-foreground">
-              {error.code === 'INVITE_EXPIRED'
-                ? 'Lời mời đã hết hạn. Liên hệ ban tổ chức để nhận mã mới.'
-                : error.code === 'INVITE_REVOKED'
-                  ? 'Ban tổ chức đã thu hồi lời mời này.'
-                  : error.code === 'INVITE_EXHAUSTED'
-                    ? 'Lời mời đã dùng hết lượt.'
-                    : error.message}
-            </Text>
-            <Button
-              variant="outline"
-              className="min-h-12"
-              onPress={() => router.replace('/(auth)/login')}>
-              <Text>Về đăng nhập</Text>
-            </Button>
-          </CardContent>
-        </Card>
+        <ErrorState
+          variant="card"
+          title={
+            error.status === 404
+              ? 'Không tìm thấy lời mời'
+              : error.status === 410
+                ? 'Lời mời không còn dùng được'
+                : 'Không mở được lời mời'
+          }
+          message={
+            error.code === 'INVITE_EXPIRED'
+              ? 'Lời mời đã hết hạn. Liên hệ ban tổ chức để nhận mã mới.'
+              : error.code === 'INVITE_REVOKED'
+                ? 'Ban tổ chức đã thu hồi lời mời này.'
+                : error.code === 'INVITE_EXHAUSTED'
+                  ? 'Lời mời đã dùng hết lượt.'
+                  : error.message
+          }
+          onRetry={() => router.replace('/(auth)/login')}
+          retryLabel="Về đăng nhập"
+        />
       ) : preview.data ? (
         <Card className="border-0">
           <CardHeader className="px-4">
@@ -134,7 +127,7 @@ export default function JoinScreen() {
                   redeem.mutate(undefined, {
                     onSuccess: (data) => {
                       router.replace({
-                        pathname: '/(attendee)/tickets/[ticketId]',
+                        pathname: '/(attendee)/(tabs)/tickets/[ticketId]',
                         params: { ticketId: data.ticket.id, eventId: data.ticket.eventId },
                       });
                     },

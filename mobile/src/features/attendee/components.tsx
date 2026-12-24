@@ -3,10 +3,12 @@ import { CalendarDaysIcon, MapPinIcon, TicketIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 
+import { EmptyState } from '@/components/empty-state';
+import { ErrorState } from '@/components/error-state';
+import { LoadingBlock } from '@/components/loading-state';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { formatMoney, formatRange } from '@/features/organizer/format';
@@ -72,22 +74,6 @@ export function EventCard({
   );
 }
 
-function EventCardSkeleton() {
-  return (
-    <Card className="gap-3 py-4">
-      <CardContent className="gap-3 px-4">
-        <Skeleton className="h-5 w-3/4" />
-        <Skeleton className="h-4 w-1/2" />
-        <Skeleton className="h-4 w-2/3" />
-        <View className="flex-row items-center justify-between gap-3">
-          <Skeleton className="h-7 w-24 rounded-badge" />
-          <Skeleton className="h-12 w-28 rounded-control" />
-        </View>
-      </CardContent>
-    </Card>
-  );
-}
-
 export function EventCatalogue({
   query,
   onBuy,
@@ -101,9 +87,7 @@ export function EventCatalogue({
     return (
       <View className="gap-3 p-4 pb-8">
         {header}
-        <EventCardSkeleton />
-        <EventCardSkeleton />
-        <EventCardSkeleton />
+        <LoadingBlock rows={3} label="Đang tải sự kiện" />
       </View>
     );
   }
@@ -112,22 +96,14 @@ export function EventCatalogue({
     return (
       <View className="gap-3 p-4 pb-8">
         {header}
-        <Card className="gap-3 py-4">
-          <CardContent className="items-center gap-2 px-5 py-4">
-            <Text className="text-center text-section text-foreground">
-              Không tải được sự kiện
-            </Text>
-            <Text className="text-center text-body text-muted-foreground">
-              {query.error instanceof Error ? query.error.message : 'Kiểm tra kết nối rồi thử lại.'}
-            </Text>
-            <Button
-              variant="secondary"
-              className="mt-1 min-h-12"
-              onPress={() => void query.refetch()}>
-              <Text>Thử lại</Text>
-            </Button>
-          </CardContent>
-        </Card>
+        <ErrorState
+          variant="card"
+          title="Không tải được sự kiện"
+          message={
+            query.error instanceof Error ? query.error.message : 'Kiểm tra kết nối rồi thử lại.'
+          }
+          onRetry={() => void query.refetch()}
+        />
       </View>
     );
   }
@@ -149,19 +125,11 @@ export function EventCatalogue({
         />
       }
       ListEmptyComponent={
-        <Card className="gap-2 py-8">
-          <CardContent className="items-center gap-2 px-6">
-            <View className="size-12 items-center justify-center rounded-full bg-secondary">
-              <Icon as={CalendarDaysIcon} className="size-6 text-muted-foreground" />
-            </View>
-            <Text className="text-center text-section text-foreground">
-              Chưa có sự kiện mở bán
-            </Text>
-            <Text className="text-center text-body text-muted-foreground">
-              Các sự kiện đang mở bán sẽ xuất hiện ở đây.
-            </Text>
-          </CardContent>
-        </Card>
+        <EmptyState
+          icon={CalendarDaysIcon}
+          title="Chưa có sự kiện mở bán"
+          description="Các sự kiện đang mở bán sẽ xuất hiện ở đây."
+        />
       }
       renderItem={({ item }) => (
         <EventCard event={item} onBuy={() => onBuy(item)} />

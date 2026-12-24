@@ -11,14 +11,14 @@ function href(path: string): Href {
 export const att = {
   discover: href('/discover'),
   events: href('/(attendee)/(tabs)/events'),
-  event: (eventId: string) => href(`/(attendee)/events/${eventId}`),
+  event: (eventId: string) => href(`/(attendee)/(tabs)/events/${eventId}`),
   orders: href('/(attendee)/(tabs)/orders'),
   order: (orderId: string, paymentReturn = false) =>
-    href(`/(attendee)/orders/${orderId}${paymentReturn ? '?payment=return' : ''}`),
+    href(`/(attendee)/(tabs)/orders/${orderId}${paymentReturn ? '?payment=return' : ''}`),
   live: href('/(attendee)/(tabs)/live'),
   tickets: href('/(attendee)/(tabs)/tickets'),
   ticket: (ticketId: string, eventId?: string) =>
     href(
-      `/(attendee)/tickets/${ticketId}${eventId ? `?eventId=${encodeURIComponent(eventId)}` : ''}`
+      `/(attendee)/(tabs)/tickets/${ticketId}${eventId ? `?eventId=${encodeURIComponent(eventId)}` : ''}`
     ),
 };

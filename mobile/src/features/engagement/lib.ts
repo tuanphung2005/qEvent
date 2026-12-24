@@ -76,7 +76,7 @@ export function connectionNote(status: RealtimeStatus): {
     case 'open':
       return { label: 'Đang cập nhật trực tiếp', tone: 'success' };
     case 'polling':
-      return { label: 'Mất kết nối trực tiếp — làm mới mỗi 5 giây', tone: 'warning' };
+      return { label: 'Mất kết nối trực tiếp', tone: 'warning' };
     case 'reconnecting':
     case 'connecting':
       return { label: 'Đang kết nối lại…', tone: 'warning' };

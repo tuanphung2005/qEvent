@@ -23,7 +23,7 @@ export function postAuthTarget(
 ): Href {
   if (role === 'ATTENDEE') {
     if (params.eventId) {
-      return `/(attendee)/events/${encodeURIComponent(params.eventId)}` as unknown as Href;
+      return `/(attendee)/(tabs)/events/${encodeURIComponent(params.eventId)}` as unknown as Href;
     }
     if (params.returnTo) {
       return `/join/${encodeURIComponent(params.returnTo)}` as unknown as Href;

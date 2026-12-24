@@ -57,9 +57,7 @@ export default function ProfileScreen() {
           <Icon as={UserRoundIcon} className="size-4 text-muted-foreground" />
           <Text className="text-body text-foreground">Phiên đăng nhập</Text>
         </View>
-        <Text className="text-body text-muted-foreground">
-          Mã QR được làm mới mỗi 30 giây. Không chụp hoặc chia sẻ mã.
-        </Text>
+        <Text className="text-body text-muted-foreground">Không chụp hoặc chia sẻ mã.</Text>
       </View>
 
       <LogoutButton />

@@ -6,13 +6,14 @@ import { toNetworkError } from '@/api/errors';
 import { Screen } from '@/components/screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { useMyOrders, type MyOrder } from '@/features/attendee/api';
 import { orderSourceLabel } from '@/features/attendee/lib';
 import { att } from '@/features/attendee/navigation';
-import { BadgeTone } from '@/features/organizer/components';
+import { EmptyState } from '@/components/empty-state';
+import { ErrorState } from '@/components/error-state';
+import { StatusPill } from '@/components/status-pill';
 import { formatDate, formatMoney, orderStatus } from '@/features/organizer/format';
 import { colors } from '@/theme/tokens';
 
@@ -30,7 +31,7 @@ function OrderCard({ order }: { order: MyOrder }) {
               {order.quantity} vé · {orderSourceLabel(order.source)} · {formatDate(order.createdAt)}
             </Text>
           </View>
-          <BadgeTone label={state.label} tone={state.tone} />
+          <StatusPill label={state.label} tone={state.tone} />
         </View>
 
         <View className="flex-row items-center justify-between gap-3">
@@ -111,22 +112,12 @@ export default function AttendeeOrdersScreen() {
       <Screen contentClassName="p-0" edges={['top', 'left', 'right']}>
         <View className="gap-3 p-4 pb-8">
           <Header />
-          <Card className="gap-3 py-4">
-            <CardContent className="items-center gap-2 px-5 py-4">
-              <Text className="text-center text-section text-foreground">
-                Không tải được đơn hàng
-              </Text>
-              <Text className="text-center text-body text-muted-foreground">
-                {toNetworkError(ordersQuery.error).message}
-              </Text>
-              <Button
-                variant="secondary"
-                className="mt-1 min-h-12"
-                onPress={() => void ordersQuery.refetch()}>
-                <Text>Thử lại</Text>
-              </Button>
-            </CardContent>
-          </Card>
+          <ErrorState
+            variant="card"
+            title="Không tải được đơn hàng"
+            message={toNetworkError(ordersQuery.error).message}
+            onRetry={() => void ordersQuery.refetch()}
+          />
         </View>
       </Screen>
     );
@@ -137,23 +128,19 @@ export default function AttendeeOrdersScreen() {
       <Screen contentClassName="p-0" edges={['top', 'left', 'right']}>
         <View className="gap-3 p-4 pb-8">
           <Header />
-          <Card className="gap-3 py-8">
-            <CardContent className="items-center gap-2 px-6">
-              <View className="size-12 items-center justify-center rounded-full bg-secondary">
-                <Icon as={ReceiptTextIcon} className="size-6 text-muted-foreground" />
-              </View>
-              <Text className="text-center text-section text-foreground">Chưa có đơn hàng</Text>
-              <Text className="text-center text-body text-muted-foreground">
-                Đơn xuất hiện sau khi bạn đặt vé hoặc đổi mã mời.
-              </Text>
+          <EmptyState
+            icon={ReceiptTextIcon}
+            title="Chưa có đơn hàng"
+            description="Đơn xuất hiện sau khi bạn đặt vé hoặc đổi mã mời."
+            action={
               <Button
                 variant="secondary"
                 className="mt-1 min-h-12"
                 onPress={() => router.navigate(att.events)}>
                 <Text>Xem sự kiện</Text>
               </Button>
-            </CardContent>
-          </Card>
+            }
+          />
         </View>
       </Screen>
     );

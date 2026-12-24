@@ -2,6 +2,10 @@ import { MessageSquareIcon, PencilIcon, RotateCcwIcon, Trash2Icon } from 'lucide
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
+import { EmptyState } from '@/components/empty-state';
+import { ErrorState } from '@/components/error-state';
+import { LoadingBlock } from '@/components/loading-state';
+import { PanelHeader } from '@/components/panel-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -15,7 +19,6 @@ import {
   useUpdateHostQuestion,
   type HostQuestion,
 } from './api';
-import { EmptyBlock, InlineError, LoadingBlock, PanelHeader } from './components';
 import { hostErrorText } from './lib';
 
 export function QaPanel({ sessionId }: { sessionId: string }) {
@@ -78,17 +81,21 @@ export function QaPanel({ sessionId }: { sessionId: string }) {
         refreshing={questionsQuery.isFetching}
       />
       <Text className="text-label text-muted-foreground">
-        Tự động làm mới mỗi 5 giây. Câu hỏi nhiều bình chọn hiển thị đầu tiên.
+        Câu hỏi nhiều bình chọn hiển thị đầu tiên.
       </Text>
 
       {actionError ? (
-        <InlineError message={hostErrorText(actionError, 'Không thực hiện được thao tác.')} />
+        <ErrorState
+          variant="inline"
+          message={hostErrorText(actionError, 'Không thực hiện được thao tác.')}
+        />
       ) : null}
 
       {questionsQuery.isPending ? (
         <LoadingBlock rows={3} label="Đang tải câu hỏi" />
       ) : questionsQuery.isError ? (
-        <InlineError
+        <ErrorState
+          variant="inline"
           message={hostErrorText(
             questionsQuery.error,
             'Không tải được danh sách câu hỏi. Thử lại sau ít phút.'
@@ -96,7 +103,7 @@ export function QaPanel({ sessionId }: { sessionId: string }) {
           onRetry={() => void questionsQuery.refetch()}
         />
       ) : questions.length === 0 ? (
-        <EmptyBlock
+        <EmptyState
           icon={MessageSquareIcon}
           title="Chưa có câu hỏi"
           description="Khán giả sẽ gửi câu hỏi tại đây khi phiên bắt đầu."

@@ -3,6 +3,7 @@ import { ActivityIndicator, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
 import { AppHeader } from '@/components/app-header';
+import { ErrorState } from '@/components/error-state';
 import { LogoutButton } from '@/components/logout-button';
 import { Screen } from '@/components/screen';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,7 +11,6 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/theme/tokens';
 import { useHostEvents } from '@/features/host/api';
-import { InlineError } from '@/features/host/components';
 import { hostErrorText, totalLiveSessionCount } from '@/features/host/lib';
 
 const ROLE_LABEL: Record<string, string> = {
@@ -62,7 +62,8 @@ export default function HostProfileScreen() {
               <Text className="text-body text-muted-foreground">Đang tải sự kiện…</Text>
             </View>
           ) : eventsQuery.isError ? (
-            <InlineError
+            <ErrorState
+              variant="inline"
               message={hostErrorText(eventsQuery.error, 'Không tải được số sự kiện.')}
               onRetry={() => void eventsQuery.refetch()}
             />

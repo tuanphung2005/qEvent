@@ -1,11 +1,10 @@
 import { ApiError, toNetworkError } from '@/api/errors';
 import type { components as AdmissionComponents } from '@/api/generated/admission';
 import type { components as EventComponents } from '@/api/generated/event';
+import type { StatusTone } from '@/components/status-pill';
 
 export type TicketSummary = AdmissionComponents['schemas']['TicketSummary'];
 export type Event = EventComponents['schemas']['Event'];
-
-export type StatusTone = 'success' | 'warning' | 'danger' | 'neutral';
 
 export type TicketVisualStatus = {
   label: string;
@@ -14,7 +13,7 @@ export type TicketVisualStatus = {
 
 /** Order status wins: a paid ticket from an unconfirmed order cannot be used. */
 export function ticketStatus(ticket: TicketSummary): TicketVisualStatus {
-  if (ticket.status === 'CANCELLED') return { label: 'Đã huỷ', tone: 'danger' };
+  if (ticket.status === 'CANCELLED') return { label: 'Đã huỷ', tone: 'error' };
   if (ticket.status === 'PENDING_PAYMENT') {
     return { label: 'Chờ thanh toán', tone: 'warning' };
   }

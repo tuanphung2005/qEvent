@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { DetailRow } from '@/features/organizer/components';
+import { DetailRow } from '@/components/data-display';
 import { org } from '@/features/organizer/navigation';
 
 const ROLE_LABEL: Record<string, string> = {

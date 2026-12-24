@@ -9,6 +9,11 @@ import {
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
+import { EmptyState } from '@/components/empty-state';
+import { ErrorState } from '@/components/error-state';
+import { LoadingBlock } from '@/components/loading-state';
+import { PanelHeader } from '@/components/panel-header';
+import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -24,7 +29,6 @@ import {
   useUpdateHostPoll,
   type HostPoll,
 } from './api';
-import { EmptyBlock, InlineError, LoadingBlock, PanelHeader, StatusPill } from './components';
 import { hostErrorText } from './lib';
 
 const MAX_OPTIONS = 6;
@@ -121,12 +125,11 @@ export function PollsPanel({ sessionId }: { sessionId: string }) {
         onRefresh={() => void pollsQuery.refetch()}
         refreshing={pollsQuery.isFetching}
       />
-      <Text className="text-label text-muted-foreground">
-        Tự động làm mới mỗi 5 giây để cập nhật số phiếu mới.
-      </Text>
-
       {actionError ? (
-        <InlineError message={hostErrorText(actionError, 'Không thực hiện được thao tác.')} />
+        <ErrorState
+          variant="inline"
+          message={hostErrorText(actionError, 'Không thực hiện được thao tác.')}
+        />
       ) : null}
 
       {!formOpen ? (
@@ -221,7 +224,8 @@ export function PollsPanel({ sessionId }: { sessionId: string }) {
       {pollsQuery.isPending ? (
         <LoadingBlock rows={2} label="Đang tải bình chọn" />
       ) : pollsQuery.isError ? (
-        <InlineError
+        <ErrorState
+          variant="inline"
           message={hostErrorText(
             pollsQuery.error,
             'Không tải được danh sách bình chọn. Thử lại sau ít phút.'
@@ -229,7 +233,7 @@ export function PollsPanel({ sessionId }: { sessionId: string }) {
           onRetry={() => void pollsQuery.refetch()}
         />
       ) : polls.length === 0 ? (
-        <EmptyBlock
+        <EmptyState
           icon={BarChart3Icon}
           title="Chưa có bình chọn"
           description="Tạo bình chọn đầu tiên để thu thập ý kiến khán giả trong phiên."

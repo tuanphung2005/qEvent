@@ -119,8 +119,10 @@ describe('connectionNote', () => {
   });
 
   it('falls back to polling copy when the socket drops', () => {
-    expect(connectionNote('polling')?.tone).toBe('warning');
-    expect(connectionNote('polling')?.label).toContain('5 giây');
+    expect(connectionNote('polling')).toEqual({
+      label: 'Mất kết nối trực tiếp',
+      tone: 'warning',
+    });
   });
 
   it('stays quiet while idle', () => {

@@ -1,4 +1,5 @@
 import { ApiError, messageFor } from '@/api/errors';
+import type { StatusTone } from '@/components/status-pill';
 
 const TIME_ZONE = 'Asia/Ho_Chi_Minh';
 
@@ -100,7 +101,7 @@ export function fromLocalDateTimeInput(value: string): string | null {
 
 export type EventPhase = 'UPCOMING' | 'LIVE' | 'PAST';
 
-export const EVENT_PHASE: Record<EventPhase, { label: string; tone: Tone }> = {
+export const EVENT_PHASE: Record<EventPhase, { label: string; tone: StatusTone }> = {
   UPCOMING: { label: 'Sắp diễn ra', tone: 'info' },
   LIVE: { label: 'Đang diễn ra', tone: 'success' },
   PAST: { label: 'Đã kết thúc', tone: 'neutral' },
@@ -110,13 +111,13 @@ export type EventStatus = 'DRAFT' | 'PUBLISHED' | 'SALES_CLOSED';
 
 export const EVENT_STATUSES: EventStatus[] = ['DRAFT', 'PUBLISHED', 'SALES_CLOSED'];
 
-export const EVENT_STATUS: Record<EventStatus, { label: string; tone: Tone }> = {
+export const EVENT_STATUS: Record<EventStatus, { label: string; tone: StatusTone }> = {
   DRAFT: { label: 'Bản nháp', tone: 'neutral' },
   PUBLISHED: { label: 'Đang mở bán', tone: 'success' },
   SALES_CLOSED: { label: 'Đã dừng bán', tone: 'warning' },
 };
 
-export function eventStatus(status: string): { label: string; tone: Tone } {
+export function eventStatus(status: string): { label: string; tone: StatusTone } {
   return EVENT_STATUS[status as EventStatus] ?? { label: status, tone: 'neutral' };
 }
 
@@ -132,40 +133,14 @@ export function eventPhase(
   return 'LIVE';
 }
 
-export type Tone = 'success' | 'warning' | 'error' | 'info' | 'neutral';
-
-export const TONE_SURFACE: Record<Tone, string> = {
-  success: 'bg-success/15',
-  warning: 'bg-warning/15',
-  error: 'bg-destructive/15',
-  info: 'bg-primary/10',
-  neutral: 'bg-secondary',
-};
-
-export const TONE_TEXT: Record<Tone, string> = {
-  success: 'text-success',
-  warning: 'text-warning',
-  error: 'text-destructive-strong',
-  info: 'text-primary',
-  neutral: 'text-muted-foreground',
-};
-
-export const TONE_CLASS: Record<Tone, string> = {
-  success: `${TONE_SURFACE.success} ${TONE_TEXT.success}`,
-  warning: `${TONE_SURFACE.warning} ${TONE_TEXT.warning}`,
-  error: `${TONE_SURFACE.error} ${TONE_TEXT.error}`,
-  info: `${TONE_SURFACE.info} ${TONE_TEXT.info}`,
-  neutral: `${TONE_SURFACE.neutral} ${TONE_TEXT.neutral}`,
-};
-
-const TICKET_STATUS: Record<string, { label: string; tone: Tone }> = {
+const TICKET_STATUS: Record<string, { label: string; tone: StatusTone }> = {
   PENDING_PAYMENT: { label: 'Chờ thanh toán', tone: 'warning' },
   PAID: { label: 'Hợp lệ', tone: 'success' },
   CHECKED_IN: { label: 'Đã check-in', tone: 'info' },
   CANCELLED: { label: 'Đã huỷ', tone: 'neutral' },
 };
 
-const ORDER_STATUS: Record<string, { label: string; tone: Tone }> = {
+const ORDER_STATUS: Record<string, { label: string; tone: StatusTone }> = {
   PENDING: { label: 'Chờ xử lý', tone: 'warning' },
   PENDING_PAYMENT: { label: 'Chờ thanh toán', tone: 'warning' },
   PENDING_RECONCILIATION: { label: 'Chờ đối soát', tone: 'warning' },
@@ -177,7 +152,7 @@ const ORDER_STATUS: Record<string, { label: string; tone: Tone }> = {
   FAILED: { label: 'Thất bại', tone: 'error' },
 };
 
-const PAYMENT_STATUS: Record<string, { label: string; tone: Tone }> = {
+const PAYMENT_STATUS: Record<string, { label: string; tone: StatusTone }> = {
   PENDING: { label: 'Chờ xử lý', tone: 'warning' },
   PAID: { label: 'Đã thanh toán', tone: 'success' },
   FAILED: { label: 'Thất bại', tone: 'error' },
@@ -188,46 +163,46 @@ const PAYMENT_STATUS: Record<string, { label: string; tone: Tone }> = {
   REFUND_FAILED: { label: 'Hoàn tiền lỗi', tone: 'error' },
 };
 
-const INVITE_STATUS: Record<string, { label: string; tone: Tone }> = {
+const INVITE_STATUS: Record<string, { label: string; tone: StatusTone }> = {
   ACTIVE: { label: 'Đang mở', tone: 'success' },
   REVOKED: { label: 'Đã thu hồi', tone: 'neutral' },
   EXPIRED: { label: 'Hết hạn', tone: 'warning' },
   EXHAUSTED: { label: 'Hết lượt', tone: 'warning' },
 };
 
-const SYNC_STATUS: Record<string, { label: string; tone: Tone }> = {
+const SYNC_STATUS: Record<string, { label: string; tone: StatusTone }> = {
   SYNCED: { label: 'Đã đồng bộ', tone: 'success' },
   CONFLICT: { label: 'Xung đột', tone: 'warning' },
 };
 
-export function ticketStatus(status: string): { label: string; tone: Tone } {
+export function ticketStatus(status: string): { label: string; tone: StatusTone } {
   return TICKET_STATUS[status] ?? { label: status, tone: 'neutral' };
 }
 
-export function orderStatus(status: string): { label: string; tone: Tone } {
+export function orderStatus(status: string): { label: string; tone: StatusTone } {
   return ORDER_STATUS[status] ?? { label: status, tone: 'neutral' };
 }
 
-export function paymentStatus(status: string): { label: string; tone: Tone } {
+export function paymentStatus(status: string): { label: string; tone: StatusTone } {
   return PAYMENT_STATUS[status] ?? { label: status, tone: 'neutral' };
 }
 
-const GAME_STATUS: Record<string, { label: string; tone: Tone }> = {
+const GAME_STATUS: Record<string, { label: string; tone: StatusTone }> = {
   WAITING: { label: 'Chờ bắt đầu', tone: 'neutral' },
   QUESTION_ACTIVE: { label: 'Đang hỏi', tone: 'info' },
   ROUND_REVEALED: { label: 'Đã công bố', tone: 'warning' },
   FINISHED: { label: 'Đã kết thúc', tone: 'neutral' },
 };
 
-export function gameStatus(status: string): { label: string; tone: Tone } {
+export function gameStatus(status: string): { label: string; tone: StatusTone } {
   return GAME_STATUS[status] ?? { label: status, tone: 'neutral' };
 }
 
-export function inviteStatus(status: string): { label: string; tone: Tone } {
+export function inviteStatus(status: string): { label: string; tone: StatusTone } {
   return INVITE_STATUS[status] ?? { label: status, tone: 'neutral' };
 }
 
-export function syncStatus(status: string): { label: string; tone: Tone } {
+export function syncStatus(status: string): { label: string; tone: StatusTone } {
   return SYNC_STATUS[status] ?? { label: status, tone: 'neutral' };
 }
 

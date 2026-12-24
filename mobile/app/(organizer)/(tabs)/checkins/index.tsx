@@ -11,14 +11,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { useCheckinFeed, useCheckinStats, useOrganizerEventScope } from '@/features/organizer/api';
-import {
-  BadgeTone,
-  EmptyNotice,
-  ErrorNotice,
-  EventPicker,
-  FilterChips,
-  SkeletonList,
-} from '@/features/organizer/components';
+import { EmptyState } from '@/components/empty-state';
+import { ErrorState } from '@/components/error-state';
+import { FilterChips } from '@/components/filter-chips';
+import { LoadingBlock } from '@/components/loading-state';
+import { StatusPill } from '@/components/status-pill';
+import { EventPicker } from '@/features/organizer/components';
 import {
   formatDateTime,
   formatNumber,
@@ -76,14 +74,14 @@ export default function OrganizerCheckinsScreen() {
           loading={eventsQuery.isLoading || !ready}
         />
         {eventsQuery.isError ? (
-          <ErrorNotice
+          <ErrorState variant="card"
             title="Không tải được sự kiện"
             error={eventsQuery.error}
             onRetry={() => void eventsQuery.refetch()}
           />
         ) : null}
         {!eventsQuery.isLoading && !eventsQuery.isError && events.length === 0 ? (
-          <EmptyNotice
+          <EmptyState
             icon={ScanLineIcon}
             title="Chưa có sự kiện nào"
             description="Tạo sự kiện trước khi theo dõi check-in."
@@ -99,11 +97,7 @@ export default function OrganizerCheckinsScreen() {
     <Screen scroll contentClassName="gap-4 pb-8" edges={['top', 'left', 'right']}>
       <AppHeader
         title="Check-in"
-        subtitle={
-          selectedEvent
-            ? `${selectedEvent.name} · tự cập nhật mỗi 10 giây`
-            : 'Tự cập nhật mỗi 10 giây'
-        }
+        subtitle={selectedEvent?.name}
         right={
           <Button
             variant="secondary"
@@ -143,10 +137,10 @@ export default function OrganizerCheckinsScreen() {
         </Button>
       </View>
 
-      {statsQuery.isLoading ? <SkeletonList rows={2} /> : null}
+      {statsQuery.isLoading ? <LoadingBlock rows={2} /> : null}
 
       {statsQuery.isError ? (
-        <ErrorNotice
+        <ErrorState variant="card"
           title="Không tải được số liệu soát vé"
           error={statsQuery.error}
           onRetry={() => void statsQuery.refetch()}
@@ -231,10 +225,10 @@ export default function OrganizerCheckinsScreen() {
           <CardTitle className="text-section">Lượt soát gần nhất</CardTitle>
         </CardHeader>
         <CardContent className="gap-2 px-4">
-          {feedQuery.isLoading ? <SkeletonList rows={3} /> : null}
+          {feedQuery.isLoading ? <LoadingBlock rows={3} /> : null}
 
           {feedQuery.isError ? (
-            <ErrorNotice
+            <ErrorState variant="card"
               title="Không tải được lượt soát"
               error={feedQuery.error}
               onRetry={() => void feedQuery.refetch()}
@@ -242,7 +236,7 @@ export default function OrganizerCheckinsScreen() {
           ) : null}
 
           {!feedQuery.isLoading && !feedQuery.isError && checkins.length === 0 ? (
-            <EmptyNotice
+            <EmptyState
               icon={ScanLineIcon}
               title="Chưa có lượt soát nào"
               description={
@@ -284,8 +278,8 @@ export default function OrganizerCheckinsScreen() {
                   </Text>
                 </View>
                 <View className="flex-row flex-wrap items-center gap-1">
-                  <BadgeTone label={sync.label} tone={sync.tone} />
-                  <BadgeTone label={ticketState.label} tone={ticketState.tone} />
+                  <StatusPill label={sync.label} tone={sync.tone} />
+                  <StatusPill label={ticketState.label} tone={ticketState.tone} />
                   {row.isOffline ? (
                     <Badge variant="secondary" className="bg-warning/15">
                       <Text className="text-warning">Ngoại tuyến</Text>
